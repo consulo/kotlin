@@ -1,6 +1,6 @@
 package consulo.kotlin.compat.psi;
 
-import consulo.application.util.function.ThrowableComputable;
+import consulo.kotlin.compat.function.ThrowableComputable;
 import consulo.language.psi.PsiFile;
 import consulo.util.lang.function.ThrowableRunnable;
 import consulo.virtualFileSystem.VirtualFile;

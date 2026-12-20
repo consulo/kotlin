@@ -284,7 +284,7 @@
         <rule from="com.intellij.injected.editor.VirtualFileWindow" to="consulo.language.file.inject.VirtualFileWindow"/>
         <rule from="com.intellij.util.lang.JavaVersion" to="consulo.platform.JavaVersion"/>
         <rule from="com.intellij.util.xmlb.annotations.Transient" to="consulo.util.xml.serializer.annotation.Transient"/>
-        <rule from="com.intellij.openapi.util.Condition" to="consulo.util.lang.function.Condition"/>
+        <rule from="com.intellij.openapi.util.Condition" to="consulo.kotlin.compat.function.Condition"/>
         <rule from="com.intellij.psi.GenericsUtil" to="com.intellij.java.language.psi.GenericsUtil"/>
         <rule from="com.intellij.psi.util.JavaPsiRecordUtil" to="com.intellij.java.language.impl.psi.util.JavaPsiRecordUtil"/>
         <rule from="com.intellij.pom.java.LanguageLevel" to="com.intellij.java.language.LanguageLevel"/>
@@ -320,7 +320,7 @@
         <rule from="com.intellij.openapi.util.Key" to="consulo.util.dataholder.Key"/>
         <rule from="com.intellij.openapi.util.UserDataHolder" to="consulo.util.dataholder.UserDataHolder"/>
         <rule from="com.intellij.openapi.util.UserDataHolderBase" to="consulo.util.dataholder.UserDataHolderBase"/>
-        <rule from="com.intellij.openapi.util.Computable" to="consulo.application.util.function.Computable"/>
+        <rule from="com.intellij.openapi.util.Computable" to="consulo.kotlin.compat.function.Computable"/>
 
         <!-- com.intellij.openapi.fileTypes split -->
         <rule from="com.intellij.openapi.fileTypes.LanguageFileType" to="consulo.language.file.LanguageFileType"/>
@@ -481,7 +481,7 @@
         <rule from="com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent" to="consulo.virtualFileSystem.event.VFilePropertyChangeEvent"/>
 
         <!-- Processor + CommonProcessors moved to consulo.application.util.function -->
-        <rule from="com.intellij.util.Processor" to="consulo.application.util.function.Processor"/>
+        <rule from="com.intellij.util.Processor" to="consulo.kotlin.compat.function.Processor"/>
         <rule from="com.intellij.util.CommonProcessors" to="consulo.application.util.function.CommonProcessors"/>
 
         <!-- PsiModificationTracker is at top-level consulo.language.psi (not .util).
@@ -540,7 +540,7 @@
         <rule from="com.intellij.psi.impl.source.resolve.ResolveCache" to="consulo.language.psi.resolve.ResolveCache"/>
         <rule from="com.intellij.psi.NonClasspathClassFinder" to="com.intellij.java.language.impl.psi.NonClasspathClassFinder"/>
         <rule from="com.intellij.openapi.project.IndexNotReadyException" to="consulo.application.dumb.IndexNotReadyException"/>
-        <rule from="com.intellij.openapi.util.ThrowableComputable" to="consulo.application.util.function.ThrowableComputable"/>
+        <rule from="com.intellij.openapi.util.ThrowableComputable" to="consulo.kotlin.compat.function.ThrowableComputable"/>
         <!-- Syntax highlighting -->
         <rule from="com.intellij.openapi.editor.colors.TextAttributesKey" to="consulo.colorScheme.TextAttributesKey"/>
         <rule from="com.intellij.openapi.editor.DefaultLanguageHighlighterColors" to="consulo.codeEditor.DefaultLanguageHighlighterColors"/>
@@ -855,6 +855,9 @@
         <rule from="com.intellij.ui.JBIntSpinner" to="consulo.kotlin.compat.ext.dsl.JBIntSpinner"/>
         <rule from="com.intellij.ui.layout.ComponentPredicate" to="consulo.kotlin.compat.ext.dsl.ComponentPredicate"/>
         <rule from="com.intellij.ui.layout.ComponentPredicateKt" to="consulo.kotlin.compat.ext.dsl.ComponentPredicateKt"/>
+        <!-- upstream merge 2026-12 -->
+        <rule from="com.intellij.openapi.util.UnfairTextRange" to="consulo.document.util.UnfairTextRange"/>
+        <rule from="com.intellij.openapi.vfs.CharsetToolkit" to="consulo.util.io.CharsetToolkit"/>
         <!-- inspections and quick fixes; IntelliJ's ModCommand as Consulo quick fixes (consulo.kotlin.compat.modcommand) -->
         <rule from="com.intellij.codeInspection.LocalQuickFix" to="consulo.language.editor.inspection.LocalQuickFix"/>
         <rule from="com.intellij.codeInspection.QuickFix" to="consulo.language.editor.inspection.QuickFix"/>
@@ -910,7 +913,7 @@
         <rule from="com.intellij.find.findUsages.JavaFindUsagesDialog" to="consulo.kotlin.compat.find.JavaFindUsagesDialog"/>
         <rule from="com.intellij.find.findUsages.FindClassUsagesDialog" to="consulo.kotlin.compat.find.FindClassUsagesDialog"/>
         <rule from="com.intellij.find.findUsages.FindMethodUsagesDialog" to="consulo.kotlin.compat.find.FindMethodUsagesDialog"/>
-        <rule from="com.intellij.find.findUsages.AbstractFindUsagesDialog" to="consulo.find.ui.AbstractFindUsagesDialog"/>
+        <rule from="com.intellij.find.findUsages.AbstractFindUsagesDialog" to="consulo.kotlin.compat.find.AbstractFindUsagesDialog"/>
         <rule from="com.intellij.find.findUsages.FindUsagesHandler" to="consulo.find.FindUsagesHandler"/>
         <rule from="com.intellij.find.findUsages.FindUsagesHandlerFactory" to="consulo.find.FindUsagesHandlerFactory"/>
         <rule from="com.intellij.find.findUsages.FindUsagesOptions" to="consulo.find.FindUsagesOptions"/>
@@ -1120,7 +1123,7 @@
         <method owner="consulo.language.inject.InjectedLanguageManager" name="shouldInspectionsBeLenient" desc="(Lconsulo/language/psi/PsiElement;)Z" anyOwner="true"
                 target="consulo.kotlin.compat.highlight.HighlightCompat"/>
         <method owner="consulo.find.FindUsagesHandler" name="processUsagesInText"
-                desc="(Lconsulo/language/psi/PsiElement;Lconsulo/application/util/function/Processor;Lconsulo/language/psi/scope/GlobalSearchScope;)Z"
+                desc="(Lconsulo/language/psi/PsiElement;Lconsulo/kotlin/compat/function/Processor;Lconsulo/language/psi/scope/GlobalSearchScope;)Z"
                 anyOwner="true" target="consulo.kotlin.compat.find.FindCompat"/>
         <!-- IntelliJ's QueryExecutor is consulo.kotlin.compat.search.QueryExecutor, a subtype of the parameter -->
         <retype owner="consulo.application.util.query.QueryFactory" name="registerExecutor" desc="(Lconsulo/kotlin/compat/search/QueryExecutor;)V"
@@ -1128,7 +1131,7 @@
         <retype owner="consulo.application.util.query.QueryFactory" name="unregisterExecutor" desc="(Lconsulo/kotlin/compat/search/QueryExecutor;)V"
                 newDesc="(Lconsulo/application/util/query/QueryExecutor;)V"/>
         <method owner="consulo.find.FindUsagesHandler" name="processElementUsages"
-                desc="(Lconsulo/language/psi/PsiElement;Lconsulo/application/util/function/Processor;Lconsulo/find/FindUsagesOptions;)Z"
+                desc="(Lconsulo/language/psi/PsiElement;Lconsulo/kotlin/compat/function/Processor;Lconsulo/find/FindUsagesOptions;)Z"
                 target="consulo.kotlin.compat.find.FindCompat"/>
         <method owner="consulo.find.FindManager" name="getFindUsagesManager" desc="()Lconsulo/find/FindManager;" anyOwner="true"
                 target="consulo.kotlin.compat.find.FindCompat"/>
@@ -1146,7 +1149,7 @@
                 desc="(Lconsulo/language/psi/stub/StubIndexKey;Ljava/lang/Object;Lconsulo/project/Project;Lconsulo/language/psi/scope/GlobalSearchScope;)Ljava/util/Iterator;"
                 target="consulo.kotlin.compat.psi.StubIndexCompat"/>
         <method owner="consulo.language.psi.stub.StubIndex" name="processAllKeys"
-                desc="(Lconsulo/language/psi/stub/StubIndexKey;Lconsulo/application/util/function/Processor;Lconsulo/language/psi/scope/GlobalSearchScope;)Z"
+                desc="(Lconsulo/language/psi/stub/StubIndexKey;Lconsulo/kotlin/compat/function/Processor;Lconsulo/language/psi/scope/GlobalSearchScope;)Z"
                 target="consulo.kotlin.compat.psi.StubIndexCompat"/>
         <!-- IntelliJ's DelegatingGlobalSearchScope(project, scope): Consulo's takes the scope only -->
         <dropFirstConstructorArgument owner="consulo.language.psi.scope.DelegatingGlobalSearchScope"
@@ -1187,13 +1190,13 @@
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
         <method owner="consulo.language.psi.scope.GlobalSearchScope" name="union" desc="(Ljava/util/Collection;)Lconsulo/language/psi/scope/GlobalSearchScope;"
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
-        <method owner="consulo.language.psi.util.PsiTreeUtil" name="findFirstParent" desc="(Lconsulo/language/psi/PsiElement;ZLconsulo/util/lang/function/Condition;)Lconsulo/language/psi/PsiElement;"
+        <method owner="consulo.language.psi.util.PsiTreeUtil" name="findFirstParent" desc="(Lconsulo/language/psi/PsiElement;ZLconsulo/kotlin/compat/function/Condition;)Lconsulo/language/psi/PsiElement;"
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
-        <method owner="consulo.language.psi.util.PsiTreeUtil" name="findFirstContext" desc="(Lconsulo/language/psi/PsiElement;ZLconsulo/util/lang/function/Condition;)Lconsulo/language/psi/PsiElement;"
+        <method owner="consulo.language.psi.util.PsiTreeUtil" name="findFirstContext" desc="(Lconsulo/language/psi/PsiElement;ZLconsulo/kotlin/compat/function/Condition;)Lconsulo/language/psi/PsiElement;"
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
         <method owner="consulo.util.collection.ContainerUtil" name="createConcurrentWeakKeySoftValueMap" desc="()Ljava/util/concurrent/ConcurrentMap;"
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
-        <method owner="consulo.util.collection.ContainerUtil" name="exists" desc="(Ljava/lang/Iterable;Lconsulo/util/lang/function/Condition;)Z"
+        <method owner="consulo.util.collection.ContainerUtil" name="exists" desc="(Ljava/lang/Iterable;Lconsulo/kotlin/compat/function/Condition;)Z"
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
         <method owner="consulo.util.collection.ContainerUtil" name="quickSort" desc="(Ljava/util/List;Ljava/util/Comparator;)V"
                 target="consulo.kotlin.compat.util.PlatformCompat"/>
@@ -1290,7 +1293,7 @@
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.application.util.CachedValuesManager" name="getCachedValue" desc="(Lconsulo/language/psi/PsiElement;Lconsulo/application/util/CachedValueProvider;)Ljava/lang/Object;"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
-        <method owner="consulo.application.Application" name="runReadAction" desc="(Lconsulo/application/util/function/Computable;)Ljava/lang/Object;"
+        <method owner="consulo.application.Application" name="runReadAction" desc="(Lconsulo/kotlin/compat/function/Computable;)Ljava/lang/Object;"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.application.util.LowMemoryWatcher" name="register" desc="(Ljava/lang/Runnable;Lconsulo/disposer/Disposable;)Lconsulo/application/util/LowMemoryWatcher;"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
@@ -1317,7 +1320,7 @@
                 target="consulo.kotlin.compat.highlight.HighlightCompat"/>
         <method owner="consulo.language.editor.highlight.HighlightingLevelManager" name="runEssentialHighlightingOnly" desc="(Lconsulo/language/psi/PsiElement;)Z" anyOwner="true"
                 target="consulo.kotlin.compat.highlight.HighlightCompat"/>
-        <method owner="consulo.application.util.concurrent.JobLauncher" name="processConcurrentlyAsync" desc="(Ljava/util/List;Lconsulo/application/util/function/Processor;Ljava/lang/Runnable;)V" anyOwner="true"
+        <method owner="consulo.application.util.concurrent.JobLauncher" name="processConcurrentlyAsync" desc="(Ljava/util/List;Lconsulo/kotlin/compat/function/Processor;Ljava/lang/Runnable;)V" anyOwner="true"
                 target="consulo.kotlin.compat.highlight.HighlightCompat"/>
         <method owner="consulo.language.editor.rawHighlight.HighlightInfo$Builder" name="registerLazyFixes" desc="(Ljava/util/function/Consumer;)Lconsulo/language/editor/rawHighlight/HighlightInfo$Builder;" anyOwner="true"
                 target="consulo.kotlin.compat.highlight.HighlightCompat"/>
@@ -1329,9 +1332,9 @@
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.language.impl.psi.IncompleteModelUtil" name="isIncompleteModel" desc="(Lconsulo/language/psi/PsiElement;)Z"
                 target="consulo.kotlin.compat.util.UtilCompat" targetDesc="(Ljava/lang/Object;)Z"/>
-        <method owner="consulo.application.Application" name="runWriteAction" desc="(Lconsulo/application/util/function/Computable;)Ljava/lang/Object;" anyOwner="true"
+        <method owner="consulo.application.Application" name="runWriteAction" desc="(Lconsulo/kotlin/compat/function/Computable;)Ljava/lang/Object;" anyOwner="true"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
-        <method owner="consulo.application.Application" name="invokeLater" desc="(Ljava/lang/Runnable;Lconsulo/util/lang/function/Condition;)V" anyOwner="true"
+        <method owner="consulo.application.Application" name="invokeLater" desc="(Ljava/lang/Runnable;Lconsulo/kotlin/compat/function/Condition;)V" anyOwner="true"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.language.Language" name="getDisplayName" desc="()Ljava/lang/String;" anyOwner="true"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
@@ -1347,7 +1350,7 @@
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.ui.image.Image" name="getIconHeight" desc="()I" anyOwner="true"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
-        <method owner="consulo.language.psi.util.PsiTreeUtil" name="findFirstParent" desc="(Lconsulo/language/psi/PsiElement;Lconsulo/util/lang/function/Condition;)Lconsulo/language/psi/PsiElement;"
+        <method owner="consulo.language.psi.util.PsiTreeUtil" name="findFirstParent" desc="(Lconsulo/language/psi/PsiElement;Lconsulo/kotlin/compat/function/Condition;)Lconsulo/language/psi/PsiElement;"
                 target="consulo.kotlin.compat.psi.PsiCompat"/>
         <method owner="consulo.language.psi.scope.LocalSearchScope" name="getVirtualFiles" desc="()[Lconsulo/virtualFileSystem/VirtualFile;" anyOwner="true"
                 target="consulo.kotlin.compat.psi.PsiCompat"/>
@@ -1387,7 +1390,7 @@
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.content.scope.SearchScope" name="toFullString" desc="()Ljava/lang/String;" anyOwner="true"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
-        <method owner="consulo.ui.ex.action.util.ActionUtil" name="underModalProgress" desc="(Lconsulo/project/Project;Ljava/lang/String;Lconsulo/application/util/function/Computable;)Ljava/lang/Object;"
+        <method owner="consulo.ui.ex.action.util.ActionUtil" name="underModalProgress" desc="(Lconsulo/project/Project;Ljava/lang/String;Lconsulo/kotlin/compat/function/Computable;)Ljava/lang/Object;"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
         <method owner="consulo.language.pattern.StringPattern" name="endsWithUppercaseLetter" desc="()Lconsulo/language/pattern/StringPattern;" anyOwner="true"
                 target="consulo.kotlin.compat.completion.CompletionCompat"/>

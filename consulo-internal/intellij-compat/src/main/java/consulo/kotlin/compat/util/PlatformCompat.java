@@ -16,7 +16,7 @@ import consulo.ui.image.Image;
 import consulo.util.collection.ContainerUtil;
 import consulo.util.collection.HashingStrategy;
 import consulo.util.lang.StringUtil;
-import consulo.util.lang.function.Condition;
+import consulo.kotlin.compat.function.Condition;
 
 import java.nio.file.Path;
 import java.util.Collection;

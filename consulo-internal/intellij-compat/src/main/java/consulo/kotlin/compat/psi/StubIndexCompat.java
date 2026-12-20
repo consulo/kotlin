@@ -1,6 +1,6 @@
 package consulo.kotlin.compat.psi;
 
-import consulo.application.util.function.Processor;
+import consulo.kotlin.compat.function.Processor;
 import consulo.index.io.IdIterator;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.language.psi.stub.StubIndex;

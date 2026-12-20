@@ -32,6 +32,11 @@
     <dependencies>
         <dependency>
             <groupId>${project.groupId}</groupId>
+            <artifactId>consulo.kotlin.native.targets</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
             <artifactId>consulo.kotlin.compiler.util-io</artifactId>
             <version>${project.version}</version>
         </dependency>

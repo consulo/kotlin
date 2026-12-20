@@ -117,7 +117,7 @@ public final class PsiCompat {
     }
 
     /** IntelliJ {@code PsiTreeUtil.findFirstParent(element, Condition)}: Consulo takes the Predicate it extends. */
-    public static PsiElement findFirstParent(PsiElement element, consulo.util.lang.function.Condition<PsiElement> condition) {
+    public static PsiElement findFirstParent(PsiElement element, consulo.kotlin.compat.function.Condition<PsiElement> condition) {
         return PsiTreeUtil.findFirstParent(element, condition);
     }
 

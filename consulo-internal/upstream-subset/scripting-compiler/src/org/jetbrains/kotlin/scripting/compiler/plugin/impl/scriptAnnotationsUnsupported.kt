@@ -37,7 +37,10 @@ fun SourceCode.convertToFirViaPsi(session: FirSession, diagnosticsReporter: Base
 
 fun SourceCode.convertToFirViaLightTree(session: FirSession, diagnosticsReporter: BaseDiagnosticsCollector): FirFile = unsupported()
 
+fun SourceCode.convertScriptToFir(session: FirSession, diagnosticsReporter: BaseDiagnosticsCollector): FirFile = unsupported()
+
 internal fun createScriptAnnotationResolutionSession(
     contextSession: FirSession,
     hostConfiguration: ScriptingHostConfiguration,
+    script: SourceCode,
 ): FirSession = unsupported()

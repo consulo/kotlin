@@ -33,6 +33,11 @@
 
     <dependencies>
         <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>consulo.kotlin.core.language.syntax</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.jetbrains</groupId>
             <artifactId>syntax-api-jvm</artifactId>
             <version>0.3.376</version>

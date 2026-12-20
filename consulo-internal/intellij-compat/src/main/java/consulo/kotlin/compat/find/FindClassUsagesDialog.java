@@ -8,7 +8,6 @@ import consulo.find.FindUsagesOptions;
 import consulo.find.localize.FindLocalize;
 import consulo.language.psi.PsiElement;
 import consulo.project.Project;
-import consulo.ui.ex.StateRestoringCheckBoxWrapper;
 import consulo.ui.ex.awt.StateRestoringCheckBox;
 
 import javax.swing.BoxLayout;
@@ -90,7 +89,7 @@ public class FindClassUsagesDialog extends JavaFindUsagesDialog<JavaClassFindUsa
 
     @Override
     protected void update() {
-        StateRestoringCheckBoxWrapper searchForTextOccurrences = myCbToSearchForTextOccurrences;
+        StateRestoringCheckBox searchForTextOccurrences = myCbToSearchForTextOccurrences;
         if (searchForTextOccurrences != null) {
             if (isSelected(myCbUsages)) {
                 searchForTextOccurrences.makeSelectable();

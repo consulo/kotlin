@@ -1,6 +1,6 @@
 package consulo.kotlin.compat.search;
 
-import consulo.application.util.function.Processor;
+import consulo.kotlin.compat.function.Processor;
 
 import java.util.function.Predicate;
 

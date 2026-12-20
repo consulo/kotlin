@@ -1,6 +1,6 @@
 package consulo.kotlin.compat.find;
 
-import consulo.application.util.function.Processor;
+import consulo.kotlin.compat.function.Processor;
 import consulo.find.FindManager;
 import consulo.find.FindUsagesHandler;
 import consulo.find.FindUsagesOptions;

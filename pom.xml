@@ -59,6 +59,7 @@
                         <arg>-Xcollection-literals</arg>
                         <arg>-Xcontext-sensitive-resolution</arg>
                         <arg>-Xexplicit-context-arguments</arg>
+                        <arg>-Xcompanion-blocks</arg>
                         <arg>-Xwarning-level=REDUNDANT_CLI_ARG:disabled</arg>
                         <!-- Kotlin internal opt-ins used across multiple modules. -->
                         <arg>-opt-in=kotlin.contracts.ExperimentalContracts</arg>
@@ -276,6 +277,15 @@
         <module>compiler/frontend.common</module>
 
         <!-- Tier 2: PSI -->
+        <module>core/language.syntax</module>
+        <module>analysis/light-classes-surface</module>
+        <module>compiler/incremental-compilation-klib/api</module>
+        <module>compiler/cli/cli-arguments</module>
+        <module>core/names.jvm</module>
+        <module>core/language.targets.js</module>
+        <module>core/language.targets.native</module>
+        <module>native/targets</module>
+        <module>core/language.targets.wasm</module>
         <module>compiler/multiplatform-parsing</module>
         <module>compiler/psi/psi-api</module>
         <module>compiler/psi/parser</module>

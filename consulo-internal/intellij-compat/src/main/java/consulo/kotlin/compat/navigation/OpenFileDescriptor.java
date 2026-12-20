@@ -46,7 +46,12 @@ public class OpenFileDescriptor {
         return builder.build();
     }
 
+    /**
+     * IntelliJ's synchronous {@code openTextEditor}: Consulo opens editors asynchronously, so this starts the opening and
+     * returns null, which IntelliJ callers already handle (the editor was not opened yet).
+     */
     public static Editor openTextEditor(FileEditorManager manager, OpenFileDescriptor descriptor, boolean focusEditor) {
-        return manager.openTextEditor(descriptor.toConsulo(), focusEditor);
+        manager.openTextEditorAsync(descriptor.toConsulo(), focusEditor);
+        return null;
     }
 }

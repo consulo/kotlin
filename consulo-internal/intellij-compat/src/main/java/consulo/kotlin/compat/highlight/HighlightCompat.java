@@ -1,7 +1,7 @@
 package consulo.kotlin.compat.highlight;
 
 import consulo.application.util.concurrent.JobLauncher;
-import consulo.application.util.function.Processor;
+import consulo.kotlin.compat.function.Processor;
 import consulo.language.editor.highlight.HighlightingLevelManager;
 import consulo.language.editor.intention.QuickFixActionRegistrar;
 import consulo.language.editor.intention.UnresolvedReferenceQuickFixProvider;

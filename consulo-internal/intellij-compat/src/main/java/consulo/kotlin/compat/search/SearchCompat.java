@@ -1,7 +1,7 @@
 package consulo.kotlin.compat.search;
 
 import com.intellij.java.indexing.search.searches.DirectClassInheritorsSearch;
-import consulo.application.util.function.Processor;
+import consulo.kotlin.compat.function.Processor;
 
 import java.util.function.Predicate;
 

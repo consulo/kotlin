@@ -1,6 +1,6 @@
 package consulo.kotlin.compat.util;
 
-import consulo.util.lang.function.Condition;
+import consulo.kotlin.compat.function.Condition;
 import consulo.language.Language;
 import consulo.util.collection.ConcurrentList;
 import consulo.util.collection.Lists;
@@ -9,7 +9,7 @@ import consulo.application.progress.ProgressIndicator;
 import consulo.application.util.matcher.NameUtil;
 import consulo.application.util.matcher.NameUtilCore;
 import consulo.content.scope.SearchScope;
-import consulo.application.util.function.Computable;
+import consulo.kotlin.compat.function.Computable;
 import consulo.application.progress.ProgressManager;
 import consulo.localize.LocalizeValue;
 import consulo.project.Project;
@@ -17,7 +17,7 @@ import consulo.application.Application;
 import consulo.application.util.CachedValueProvider;
 import consulo.application.util.CachedValuesManager;
 import consulo.application.util.LowMemoryWatcher;
-import consulo.application.util.function.Computable;
+import consulo.kotlin.compat.function.Computable;
 import consulo.content.scope.SearchScope;
 import consulo.disposer.Disposable;
 import consulo.language.psi.PsiElement;

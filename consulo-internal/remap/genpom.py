@@ -3,6 +3,8 @@
 Usage: python3 consulo-internal/remap/genpom.py [--closure] :gradle:path [...]
   --closure  also every project dependency (transitively) that is not in the root pom yet
   --missing  write poms for the root pom's modules that have none (e.g. after a generator change)
+  --sync     after an upstream merge: add the project dependencies that build.gradle.kts gained to the existing poms,
+             with poms (and reactor modules) for the projects that are new
 Existing poms are never overwritten; the module list in the root pom is printed in build order.
 """
 import os, re, sys
@@ -159,6 +161,47 @@ def pom(path):
 '''
 
 
+def sync(in_reactor):
+    """Adds the project dependencies that build.gradle.kts declares but a reactor module's pom lacks."""
+    by_dir = {v: k for k, v in OVERRIDES.items()}
+    new_modules = []
+    for directory in sorted(in_reactor):
+        f = f'{ROOT}/{directory}/pom.xml'
+        deps = project_deps(by_dir.get(directory, ':' + directory.replace('/', ':')))
+        if not deps or not os.path.exists(f):
+            continue
+        text = open(f).read()
+        present = set(re.findall(r'<artifactId>([^<]+)</artifactId>', re.sub(r'<parent>.*?</parent>', '', text, flags=re.S)))
+        added = ''
+        for d, scope in deps:
+            d_dir = module_dir(d)
+            if not os.path.exists(f'{ROOT}/{d_dir}/pom.xml'):
+                if not os.path.exists(f'{ROOT}/{d_dir}/build.gradle.kts'):
+                    continue
+                content = pom(d)
+                open(f'{ROOT}/{d_dir}/pom.xml', 'w').write(content)
+                new_modules.append(d_dir)
+            aid = artifact_id(d_dir)
+            if aid in present:
+                continue
+            present.add(aid)
+            scope_xml = f'\n            <scope>{scope}</scope>' if scope else ''
+            added += f"""        <dependency>
+            <groupId>${{project.groupId}}</groupId>
+            <artifactId>{aid}</artifactId>
+            <version>${{project.version}}</version>{scope_xml}
+        </dependency>
+"""
+            print(f'{directory}: + {d}')
+        if added:
+            text = text.replace('    <dependencies>\n', '    <dependencies>\n' + added, 1) if '<dependencies>' in text \
+                else text.replace('</project>', f'    <dependencies>\n{added}    </dependencies>\n</project>')
+            open(f, 'w').write(text)
+    for d_dir in dict.fromkeys(new_modules):
+        if d_dir not in in_reactor:
+            print(f'new module: <module>{d_dir}</module>')
+
+
 def main():
     args = sys.argv[1:]
     closure = '--closure' in args
@@ -180,6 +223,9 @@ def main():
                     visit(d)
         order.append(p)
 
+    if '--sync' in args:
+        sync(in_reactor)
+        return
     if '--missing' in args:
         by_dir = {v: k for k, v in OVERRIDES.items()}
         roots += [by_dir.get(d, ':' + d.replace('/', ':')) for d in sorted(in_reactor)
