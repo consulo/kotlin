@@ -178,6 +178,7 @@ fun main(args: Array<String>) {
                     provider<UseExtTestCaseGroupProvider>(),
                     forceDebugMode(),
                     forceHostTarget(),
+                    forceNoThreadStateChecker(), // KT-91635
                 )
             ) {
                 model()
@@ -249,6 +250,12 @@ fun main(args: Array<String>) {
             ) {
                 model("InterfaceV1HeaderTests")
             }
+            // Same goldens, but the library is linked from the IC-cached klibs instead of freshly compiled IR
+            testClass<AbstractNativeCExportInterfaceV1HeaderIrIncrementalTest>(
+                "CExportInterfaceV1HeaderIrIncrementalTestGenerated",
+            ) {
+                model("InterfaceV1HeaderTests")
+            }
         }
         // GC tests
         testGroup(testsRoot, "native/native.tests/testData/gc") {
@@ -275,6 +282,12 @@ private fun forceDebugMode() = annotation(
 )
 
 fun forceHostTarget() = annotation(EnforcedHostTarget::class.java)
+
+fun forceNoThreadStateChecker() = annotation(
+    EnforcedProperty::class.java,
+    "property" to ClassLevelProperty.USE_THREAD_STATE_CHECKER,
+    "propertyValue" to "false"
+)
 
 // The concrete tests disabled in one-stage mode.
 @Suppress("SameParameterValue")

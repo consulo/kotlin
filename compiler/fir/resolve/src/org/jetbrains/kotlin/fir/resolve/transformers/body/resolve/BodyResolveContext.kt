@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.fir.scopes.computeImportingScopes
 import org.jetbrains.kotlin.fir.scopes.createImportingScopes
 import org.jetbrains.kotlin.fir.scopes.impl.FirLocalScope
 import org.jetbrains.kotlin.fir.scopes.impl.FirMemberTypeParameterScope
+import org.jetbrains.kotlin.fir.scopes.impl.staticScopeWithoutSubstitution
 import org.jetbrains.kotlin.fir.symbols.impl.FirAnonymousFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
@@ -37,10 +38,12 @@ import org.jetbrains.kotlin.fir.types.FirImplicitTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.SpecialNames.NO_NAME_PROVIDED
 import org.jetbrains.kotlin.name.SpecialNames.UNDERSCORE_FOR_UNUSED_VAR
 import org.jetbrains.kotlin.util.ArrayLiteralResolution
 import org.jetbrains.kotlin.util.OnlyForDefaultLanguageFeatureDisabled
 import org.jetbrains.kotlin.util.PrivateForInline
+import org.jetbrains.kotlin.utils.addToStdlib.applyIf
 import org.jetbrains.kotlin.utils.addToStdlib.runIf
 
 class BodyResolveContext(
@@ -235,20 +238,12 @@ class BodyResolveContext(
         }
     }
 
-    var lastCompanionBlockOwner: FirClass? = null
-
     @PrivateForInline
     inline fun <T> withCompanionBlockIf(condition: Boolean, f: () -> T): T {
-        val oldValue = lastCompanionBlockOwner
-        try {
-            if (condition) lastCompanionBlockOwner = containingClassDeclarations.last()
-            return withTowerDataContexts(
-                newContexts = runIf(condition) { regularTowerDataContexts.forCompanionBlock() },
-                f
-            )
-        } finally {
-            lastCompanionBlockOwner = oldValue
-        }
+        return withTowerDataContexts(
+            newContexts = runIf(condition) { regularTowerDataContexts.forCompanionBlock() },
+            f
+        )
     }
 
     @PrivateForInline
@@ -318,18 +313,14 @@ class BodyResolveContext(
         type: ConeKotlinType?,
         f: () -> T
     ): T = withTowerDataCleanup {
-        val contextParameters = owner.contextParameters.mapNotNull { receiver ->
-            runIf(!receiver.isLegacyContextReceiver()) {
-                ImplicitContextParameterValue(receiver.symbol, receiver.returnTypeRef.coneType)
-            }
-        }
+        val contextParameters = owner.contextParameters.map { ImplicitContextParameterValue(it.symbol, it.returnTypeRef.coneType) }
 
         replaceTowerDataContext(towerDataContext.addContextGroups(contextParameters))
 
         if (type != null) {
             if (owner.isCompanionExtension) {
                 val classSymbol = type.fullyExpandedType().toRegularClassSymbol()
-                val staticScope = classSymbol?.staticScope(holder)
+                val staticScope = classSymbol?.staticScopeWithoutSubstitution(holder)
                 if (classSymbol != null) {
                     addNonLocalTowerDataElement(classSymbol.asTowerDataElementForStaticScope(staticScope))
                 }
@@ -598,9 +589,17 @@ class BodyResolveContext(
         val type = owner.defaultType()
         val towerElementsForClass = holder.collectTowerDataElementsForClass(owner, type)
 
-        val base = towerDataContext.addNonLocalTowerDataElements(towerElementsForClass.superClassesStaticsAndCompanionReceivers)
+        val improvedTypeParameterCapturing = LanguageFeature.ImprovedTypeParameterCapturing.isEnabled()
 
-        val statics = base.addCompanionAndStaticScopes(towerElementsForClass)
+        val superClassesStaticsAndCompanionReceiversForStatic = if (improvedTypeParameterCapturing) {
+            towerElementsForClass.superClassesStaticsAndCompanionReceiversWithoutSubstitutors
+        } else {
+            towerElementsForClass.superClassesStaticsAndCompanionReceivers
+        }
+        val base =
+            towerDataContext.addNonLocalTowerDataElements(superClassesStaticsAndCompanionReceiversForStatic)
+
+        val statics = base.addCompanionAndStaticScopes(towerElementsForClass, outerTypeParametersCaptured = !improvedTypeParameterCapturing)
 
         val companionReceiver = towerElementsForClass.companionReceiver
 
@@ -608,14 +607,14 @@ class BodyResolveContext(
             null -> statics
             else -> base
                 .addReceiver(null, companionReceiver)
-                .addCompanionAndStaticScopes(towerElementsForClass)
+                .addCompanionAndStaticScopes(towerElementsForClass, outerTypeParametersCaptured = !improvedTypeParameterCapturing)
         }
 
         @OptIn(PrivateForInline::class)
         val forCompanionBlock = regularTowerDataContexts.companionBlockContext
-            ?.addNonLocalTowerDataElements(towerElementsForClass.superClassesStaticsAndCompanionReceivers)
+            ?.addNonLocalTowerDataElements(superClassesStaticsAndCompanionReceiversForStatic)
             ?.addReceiverIfNotNull(null, companionReceiver)
-            ?.addCompanionAndStaticScopes(towerElementsForClass)
+            ?.addCompanionAndStaticScopes(towerElementsForClass, outerTypeParametersCaptured = !improvedTypeParameterCapturing)
             ?: staticsAndCompanion
 
         val typeParameterScope = (owner as? FirRegularClass)?.typeParameterScope()
@@ -625,16 +624,22 @@ class BodyResolveContext(
         // Otherwise, reuse staticsAndCompanion.
         val withTypeParameters = if (typeParameterScope != null) {
             towerDataContext
-                .addNonLocalTowerDataElements(towerElementsForClass.superClassesStaticsAndCompanionReceivers)
+                .addNonLocalTowerDataElements(superClassesStaticsAndCompanionReceiversForStatic)
                 .addReceiverIfNotNull(null, companionReceiver)
-                .addCompanionAndStaticScopes(towerElementsForClass)
+                .addCompanionAndStaticScopes(towerElementsForClass, outerTypeParametersCaptured = !improvedTypeParameterCapturing)
                 // Note: scopes here are in reverse order, so type parameter scope is the most prioritized
                 .addNonLocalScope(typeParameterScope)
         } else {
             staticsAndCompanion
         }
 
-        val forMembersResolution = withTypeParameters
+        // Like withTypeParameters + addReceiver but using superClassesStaticsAndCompanionReceivers and outerTypeParametersCaptured = true
+        val forMembersResolution = towerDataContext
+            .addNonLocalTowerDataElements(towerElementsForClass.superClassesStaticsAndCompanionReceivers)
+            .addReceiverIfNotNull(null, companionReceiver)
+            .addCompanionAndStaticScopes(towerElementsForClass, outerTypeParametersCaptured = true)
+            // Note: scopes here are in reverse order, so type parameter scope is the most prioritized
+            .applyIf(typeParameterScope != null) { addNonLocalScope(typeParameterScope) }
             .addReceiver(labelName, towerElementsForClass.thisReceiver)
 
         /*
@@ -643,8 +648,6 @@ class BodyResolveContext(
          * The only difference is that we add value parameters to local scope for constructors
          *   and should not do this for enum entries
          */
-
-        @Suppress("UnnecessaryVariable")
         val scopeForEnumEntries = withTypeParameters
 
         val newTowerDataContextForStaticNestedClasses =
@@ -689,9 +692,9 @@ class BodyResolveContext(
 
             towerDataContext
                 .addReceiver(labelName, inaccessibleThisInHeader)
-                .addNonLocalTowerDataElements(towerElementsForClass.superClassesStaticsAndCompanionReceivers)
+                .addNonLocalTowerDataElements(superClassesStaticsAndCompanionReceiversForStatic)
                 .addReceiverIfNotNull(null, companionReceiver)
-                .addCompanionAndStaticScopes(towerElementsForClass)
+                .addCompanionAndStaticScopes(towerElementsForClass, outerTypeParametersCaptured = !improvedTypeParameterCapturing)
                 .addNonLocalScopeIfNotNull(typeParameterScope)
         } else {
             withTypeParameters
@@ -1008,7 +1011,7 @@ class BodyResolveContext(
     }
 
     fun storeValueParameterIfNeeded(valueParameter: FirValueParameter, session: FirSession) {
-        if (!valueParameter.isLegacyContextReceiver() && valueParameter.name != UNDERSCORE_FOR_UNUSED_VAR) {
+        if (valueParameter.name != NO_NAME_PROVIDED && valueParameter.name != UNDERSCORE_FOR_UNUSED_VAR) {
             storeVariable(valueParameter, session)
         }
     }
@@ -1045,7 +1048,7 @@ class BodyResolveContext(
     fun <T> withPropertyAccessor(
         property: FirProperty,
         accessor: FirPropertyAccessor,
-        forContracts: Boolean = false,
+        hideBackingField: Boolean = false,
         f: () -> T
     ): T {
         if (accessor is FirDefaultPropertyAccessor || accessor.body == null) {
@@ -1062,7 +1065,7 @@ class BodyResolveContext(
                 storeValueParameterIfNeeded(parameter, holder.session)
             }
 
-            if (!forContracts && !property.isInstanceExtension && property.returnTypeRef !is FirImplicitTypeRef &&
+            if (!hideBackingField && !property.isInstanceExtension && property.returnTypeRef !is FirImplicitTypeRef &&
                 property.symbol is FirRegularPropertySymbol && property.delegate == null &&
                 property.contextParameters.isEmpty()
             ) {

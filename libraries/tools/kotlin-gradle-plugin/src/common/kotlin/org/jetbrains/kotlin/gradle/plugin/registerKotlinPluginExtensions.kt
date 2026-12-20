@@ -17,6 +17,8 @@ import org.jetbrains.kotlin.gradle.plugin.diagnostics.checkers.*
 import org.jetbrains.kotlin.gradle.plugin.ide.IdeMultiplatformImportActionSetupAction
 import org.jetbrains.kotlin.gradle.plugin.ide.IdeMultiplatformImportSetupAction
 import org.jetbrains.kotlin.gradle.plugin.ide.IdeResolveDependenciesTaskSetupAction
+import org.jetbrains.kotlin.gradle.plugin.importmodel.KotlinImportModelBuilderSetupAction
+import org.jetbrains.kotlin.gradle.plugin.importmodel.KotlinImportModelsDumpTaskSetupAction
 import org.jetbrains.kotlin.gradle.plugin.internal.buildNeededDependentTasksWiringProvider
 import org.jetbrains.kotlin.gradle.plugin.mpp.*
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.AddBuildListenerForXcodeSetupAction
@@ -35,8 +37,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.publishing.SetupRootPublicationAct
 import org.jetbrains.kotlin.gradle.plugin.mpp.resources.RegisterMultiplatformResourcesPublicationExtensionAction
 import org.jetbrains.kotlin.gradle.plugin.mpp.resources.publication.SetUpMultiplatformAndroidAssetsAndResourcesPublicationAction
 import org.jetbrains.kotlin.gradle.plugin.mpp.resources.publication.SetUpMultiplatformJvmResourcesPublicationAction
-import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.consumption.UklibConsumptionSetupAction
-import org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.publication.UklibPublicationSetupAction
 import org.jetbrains.kotlin.gradle.plugin.sources.KotlinMultiplatformSourceSetSetupAction
 import org.jetbrains.kotlin.gradle.plugin.sources.LanguageSettingsSetupAction
 import org.jetbrains.kotlin.gradle.plugin.statistics.ConfigurationTimeFusMetricsCollectorAction
@@ -82,6 +82,12 @@ internal fun Project.registerKotlinPluginExtensions() {
 
         register(project, AbiValidationSetupAction)
 
+        register(project, KotlinImportModelsDumpTaskSetupAction)
+
+        if (isJvm) {
+            register(project, KotlinImportModelBuilderSetupAction)
+        }
+
         if (isJvm || isMultiplatform) {
             register(project, ScriptingGradleSubpluginSetupAction)
         }
@@ -124,8 +130,6 @@ internal fun Project.registerKotlinPluginExtensions() {
             register(project, ExportTargetPublicationCoordinates)
 
             register(project, NativeToolchainProjectSetupAction)
-            register(project, UklibPublicationSetupAction)
-            register(project, UklibConsumptionSetupAction)
             register(project, KotlinMetadataCompilationTargetPlatformConfiguration)
             register(project, SetupKotlinArchiveAction)
             register(project, KotlinNativeToolParallelismLimitSetupAction)
@@ -208,6 +212,7 @@ internal fun Project.registerKotlinPluginExtensions() {
         register(project, TestApiDependenciesChecker)
         register(project, ConfigurationOnDemandSupportChecker)
         register(project, NpmDependencyInGradleScopeChecker)
+        register(project, KotlinCompilerVersionWithKotlinDslChecker)
         if (isMultiplatform) {
             register(project, NativeVersionChecker)
             register(project, SupportedNativeHostChecker)
@@ -217,6 +222,8 @@ internal fun Project.registerKotlinPluginExtensions() {
             register(project, SwiftExportDslDeprecationChecker)
             register(project, CinteropCrossCompilationChecker)
             register(project, NativeBinaryConfigurationChecker)
+            register(project, KotlinNativeMaxWorkersChecker)
+            register(project, KotlinCompilerVersionTargetsChecker)
         }
     }
 }

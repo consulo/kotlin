@@ -13,6 +13,7 @@ import org.gradle.api.provider.Property
 import org.gradle.workers.WorkAction
 import org.gradle.workers.WorkParameters
 import org.jetbrains.kotlin.build.report.metrics.*
+import org.jetbrains.kotlin.buildtools.api.BaseCompilationOperation.Companion.IC_EVENT_COLLECTOR
 import org.jetbrains.kotlin.buildtools.api.CompilationResult
 import org.jetbrains.kotlin.buildtools.api.CompilerArgumentsParseException
 import org.jetbrains.kotlin.buildtools.api.ExecutionPolicy
@@ -20,7 +21,14 @@ import org.jetbrains.kotlin.buildtools.api.KotlinLogger
 import org.jetbrains.kotlin.buildtools.api.KotlinReleaseVersion
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
 import org.jetbrains.kotlin.buildtools.api.SharedApiClassesClassLoader
+import org.jetbrains.kotlin.buildtools.api.UnsupportedToolchainException
+import org.jetbrains.kotlin.buildtools.api.js.JsPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
+import org.jetbrains.kotlin.buildtools.api.metadata.KotlinMetadataPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.trackers.IcEvent
+import org.jetbrains.kotlin.buildtools.icevents.encodeIcEvents
 import org.jetbrains.kotlin.cli.common.ExitCode
 import org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWorkArguments
 import org.jetbrains.kotlin.compilerRunner.KotlinCompilerArgumentsLogLevel
@@ -41,6 +49,7 @@ import org.jetbrains.kotlin.gradle.plugin.BuildFinishedListenerService
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.CompilerDiagnosticsProblemsReporter
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnosticsCollector
+import org.jetbrains.kotlin.gradle.plugin.diagnostics.ToolingDiagnostic
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.UsesKotlinToolingDiagnosticsParameters
 import org.jetbrains.kotlin.gradle.plugin.internal.BuildIdService
 import org.jetbrains.kotlin.gradle.plugin.internal.state.TaskExecutionResults
@@ -51,7 +60,13 @@ import org.jetbrains.kotlin.gradle.report.collectIcTags
 import org.jetbrains.kotlin.gradle.tasks.*
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import javax.inject.Inject
+import kotlin.io.path.absolutePathString
+import kotlin.io.path.createDirectories
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.writeText
 
 internal abstract class BuildToolsApiCompilationWork @Inject constructor(
     private val fileSystemOperations: FileSystemOperations,
@@ -84,6 +99,12 @@ internal abstract class BuildToolsApiCompilationWork @Inject constructor(
         BuildMetricsReporterImpl()
     } else {
         DoNothingBuildMetricsReporter
+    }
+
+    private val icEventCollector = if (workArguments.icEventReport) {
+        IcEventCollectorImpl()
+    } else {
+        null
     }
 
     // the files are backed up in the task action before any changes to the outputs
@@ -157,6 +178,9 @@ internal abstract class BuildToolsApiCompilationWork @Inject constructor(
             }
         } catch (e: CompilerArgumentsParseException) {
             throw e
+        } catch (e: UnsupportedToolchainException) {
+            // The fallback would use the same compiler, so it cannot provide the toolchain either
+            throw e
         } catch (t: Throwable) {
             fallback(t, null)
         }
@@ -165,27 +189,35 @@ internal abstract class BuildToolsApiCompilationWork @Inject constructor(
     override fun execute() {
         metrics.addTimeMetric(START_WORKER_EXECUTION)
         metrics.startMeasure(RUN_COMPILATION_IN_WORKER)
+        val buildSession = obtainBuildSession()
         val exceptionReportingKotlinLogger = ExceptionReportingKotlinLogger()
+        val unsupportedFlagReportingKotlinLogger = UnsupportedFlagReportingKotlinLogger()
         val printingLogger =
             CapturingDelegatingKotlinLogger(
-                getTaskLogger(taskPath, null, BuildToolsApiCompilationWork::class.java.simpleName, true),
+                getTaskLogger(
+                    taskPath,
+                    null,
+                    BuildToolsApiCompilationWork::class.java.simpleName,
+                    addLevelAsPrefix = !buildSession.kotlinToolchains.has(CompilerVersionTrait.COMPILER_RENDERS_LEVEL_PREFIX),
+                ),
                 workArguments.reportingSettings.buildReportMode,
             )
         val log: KotlinLogger = CompositeKotlinLogger(
             setOf(
                 printingLogger,
                 exceptionReportingKotlinLogger,
+                unsupportedFlagReportingKotlinLogger,
             )
         )
         val compilerMessageRenderer = ProblemsApiCompilerMessageRenderer(
             suppressLogForProblemsApi = parameters.warningModeIsAll.getOrElse(false),
         )
-        val buildSession = obtainBuildSession()
         val runner = createRunner(
             workArguments.btaToolchain ?: error("btaToolchain is not set for task ${workArguments.taskPath}"),
             workArguments,
             metrics,
             buildSession.kotlinToolchains.compilerReleaseVersion(),
+            icEventCollector,
         )
         val backup = initializeBackup(log)
 
@@ -220,18 +252,37 @@ internal abstract class BuildToolsApiCompilationWork @Inject constructor(
                 ).first to KotlinCompilerExecutionStrategy.IN_PROCESS
             }
             log.info(effectiveExecutionStrategy.asFinishLogMessage)
+            val unsupportedFlags = unsupportedFlagReportingKotlinLogger.extractUnsupportedFlags()
 
             // 2.4.20+ logs bad flags past the renderer (KT-85504).
             if (compilationResult == CompilationResult.COMPILATION_ERROR &&
                 !compilerMessageRenderer.hasRenderedErrors() &&
-                compilerLogsArgumentErrors(buildSession)
+                buildSession.kotlinToolchains.has(CompilerVersionTrait.COMPILER_LOGS_ARGUMENT_ERRORS)
             ) {
                 reportArgumentsRejected(buildSession, rejection = null)
+            } else if (compilationResult == CompilationResult.COMPILATION_ERROR && unsupportedFlags.isNotEmpty()) {
+                reportOnVersionMismatch(buildSession) { compilerVersion, pluginVersion ->
+                    KotlinToolingDiagnostics.KotlinCompilerArgumentsIgnored(unsupportedFlags, compilerVersion, pluginVersion)
+                }
             }
             throwExceptionIfCompilationFailed(compilationResult.asExitCode, executionStrategy)
         } catch (e: CompilerArgumentsParseException) {
             reportArgumentsRejected(buildSession, e.message)
             throw FailedCompilationException(e.message.orEmpty(), e)
+        } catch (e: UnsupportedToolchainException) {
+            // The diagnostic is fatal, so reporting it fails the task
+            parameters.toolingDiagnosticsCollector.orNull?.report(
+                parameters,
+                KotlinToolingDiagnostics.KotlinCompilerPlatformUnsupported(
+                    taskPath,
+                    e.toolchainType.platformName,
+                    e.compilerVersion,
+                    workArguments.kotlinPluginVersion,
+                    e,
+                ),
+            )
+            // Tasks created via KotlinJvmFactory and the Wasm binary transform have no collector
+            throw e
         } catch (e: FailedCompilationException) {
             // Restore outputs only for CompilationErrorException or OOMErrorException (see GradleKotlinCompilerWorkAction.execute)
             backup?.tryRestoringOnRecoverableException(e) { restoreAction ->
@@ -261,6 +312,8 @@ internal abstract class BuildToolsApiCompilationWork @Inject constructor(
                     .reportToIde(it, workArguments.kotlinPluginVersion, logger = printingLogger)
             }
             metrics.endMeasure(RUN_COMPILATION_IN_WORKER)
+            val icEvents = icEventCollector?.collectedEvents ?: emptyList()
+            writeIcEvents(icEvents, printingLogger)
             val result =
                 TaskExecutionResult(buildMetrics = metrics.getMetrics(), taskInfo = taskInfo, icLogLines = printingLogger.capturedLines)
             TaskExecutionResults[workArguments.taskPath] = result
@@ -272,20 +325,43 @@ internal abstract class BuildToolsApiCompilationWork @Inject constructor(
         }
     }
 
+    private fun writeIcEvents(events: List<IcEvent>, log: KotlinLogger) {
+        if (events.isEmpty()) return
+        val outputDir = workArguments.incrementalCompilationEnvironment?.buildDir?.resolve("json")?.toPath() ?: return
+
+        runCatching {
+            val fileName = "${System.currentTimeMillis()}.${taskPath.substringAfterLast(':')}.ic-events.json"
+            outputDir.createDirectories()
+            val targetFile = outputDir.resolve(fileName)
+            val tempFile = outputDir.resolve("$fileName.tmp")
+            try {
+                tempFile.writeText(encodeIcEvents(events))
+                Files.move(tempFile, targetFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                tempFile.deleteIfExists()
+            }
+        }.onFailure { e ->
+            log.warn(
+                "Failed to write IC event files to '${outputDir.absolutePathString()}': ${e.stackTraceToString()}"
+            )
+        }
+    }
+
     private fun reportArgumentsRejected(buildSession: KotlinToolchains.BuildSession, rejection: String?) {
+        reportOnVersionMismatch(buildSession) { compilerVersion, pluginVersion ->
+            KotlinToolingDiagnostics.KotlinCompilerArgumentsRejected(rejection, compilerVersion, pluginVersion)
+        }
+    }
+
+    private fun reportOnVersionMismatch(
+        buildSession: KotlinToolchains.BuildSession,
+        diagnostic: (compilerVersion: String, pluginVersion: String) -> ToolingDiagnostic,
+    ) {
         val compilerVersion = buildSession.kotlinToolchains.getCompilerVersion()
         val compiler = compilerVersion.toToolingVersionOrNull() ?: return
         val pluginVersion = workArguments.kotlinPluginVersion
         if (compiler == pluginVersion.toToolingVersionOrNull()) return
-        parameters.toolingDiagnosticsCollector.orNull?.report(
-            parameters,
-            KotlinToolingDiagnostics.KotlinCompilerArgumentsRejected(rejection, compilerVersion, pluginVersion),
-        )
-    }
-
-    private fun compilerLogsArgumentErrors(buildSession: KotlinToolchains.BuildSession): Boolean {
-        val compiler = buildSession.kotlinToolchains.getCompilerVersion().toToolingVersionOrNull() ?: return false
-        return compiler >= KotlinToolingVersion(2, 4, 20, "snapshot") // Below all 2.4.20
+        parameters.toolingDiagnosticsCollector.orNull?.report(parameters, diagnostic(compilerVersion, pluginVersion))
     }
 
     private fun String.toToolingVersionOrNull(): KotlinToolingVersion? = runCatching { KotlinToolingVersion(this) }.getOrNull()
@@ -302,6 +378,7 @@ private fun createRunner(
     workArguments: GradleKotlinCompilerWorkArguments,
     metrics: BuildMetricsReporter<BuildTimeMetric, BuildPerformanceMetric>,
     compilerVersion: KotlinReleaseVersion,
+    icEventCollector: IcEventCollectorImpl?,
 ): BtaCompilerRunner<*> {
     val icEnv = workArguments.incrementalCompilationEnvironment
     val outputDirs = workArguments.outputFiles.map(File::toPath)
@@ -309,6 +386,12 @@ private fun createRunner(
     val daemonJvmArgs = workArguments.compilerExecutionSettings.daemonJvmArgs ?: emptyList()
     val compilerArgumentsLogLevel = workArguments.compilerArgumentsLogLevel.toBtaCompilerArgumentsLogLevel()
     val generateCompilerRefIndex = workArguments.compilerExecutionSettings.generateCompilerRefIndex
+
+    val safeIcEventCollector = if (compilerVersion >= IC_EVENT_COLLECTOR.availableSinceVersion) {
+        icEventCollector
+    } else {
+        null
+    }
 
     return when (toolchain) {
         BtaToolchain.JVM -> BtaCompilerRunner(
@@ -320,6 +403,7 @@ private fun createRunner(
             daemonJvmArgs,
             compilerArgumentsLogLevel,
             generateCompilerRefIndex,
+            safeIcEventCollector,
         )
         BtaToolchain.JS_COMPILATION -> BtaCompilerRunner(
             metrics,
@@ -330,6 +414,7 @@ private fun createRunner(
             daemonJvmArgs,
             compilerArgumentsLogLevel,
             generateCompilerRefIndex,
+            safeIcEventCollector,
         )
         BtaToolchain.JS_LINKING -> BtaCompilerRunner(
             metrics,
@@ -338,6 +423,7 @@ private fun createRunner(
             daemonJvmArgs,
             compilerArgumentsLogLevel,
             generateCompilerRefIndex,
+            safeIcEventCollector,
         )
         BtaToolchain.WASM_COMPILATION -> BtaCompilerRunner(
             metrics,
@@ -348,6 +434,7 @@ private fun createRunner(
             daemonJvmArgs,
             compilerArgumentsLogLevel,
             generateCompilerRefIndex,
+            safeIcEventCollector,
         )
         BtaToolchain.WASM_LINKING -> BtaCompilerRunner(
             metrics,
@@ -356,6 +443,7 @@ private fun createRunner(
             daemonJvmArgs,
             compilerArgumentsLogLevel,
             generateCompilerRefIndex,
+            safeIcEventCollector,
         )
         BtaToolchain.METADATA -> BtaCompilerRunner(
             metrics,
@@ -364,6 +452,7 @@ private fun createRunner(
             daemonJvmArgs,
             compilerArgumentsLogLevel,
             generateCompilerRefIndex,
+            safeIcEventCollector,
         )
     }
 }
@@ -392,5 +481,11 @@ internal object SharedApiClassesClassLoaderProvider : ParentClassLoaderProvider 
     override fun equals(other: Any?) = other is SharedApiClassesClassLoaderProvider
 }
 
-private fun KotlinToolchains.compilerReleaseVersion(): KotlinReleaseVersion =
-    KotlinToolingVersion(getCompilerVersion()).let { KotlinReleaseVersion(it.major, it.minor, it.patch) }
+private val Class<out KotlinToolchains.Toolchain>.platformName: String
+    get() = when (this) {
+        JvmPlatformToolchain::class.java -> "Kotlin/JVM"
+        JsPlatformToolchain::class.java -> "Kotlin/JS"
+        WasmPlatformToolchain::class.java -> "Kotlin/Wasm"
+        KotlinMetadataPlatformToolchain::class.java -> "Kotlin metadata"
+        else -> simpleName
+    }

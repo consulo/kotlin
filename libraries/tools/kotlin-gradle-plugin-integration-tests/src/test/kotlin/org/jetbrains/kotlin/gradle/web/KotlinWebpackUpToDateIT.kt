@@ -5,22 +5,18 @@
 
 package org.jetbrains.kotlin.gradle.web
 
-import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.kotlin
 import org.gradle.kotlin.dsl.withType
 import org.gradle.util.GradleVersion
-import org.jetbrains.kotlin.gradle.targets.js.npm.BaseNpmExtension
-import org.jetbrains.kotlin.gradle.targets.js.npm.LockFileMismatchReport
 import org.jetbrains.kotlin.gradle.targets.js.npm.RequiresNpmDependenciesTask
-import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnLockMismatchReport
-import org.jetbrains.kotlin.gradle.targets.web.nodejs.CommonNodeJsRootPlugin
-import org.jetbrains.kotlin.gradle.targets.web.yarn.BaseYarnRootExtension
-import org.jetbrains.kotlin.gradle.targets.web.yarn.CommonYarnPlugin
 import org.jetbrains.kotlin.gradle.testbase.*
+import org.jetbrains.kotlin.gradle.testing.js.disableNpmLockFileValidations
 import org.jetbrains.kotlin.gradle.util.setupCustomKgpNpmToolingDependenciesDir
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import kotlin.io.path.*
 import kotlin.test.assertEquals
 
+@MustRunOnChangesInGradle
 @GradleTestVersions(
     // Test does not depend on Gradle-version specifics.
     // If these tests fail in older Gradle versions, it's probably a Gradle bug.
@@ -51,7 +47,7 @@ sealed class KotlinWebpackUpToDateIT(
     }
 
     @GradleTest
-    @MppGradlePluginTests
+    @WasmJsGradlePluginTests
     fun `testChangingNpmDepVersion - wasmjs`(gradleVersion: GradleVersion) {
         testChangingNpmDepVersion(gradleVersion, buildTaskPath = ":sp1:wasmJsBrowserDevelopmentWebpack")
     }
@@ -141,7 +137,7 @@ sealed class KotlinWebpackUpToDateIT(
     }
 
     @GradleTest
-    @MppGradlePluginTests
+    @WasmJsGradlePluginTests
     fun `test file npm dependency disables caching - wasmjs`(gradleVersion: GradleVersion) {
         testFileNpmDependencyDisablesCaching(gradleVersion, buildTaskPath = ":sp2:wasmJsBrowserDevelopmentWebpack")
     }
@@ -210,21 +206,9 @@ private fun KGPBaseTest.createTestProject(
             )
         }
 
-        //region disable lockfile checks
-        // Lock file validation aren't relevant to this test, so just disable them to avoid UX issues KT-84782
         buildScriptInjection {
-            project.plugins.withType<CommonNodeJsRootPlugin>().configureEach { _ ->
-                project.extensions.configure<BaseNpmExtension> {
-                    packageLockMismatchReport.set(LockFileMismatchReport.NONE)
-                    packageLockAutoReplace.set(true)
-                }
-            }
-            project.plugins.withType<CommonYarnPlugin>().configureEach { _ ->
-                project.extensions.configure<BaseYarnRootExtension> {
-                    yarnLockMismatchReportProperty.set(YarnLockMismatchReport.NONE)
-                    yarnLockAutoReplaceProperty.set(true)
-                }
-            }
+            // Lock file validation aren't relevant to this test, so just disable them to avoid UX issues KT-84782
+            project.disableNpmLockFileValidations()
 
             project.tasks.register("upgradeAllLockFiles") { t ->
                 t.description = "helper task to run all lock file upgrade tasks"
@@ -235,7 +219,6 @@ private fun KGPBaseTest.createTestProject(
                 }
             }
         }
-        //endregion
         //endregion
 
         gradleProperties.appendText("\nkotlin.js.yarn=$useYarn")

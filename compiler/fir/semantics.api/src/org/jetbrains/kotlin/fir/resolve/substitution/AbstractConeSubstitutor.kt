@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.fir.resolve.substitution
 
 import org.jetbrains.kotlin.fir.types.*
-import org.jetbrains.kotlin.fir.types.ConeClassLikeTypeImpl
 import org.jetbrains.kotlin.fir.utils.exceptions.withConeTypeEntry
 import org.jetbrains.kotlin.utils.addToStdlib.runIf
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
@@ -94,10 +93,7 @@ abstract class AbstractConeSubstitutor(protected val typeContext: ConeTypeContex
 
     private fun ConeUnionType.substituteUnionType(): ConeKotlinType? {
         var somethingIsSubstituted = false
-        val substitutedPrimaryType = substituteOrNull(primaryType)?.also { somethingIsSubstituted = true }
-            ?: primaryType
-
-        val substitutedRichErrorTypes = richErrorTypes.map {
+        val substitutedComponents = components.map {
             substituteOrNull(it)?.also {
                 somethingIsSubstituted = true
             } ?: it
@@ -105,7 +101,7 @@ abstract class AbstractConeSubstitutor(protected val typeContext: ConeTypeContex
 
         if (!somethingIsSubstituted) return null
 
-        return ConeTypeUnifier.unify(substitutedPrimaryType, substitutedRichErrorTypes, attributes, typeContext)
+        return ConeTypeUnionizer.unionize(substitutedComponents, attributes, typeContext)
     }
 
     protected fun ConeDefinitelyNotNullType.substituteOriginal(): ConeKotlinType? {

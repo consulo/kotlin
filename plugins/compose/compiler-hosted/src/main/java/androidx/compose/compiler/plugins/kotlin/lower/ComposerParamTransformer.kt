@@ -23,9 +23,9 @@ import androidx.compose.compiler.plugins.kotlin.FeatureFlags
 import androidx.compose.compiler.plugins.kotlin.ModuleMetrics
 import androidx.compose.compiler.plugins.kotlin.analysis.StabilityInferencer
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.backend.jvm.ir.isInlineClassType
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.descriptors.ValueClassBackendAgnosticApi
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrStatement
@@ -167,6 +167,8 @@ class ComposerParamTransformer(
 
     override fun visitRichFunctionReference(expression: IrRichFunctionReference): IrExpression {
         if (!expression.type.isKComposableFunction() && !expression.type.isSyntheticComposableFunction()) {
+            // Composable fun interface method can be declared in another module, so it has to be transformed here.
+            expression.overriddenFunctionSymbol = expression.overriddenFunctionSymbol.owner.withComposerParamIfNeeded().symbol
             return super.visitRichFunctionReference(expression)
         }
 
@@ -193,6 +195,7 @@ class ComposerParamTransformer(
         } else {
             expression.invokeFunction.isComposableReferenceInvoke = true
         }
+        expression.invokeFunction.composableReferenceBoundParameterCount = expression.boundValues.size
 
         return super.visitRichFunctionReference(expression)
     }
@@ -453,7 +456,6 @@ class ComposerParamTransformer(
     //  method, which is only available on the JVM backend. On the JS and Native backends we
     //  don't have access to that so instead we are just going to construct the inline class
     //  itself and hope that it gets lowered properly.
-    @OptIn(ValueClassBackendAgnosticApi::class)
     private fun IrType.defaultValue(
         startOffset: Int = UNDEFINED_OFFSET,
         endOffset: Int = UNDEFINED_OFFSET,
@@ -469,16 +471,14 @@ class ComposerParamTransformer(
 
         if (context.platform.isJvm()) {
             val underlyingType = unboxInlineClass()
-            return coerceInlineClasses(
+            return unsafeCoerceFromUnboxed(
                 IrConstImpl.defaultValueForType(startOffset, endOffset, underlyingType),
                 underlyingType,
                 this
             )
         } else {
             return classSymbol!!.constructors.firstOrNull { it.owner.isPrimary }?.let { ctor ->
-                val underlyingType = getInlineClassUnderlyingType(
-                    classSymbol.owner, treatCompatibleFullValueClassesAsInline = !context.platform.isJvm()
-                )
+                val underlyingType = getInlineClassUnderlyingType(classSymbol.owner)
 
                 underlyingType.defaultValue(startOffset, endOffset)?.let { defaultUnderlyingTypeValue ->
                     IrConstructorCallImpl(
@@ -573,11 +573,10 @@ class ComposerParamTransformer(
         if (parameters[index].defaultValue != null) return true
 
         return overriddenSymbols.any {
-            // ComposableFunInterfaceLowering copies extension receiver as a value
-            // parameter, which breaks indices for overrides. fun interface cannot
-            // have parameters defaults, however, so we can skip here if mismatch is detected.
-            it.owner.parameters.size == parameters.size &&
-                    it.owner.hasDefaultForParam(index)
+            require(it.owner.parameters.size == parameters.size) {
+                "Expected ${it.owner.render()} to have the parameters of ${render()}"
+            }
+            it.owner.hasDefaultForParam(index)
         }
     }
 

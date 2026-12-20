@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.analysis.api.fir.test.cases.components.symbolInfoProvider
 
-import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaDebugRenderer
 import org.jetbrains.kotlin.analysis.api.symbols.functionalInterfaceFunction
 import org.jetbrains.kotlin.analysis.api.symbols.samConstructor
@@ -24,9 +23,11 @@ abstract class AbstractFunctionalInterfaceFunctionTest : AbstractAnalysisApiBase
     override fun doTestByMainFile(mainFile: KtFile, mainModule: KtTestModule, testServices: TestServices) {
         val typeReference = testServices.expressionMarkerProvider.getBottommostElementOfTypeAtCaret<KtTypeReference>(mainFile)
         val actual = executeOnPooledThreadInReadAction {
-            val symbolRenderer = KaDebugRenderer(renderExtra = true, renderTypeByProperties = true, renderExpandedTypes = true)
+            val symbolRenderer = KaDebugRenderer(renderExtra = true, renderTypeByProperties = true)
             copyAwareAnalyzeForTest(typeReference) { contextTypeReference ->
-                val classSymbol = contextTypeReference.type.symbol ?: error("Cannot resolve type reference to a class-like symbol")
+                // For a type alias application, the type alias itself is checked instead of its expansion
+                val type = contextTypeReference.type
+                val classSymbol = type.abbreviation?.symbol ?: type.symbol ?: error("Cannot resolve type reference to a class-like symbol")
                 val functionalInterfaceFunction = classSymbol.functionalInterfaceFunction
                 val samConstructor = classSymbol.samConstructor
                 val functionalInterfaceFunctionFromConstructor = samConstructor?.functionalInterfaceFunction
@@ -37,10 +38,13 @@ abstract class AbstractFunctionalInterfaceFunctionTest : AbstractAnalysisApiBase
 
                 buildString {
                     appendLine("CLASS:")
-                    appendLine("  ${symbolRenderer.render(useSiteSession, classSymbol)}")
+                    appendLine("  ${symbolRenderer.render(classSymbol)}")
                     appendLine()
                     appendLine("FUNCTIONAL INTERFACE FUNCTION:")
-                    appendLine("  ${functionalInterfaceFunction?.let { symbolRenderer.render(useSiteSession, it) }}")
+                    appendLine("  ${functionalInterfaceFunction?.let { symbolRenderer.render(it) }}")
+                    appendLine()
+                    appendLine("SAM CONSTRUCTOR:")
+                    appendLine("  ${samConstructor?.let { symbolRenderer.render(it) }}")
                 }
             }
         }

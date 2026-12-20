@@ -70,8 +70,8 @@ class JavaOverrideChecker internal constructor(
         if (candidateType is ConeFlexibleType) return isEqualTypes(candidateType.lowerBound, baseType, substitutor)
         if (baseType is ConeFlexibleType) return isEqualTypes(candidateType, baseType.lowerBound, substitutor)
         if (candidateType is ConeClassLikeType && baseType is ConeClassLikeType) {
-            val candidateTypeClassId = candidateType.fullyExpandedType().lookupTag.classId.let { it.readOnlyToMutable() ?: it }
-            val baseTypeClassId = baseType.fullyExpandedType().lookupTag.classId.let { it.readOnlyToMutable() ?: it }
+            val candidateTypeClassId = candidateType.fullyExpandedType().classId?.let { it.readOnlyToMutable() ?: it } ?: return false
+            val baseTypeClassId = baseType.fullyExpandedType().classId?.let { it.readOnlyToMutable() ?: it } ?: return false
             if (candidateTypeClassId != baseTypeClassId) return false
             if (candidateTypeClassId == StandardClassIds.Array) {
                 assert(candidateType.typeArguments.size == 1) {
@@ -247,10 +247,7 @@ class JavaOverrideChecker internal constructor(
             }
             // Non-denotable, so we shouldn't see it in declarations, but just in case we ever support it.
             is ConeIntersectionType -> this.intersectedTypes.forEach { it.extractTypeParametersTo(result) }
-            is ConeUnionType -> {
-                primaryType.extractTypeParametersTo(result)
-                richErrorTypes.forEach { it.extractTypeParametersTo(result) }
-            }
+            is ConeUnionType -> components.forEach { it.extractTypeParametersTo(result) }
             is ConeCapturedType,
             is ConeStubType,
             is ConeIntegerLiteralType,

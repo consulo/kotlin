@@ -8,17 +8,17 @@ package org.jetbrains.kotlin.analysis.api.fir.components
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.buildSymbol
+import org.jetbrains.kotlin.analysis.api.fir.entryPointImplementation
 import org.jetbrains.kotlin.analysis.api.fir.symbols.KaFirConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.fir.symbols.KaFirNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.fir.symbols.KaFirSymbol
 import org.jetbrains.kotlin.analysis.api.fir.symbols.findSyntheticJavaPropertyAccessor
-import org.jetbrains.kotlin.analysis.api.fir.symbols.pointers.getClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.fir.toKaImplementationState
 import org.jetbrains.kotlin.analysis.api.fir.utils.firSymbol
 import org.jetbrains.kotlin.analysis.api.fir.utils.withSymbolAttachment
 import org.jetbrains.kotlin.analysis.api.internals.KaInternalsSymbolRelationProvider
-import org.jetbrains.kotlin.analysis.api.lifetime.withValidityAssertion
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
+import org.jetbrains.kotlin.analysis.api.scopes.combinedDeclaredMemberScope
 import org.jetbrains.kotlin.analysis.api.symbols.*
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.fir.analysis.checkers.getImplementationStatus
@@ -33,9 +33,7 @@ import org.jetbrains.kotlin.fir.scopes.impl.typeAliasConstructorInfo
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.lazyResolveToPhase
-import org.jetbrains.kotlin.fir.types.classId
-import org.jetbrains.kotlin.fir.types.coneType
-import org.jetbrains.kotlin.fir.types.toLookupTag
+import org.jetbrains.kotlin.fir.types.classLikeLookupTagIfAny
 import org.jetbrains.kotlin.fir.unwrapFakeOverridesOrDelegated
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.jvm.isJvm
@@ -46,25 +44,24 @@ import org.jetbrains.kotlin.analysis.api.fir.components.isSubClassOf as computeI
 internal class KaFirSymbolRelationProvider(
     override val analysisSessionProvider: () -> KaFirSession,
 ) : KaFirSessionComponent(), KaInternalsSymbolRelationProvider {
-    override fun containingSymbol(symbol: KaSymbol): KaSymbol? = withValidityAssertion {
+    override fun containingSymbol(symbol: KaSymbol): KaSymbol? = entryPointImplementation {
         computeContainingSymbol(symbol)
     }
 
-    override fun containingDeclaration(symbol: KaSymbol): KaDeclarationSymbol? = withValidityAssertion {
+    override fun containingDeclaration(symbol: KaSymbol): KaDeclarationSymbol? = entryPointImplementation {
         computeContainingDeclaration(symbol)
     }
 
-    override fun containingFile(symbol: KaSymbol): KaFileSymbol? = withValidityAssertion {
+    override fun containingFile(symbol: KaSymbol): KaFileSymbol? = entryPointImplementation {
         computeContainingFile(symbol)
     }
 
-    override fun containingModule(symbol: KaSymbol): KaModule = withValidityAssertion {
+    override fun containingModule(symbol: KaSymbol): KaModule = entryPointImplementation {
         computeContainingModule(symbol)
     }
 
-    override fun samConstructor(symbol: KaClassLikeSymbol): KaSamConstructorSymbol? = withValidityAssertion {
-        val classId = symbol.classId ?: return null
-        val owner = analysisSession.getClassLikeSymbol(classId) ?: return null
+    override fun samConstructor(symbol: KaClassLikeSymbol): KaSamConstructorSymbol? = entryPointImplementation {
+        val owner = symbol.firSymbol.fir
         val firSession = analysisSession.firSession
         val resolver = FirSamResolver(firSession, analysisSession.getScopeSessionFor(firSession))
         return resolver.getSamConstructor(owner)?.let {
@@ -72,33 +69,32 @@ internal class KaFirSymbolRelationProvider(
         }
     }
 
-    override fun functionalInterfaceFunction(symbol: KaClassLikeSymbol): KaNamedFunctionSymbol? = withValidityAssertion {
-        val classId = symbol.classId ?: return null
-        val firClassOrTypeAlias = analysisSession.getClassLikeSymbol(classId) ?: return null
+    override fun functionalInterfaceFunction(symbol: KaClassLikeSymbol): KaNamedFunctionSymbol? = entryPointImplementation {
+        val firClassOrTypeAlias = symbol.firSymbol.fir
         val firSession = analysisSession.firSession
         val resolver = FirSamResolver(firSession, analysisSession.getScopeSessionFor(firSession))
         val samFunction = resolver.getSamFunction(firClassOrTypeAlias) ?: return null
         return analysisSession.firSymbolBuilder.functionBuilder.buildNamedFunctionSymbol(samFunction)
     }
 
-    override fun functionalInterface(symbol: KaSamConstructorSymbol): KaClassLikeSymbol = withValidityAssertion {
-        symbol.firSymbol.fir.returnTypeRef.coneType.classId?.toLookupTag()?.let {
+    override fun functionalInterface(symbol: KaSamConstructorSymbol): KaClassLikeSymbol = entryPointImplementation {
+        symbol.firSymbol.resolvedReturnType.classLikeLookupTagIfAny?.let {
             analysisSession.firSymbolBuilder.classifierBuilder.buildClassLikeSymbolByLookupTag(it)
         } ?: errorWithAttachment("Cannot retrieve functional interface for KaSamConstructorSymbol") {
-            withSymbolAttachment("KaSamConstructorSymbol", analysisSession, symbol)
+            withSymbolAttachment("KaSamConstructorSymbol", symbol)
         }
     }
 
-    override fun functionalInterfaceFunction(symbol: KaSamConstructorSymbol): KaNamedFunctionSymbol = withValidityAssertion {
+    override fun functionalInterfaceFunction(symbol: KaSamConstructorSymbol): KaNamedFunctionSymbol = entryPointImplementation {
         functionalInterfaceFunction(functionalInterface(symbol))
             ?: errorWithAttachment("SAM constructor should have a corresponding function in its functional interface") {
-                withSymbolAttachment("KaSamConstructorSymbol", analysisSession, symbol)
-                withSymbolAttachment("functionalInterface", analysisSession, functionalInterface(symbol))
+                withSymbolAttachment("KaSamConstructorSymbol", symbol)
+                withSymbolAttachment("functionalInterface", functionalInterface(symbol))
             }
     }
 
     @KaExperimentalApi
-    override fun originalConstructorIfTypeAliased(symbol: KaConstructorSymbol): KaConstructorSymbol? = withValidityAssertion {
+    override fun originalConstructorIfTypeAliased(symbol: KaConstructorSymbol): KaConstructorSymbol? = entryPointImplementation {
         require(symbol is KaFirConstructorSymbol)
 
         val originalConstructor = symbol.firSymbol.typeAliasConstructorInfo?.originalConstructor as? FirConstructor ?: return null
@@ -106,28 +102,29 @@ internal class KaFirSymbolRelationProvider(
         analysisSession.firSymbolBuilder.functionBuilder.buildConstructorSymbol(originalConstructor.symbol)
     }
 
-    override fun allOverriddenSymbols(symbol: KaCallableSymbol): Sequence<KaCallableSymbol> = withValidityAssertion {
+    override fun allOverriddenSymbols(symbol: KaCallableSymbol): Sequence<KaCallableSymbol> = entryPointImplementation {
         symbol.handleOverriddenSymbols(
             forAccessorSymbol = { getAllOverriddenAccessorSymbols(it) },
             fallback = { getAllOverriddenSymbols(it) },
         )
     }
 
-    override fun directlyOverriddenSymbols(symbol: KaCallableSymbol): Sequence<KaCallableSymbol> = withValidityAssertion {
+    override fun directlyOverriddenSymbols(symbol: KaCallableSymbol): Sequence<KaCallableSymbol> = entryPointImplementation {
         symbol.handleOverriddenSymbols(
             forAccessorSymbol = { getDirectlyOverriddenAccessorSymbols(it) },
             fallback = { getDirectlyOverriddenSymbols(it) },
         )
     }
 
-    override fun isSubClassOf(symbol: KaClassSymbol, superClass: KaClassSymbol): Boolean = withValidityAssertion {
+    override fun isSubClassOf(symbol: KaClassSymbol, superClass: KaClassSymbol): Boolean = entryPointImplementation {
         return computeIsSubClassOf(symbol, superClass)
     }
 
-    override fun isDirectSubClassOf(symbol: KaClassSymbol, superClass: KaClassSymbol): Boolean = withValidityAssertion {
+    override fun isDirectSubClassOf(symbol: KaClassSymbol, superClass: KaClassSymbol): Boolean = entryPointImplementation {
         return computeIsDirectSubClassOf(symbol, superClass)
     }
 
+    context(analysisSession: KaFirSession)
     private inline fun KaCallableSymbol.handleOverriddenSymbols(
         forAccessorSymbol: (KaPropertyAccessorSymbol) -> Sequence<KaCallableSymbol>,
         fallback: (KaCallableSymbol) -> Sequence<KaCallableSymbol>,
@@ -138,7 +135,7 @@ internal class KaFirSymbolRelationProvider(
         else -> fallback(this)
     }
 
-    override fun intersectionOverriddenSymbols(symbol: KaCallableSymbol): List<KaCallableSymbol> = withValidityAssertion {
+    override fun intersectionOverriddenSymbols(symbol: KaCallableSymbol): List<KaCallableSymbol> = entryPointImplementation {
         symbol.handleOverriddenSymbols(
             forAccessorSymbol = { getIntersectionOverriddenAccessorSymbols(it).asSequence() },
             fallback = { getIntersectionOverriddenSymbols(it).asSequence() },
@@ -159,27 +156,26 @@ internal class KaFirSymbolRelationProvider(
      * @param functionSymbol A function symbol representing a Java getter or setter method
      * @return The getter or setter of the synthetic property that wraps the given Java method, or `null` if not applicable
      */
+    context(analysisSession: KaFirSession)
     private fun getSyntheticJavaPropertyAccessor(functionSymbol: KaNamedFunctionSymbol): KaPropertyAccessorSymbol? {
         val origin = functionSymbol.origin
         if (!origin.isFromJava) return null
 
-        return with(analysisSession) {
-            val containingClass = functionSymbol.containingDeclaration as? KaClassSymbol ?: return null
-            containingClass.combinedDeclaredMemberScope
-                .findSyntheticJavaPropertyAccessor(functionSymbol.name) { propertySymbol, accessorKind, _ ->
-                    if (accessorKind.getJavaAccessorSymbol(propertySymbol) == functionSymbol) {
-                        accessorKind.getPropertyAccessorSymbol(propertySymbol)
-                    } else {
-                        null
-                    }
+        val containingClass = functionSymbol.containingDeclaration as? KaClassSymbol ?: return null
+        return containingClass.combinedDeclaredMemberScope
+            .findSyntheticJavaPropertyAccessor(functionSymbol.name) { propertySymbol, accessorKind, _ ->
+                if (accessorKind.getJavaAccessorSymbol(propertySymbol) == functionSymbol) {
+                    accessorKind.getPropertyAccessorSymbol(propertySymbol)
+                } else {
+                    null
                 }
-        }
+            }
     }
 
     override fun implementationState(
         symbol: KaCallableSymbol,
         implementerClassSymbol: KaClassSymbol,
-    ): KaCallableImplementationState? = withValidityAssertion {
+    ): KaCallableImplementationState? = entryPointImplementation {
         require(symbol is KaFirSymbol<*>)
         require(implementerClassSymbol is KaFirSymbol<*>)
 
@@ -213,7 +209,7 @@ internal class KaFirSymbolRelationProvider(
         }
     }
 
-    override fun fakeOverrideOriginal(symbol: KaCallableSymbol): KaCallableSymbol = withValidityAssertion {
+    override fun fakeOverrideOriginal(symbol: KaCallableSymbol): KaCallableSymbol = entryPointImplementation {
         require(symbol is KaFirSymbol<*>)
         if (symbol is KaLocalVariableSymbol ||
             symbol is KaEnumEntrySymbol ||
@@ -255,32 +251,30 @@ internal class KaFirSymbolRelationProvider(
             else -> {
                 val originalDeclaration = symbol.firSymbol.fir as FirCallableDeclaration
                 val unwrappedDeclaration = originalDeclaration.unwrapFakeOverridesOrDelegated()
-                unwrappedDeclaration.buildSymbol(analysisSession.firSymbolBuilder) as KaCallableSymbol
+                unwrappedDeclaration.buildSymbol() as KaCallableSymbol
             }
         } ?: symbol
     }
 
 
-    override fun getExpectsForActual(symbol: KaDeclarationSymbol): List<KaDeclarationSymbol> = withValidityAssertion {
+    override fun getExpectsForActual(symbol: KaDeclarationSymbol): List<KaDeclarationSymbol> = entryPointImplementation {
         computeExpectsForActual(symbol)
     }
 
-    override fun sealedClassInheritors(symbol: KaNamedClassSymbol): List<KaNamedClassSymbol> = withValidityAssertion {
+    override fun sealedClassInheritors(symbol: KaNamedClassSymbol): List<KaNamedClassSymbol> = entryPointImplementation {
         require(symbol.modality == KaSymbolModality.SEALED)
         require(symbol is KaFirNamedClassSymbol)
 
         val inheritorClassIds = symbol.firSymbol.fir.getSealedClassInheritors(analysisSession.firSession)
 
-        return with(analysisSession) {
-            inheritorClassIds.mapNotNull { findClass(it) as? KaNamedClassSymbol }
-        }
+        return inheritorClassIds.mapNotNull { findClass(it) }
     }
 
     override fun hasConflictingSignatureWith(
         symbol: KaFunctionSymbol,
         other: KaFunctionSymbol,
         targetPlatform: TargetPlatform,
-    ): Boolean = withValidityAssertion {
+    ): Boolean = entryPointImplementation {
         val thisFirSymbol = symbol.firSymbol
         val otherFirSymbol = other.firSymbol
 

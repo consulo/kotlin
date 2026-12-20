@@ -4,12 +4,11 @@
  */
 package org.jetbrains.kotlin.jps.build;
 
-import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.containers.FileCollectionFactory;
 import com.intellij.util.containers.MultiMap;
 import org.jetbrains.jps.builders.impl.logging.ProjectBuilderLoggerBase;
 import org.jetbrains.kotlin.test.testFramework.KtUsefulTestCase;
+import org.jetbrains.kotlin.utils.FileUtilKt;
 
 import java.io.File;
 import java.io.IOException;
@@ -59,12 +58,12 @@ public final class TestProjectBuilderLogger extends ProjectBuilderLoggerBase {
     for (File file : files) {
       String path = file.getAbsolutePath();
       for (File baseDir : baseDirs) {
-        if (baseDir != null && FileUtil.isAncestor(baseDir, file, false)) {
-          path = FileUtil.getRelativePath(baseDir, file);
+        if (baseDir != null && FileUtilKt.isAncestor(baseDir, file, false)) {
+          path = FileUtilKt.getRelativePath(baseDir, file);
           break;
         }
       }
-      relativePaths.add(FileUtil.toSystemIndependentName(path));
+      relativePaths.add(FileUtilKt.toSystemIndependentName(path));
     }
     KtUsefulTestCase.assertSameElements(relativePaths, expected);
   }
@@ -72,20 +71,6 @@ public final class TestProjectBuilderLogger extends ProjectBuilderLoggerBase {
   @Override
   protected void logLine(String message) {
     myLogLines.add(message);
-  }
-
-  public String getFullLog(final File... baseDirs) {
-    return StringUtil.join(myLogLines, s -> {
-      for (File dir : baseDirs) {
-        if (dir != null) {
-          String path = FileUtil.toSystemIndependentName(dir.getAbsolutePath()) + "/";
-          if (s.startsWith(path)) {
-            return s.substring(path.length());
-          }
-        }
-      }
-      return s;
-    }, "\n");
   }
 
   @Override

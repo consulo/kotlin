@@ -29,6 +29,24 @@ public class InterruptingSourceLikeGetOrBuildFirTestGenerated extends AbstractIn
   }
 
   @Test
+  @TestMetadata("interruptedAfterAssignment.kt")
+  public void testInterruptedAfterAssignment() {
+    run("interruptedAfterAssignment.kt");
+  }
+
+  @Test
+  @TestMetadata("interruptedAfterInPlaceLambda.kt")
+  public void testInterruptedAfterInPlaceLambda() {
+    run("interruptedAfterInPlaceLambda.kt");
+  }
+
+  @Test
+  @TestMetadata("interruptedAfterLambdaWithAssignment.kt")
+  public void testInterruptedAfterLambdaWithAssignment() {
+    run("interruptedAfterLambdaWithAssignment.kt");
+  }
+
+  @Test
   @TestMetadata("propertyWithBrokenGetter.kt")
   public void testPropertyWithBrokenGetter() {
     run("propertyWithBrokenGetter.kt");

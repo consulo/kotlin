@@ -54,7 +54,6 @@ fun KotlinCommonCompilerOptions.mainCompilationOptions() {
     freeCompilerArgs.add("-Xdont-warn-on-error-suppression")
     freeCompilerArgs.addAll(dogfoodedExperimentalFeatures)
     freeCompilerArgs.add("-Xreturn-value-checker=full")
-    freeCompilerArgs.add("-Xcompanion-blocks")
     if (!kotlinBuildProperties.disableWerror) allWarningsAsErrors = true
 
     if (this is KotlinJvmCompilerOptions) {
@@ -93,7 +92,6 @@ kotlin {
         // Here it mainly serves the purpose to set up test compilations/source sets
         // and especially commonTest in IDE since there is no separate metadata compilation for it.
         freeCompilerArgs.add("-Xreturn-value-checker=full")
-        freeCompilerArgs.add("-Xcompanion-blocks")
         freeCompilerArgs.addAll(dogfoodedExperimentalFeatures)
         freeCompilerArgs.add("-Xallow-kotlin-package")
     }
@@ -133,7 +131,6 @@ kotlin {
                                 diagnosticNamesArg,
                                 *dogfoodedExperimentalFeatures.toTypedArray(),
                                 "-Xreturn-value-checker=full",
-                                "-Xcompanion-blocks",
                                 redundantCliArgWarningSuppression,
                             )
                         )
@@ -1122,24 +1119,16 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
         val rvcMode = rvcModes.singleOrNull()
 
         if (rvcMode == null) {
-            reporter.report(
-                ProblemId.create(
-                    "missing-rvc-mode",
-                    "return-value-checker not set",
-                    ProblemGroup.create("return-value-checker", "return-value-checker")
-                )
+            problems.reporter.report(
+                problems.groups.gradle.buildDefinition.problemId("kotlin-missing-rvc-mode")
             ) {
                 details("$path has invalid return-value-checker mode. All values: $rvcModes")
                 solution("""Enable return-value-checker""")
             }
         } else if (!rvcMode.endsWith("=$expectedRvcMode", ignoreCase = true)) {
             logger.warn("$path has incorrect return-value-checker mode. Expected: $expectedRvcMode, but actual arg is: $rvcMode")
-            reporter.report(
-                ProblemId.create(
-                    "incorrect-rvc-mode",
-                    "incorrect return-value-checker mode",
-                    ProblemGroup.create("return-value-checker", "return-value-checker")
-                )
+            problems.reporter.report(
+                problems.groups.gradle.buildDefinition.problemId("kotlin-incorrect-rvc-mode")
             ) {
                 details("$path has incorrect return-value-checker mode. Expected: $expectedRvcMode, but actual arg is: $rvcMode")
                 solution("""Enable return-value-checker=$expectedRvcMode""")

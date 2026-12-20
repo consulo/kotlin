@@ -44,9 +44,15 @@ data class TypeAliasConstructorInfo<T : FirFunction>(
     }
 }
 
+/**
+ * **NB!** When using this attribute, please consider typealias-to-SAM case.
+ */
 var <T : FirFunction> T.typeAliasConstructorInfo: TypeAliasConstructorInfo<T>? by FirDeclarationDataRegistry.data(TypeAliasConstructorInfoKey)
 
-val FirConstructorSymbol.typeAliasConstructorInfo: TypeAliasConstructorInfo<*>?
+/**
+ * **NB!** When using this attribute, please consider typealias-to-SAM case.
+ */
+val FirFunctionSymbol<*>.typeAliasConstructorInfo: TypeAliasConstructorInfo<*>?
     get() = fir.typeAliasConstructorInfo
 
 /**
@@ -85,6 +91,8 @@ class TypeAliasConstructorsSubstitutingScope private constructor(
             scopeSession: ScopeSession,
         ): FirScope {
             val expandedType = typeAliasSymbol.resolvedExpandedTypeRef.coneType.fullyExpandedType(session)
+            // A type alias to a union type has no constructors
+            if (expandedType !is ConeClassLikeType) return FirTypeScope.Empty
             val expandedTypeScope = expandedType.scope(
                 session, scopeSession,
                 CallableCopyTypeCalculator.DoNothing,

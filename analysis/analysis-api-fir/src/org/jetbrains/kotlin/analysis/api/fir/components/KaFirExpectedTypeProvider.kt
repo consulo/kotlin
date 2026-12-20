@@ -8,16 +8,13 @@ package org.jetbrains.kotlin.analysis.api.fir.components
 import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.unwrapSafeCall
+import org.jetbrains.kotlin.analysis.api.fir.utils.asKaType
 import org.jetbrains.kotlin.analysis.api.fir.utils.coneType
 import org.jetbrains.kotlin.analysis.api.fir.utils.unwrap
-import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
-import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
-import org.jetbrains.kotlin.analysis.api.symbols.containingSymbol
-import org.jetbrains.kotlin.analysis.api.symbols.directlyOverriddenSymbols
-import org.jetbrains.kotlin.analysis.api.types.KaErrorType
-import org.jetbrains.kotlin.analysis.api.types.KaFunctionType
-import org.jetbrains.kotlin.analysis.api.types.KaType
-import org.jetbrains.kotlin.analysis.api.types.createInheritanceTypeSubstitutor
+import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.*
+import org.jetbrains.kotlin.analysis.api.types.*
+import org.jetbrains.kotlin.analysis.api.types.typeCreation.typeCreator
 import org.jetbrains.kotlin.analysis.low.level.api.fir.api.getOrBuildFir
 import org.jetbrains.kotlin.analysis.low.level.api.fir.api.getOrBuildFirSafe
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
@@ -32,7 +29,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.*
 import org.jetbrains.kotlin.utils.addToStdlib.applyIf
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 internal fun computeExpectedType(element: PsiElement): KaType? {
     val unwrapped = element.unwrap()
     val expectedType = getExpectedTypeByReturnExpression(unwrapped)
@@ -65,14 +62,14 @@ internal fun computeExpectedType(element: PsiElement): KaType? {
  * The expected type of the nested expression is the element type of the array
  * type that the collection literal itself is expected to produce.
  */
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeOfCollectionLiteralElement(expression: PsiElement): KaType? {
     val collectionLiteral = expression.unwrapQualified<KtCollectionLiteralExpression> { collectionLiteral, currentExpression ->
         currentExpression in collectionLiteral.getInnerExpressions()
     } ?: return null
 
-    val collectionLiteralType = expressionTypeProvider.expectedType(collectionLiteral) ?: return null
-    return with(analysisSession) { collectionLiteralType.arrayElementType }
+    val collectionLiteralType = expressionTypeProvider.inferredExpectedType(collectionLiteral) ?: return null
+    return collectionLiteralType.arrayElementType
 }
 
 /**
@@ -91,20 +88,20 @@ private fun getExpectedTypeOfCollectionLiteralElement(expression: PsiElement): K
  * regular call, so the [FirCollectionLiteral] check below filters those out (they are
  * already handled by [getExpectedTypeOfFunctionParameter]).
  */
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeOfArrayOfCallElement(expression: PsiElement): KaType? {
     val call = expression.getFunctionCallAsWithThisAsParameter()?.call ?: return null
     if (call.getOrBuildFir(resolutionFacade)?.unwrapSafeCall() !is FirCollectionLiteral) return null
 
-    val arrayType = expressionTypeProvider.expectedType(call) ?: return null
-    return with(analysisSession) { arrayType.arrayElementType }
+    val arrayType = expressionTypeProvider.inferredExpectedType(call) ?: return null
+    return arrayType.arrayElementType
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeByDelegatedSuperType(expression: PsiElement): KaType? {
     val entry =
         expression.unwrapQualified<KtDelegatedSuperTypeEntry> { delegated, expr -> delegated.delegateExpression == expr } ?: return null
-    return with(analysisSession) { entry.typeReference?.type }
+    return entry.typeReference?.type
 }
 
 context(expressionTypeProvider: KaFirExpressionTypeProvider)
@@ -113,10 +110,10 @@ private fun getExpectedTypeOfParameterDefaultValue(expression: PsiElement): KaTy
     return parameter?.let { expressionTypeProvider.returnType(it) }
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeByThrowExpression(expression: PsiElement): KaType? {
     expression.unwrapQualified<KtThrowExpression> { throwExpr, expr -> throwExpr.thrownExpression == expr } ?: return null
-    return analysisSession.buildClassType(StandardClassIds.Throwable)
+    return typeCreator.classType(StandardClassIds.Throwable)
 }
 
 context(expressionTypeProvider: KaFirExpressionTypeProvider)
@@ -126,7 +123,7 @@ private fun getExpectedTypeByTypeCast(expression: PsiElement): KaType? {
     return expressionTypeProvider.expressionType(typeCastExpression)
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeOfFunctionParameter(expression: PsiElement): KaType? {
     (val ktCallElement = call, val argumentExpression = argument) = expression.getFunctionCallAsWithThisAsParameter() ?: return null
     val firCall = ktCallElement.getOrBuildFir(resolutionFacade)?.unwrapSafeCall() as? FirCall ?: return null
@@ -169,7 +166,7 @@ private fun getExpectedTypeOfFunctionParameter(expression: PsiElement): KaType? 
  * ```
  * `k` is indexing parameter and its expected type is `Int`.
  */
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeOfIndexingParameter(expression: PsiElement): KaType? {
     val arrayAccessExpression = expression.unwrapQualified<KtArrayAccessExpression> { arrayAccessExpression, currentExpression ->
         currentExpression in arrayAccessExpression.indexExpressions
@@ -196,7 +193,7 @@ private fun PsiElement.getFunctionCallAsWithThisAsParameter(): KtCallWithArgumen
     return KtCallWithArgument(callExpression, argumentExpression)
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeOfInfixFunctionParameter(expression: PsiElement): KaType? {
     val infixCallExpression =
         expression.unwrapQualified<KtBinaryExpression> { binaryExpr, expr -> binaryExpr.right == expr } ?: return null
@@ -207,19 +204,19 @@ private fun getExpectedTypeOfInfixFunctionParameter(expression: PsiElement): KaT
     return argumentsToParameters.values.singleOrNull()?.substitutedType?.asKaType()
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeByReturnExpression(expression: PsiElement): KaType? {
     val returnParent = expression.getReturnExpressionWithThisType() ?: return null
-    val targetSymbol = with(analysisSession) { returnParent.resolveSymbol() } ?: return null
+    val targetSymbol = returnParent.resolveSuccessfulSymbol(session = analysisSession) ?: return null
     return targetSymbol.returnType
 }
 
 private fun PsiElement.getReturnExpressionWithThisType(): KtReturnExpression? =
     unwrapQualified { returnExpr, target -> returnExpr.returnedExpression == target }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun getExpectedTypeByIfOrBooleanCondition(expression: PsiElement): KaType? = when {
-    expression.isWhileLoopCondition() || expression.isIfCondition() -> with(analysisSession) { builtinTypes.boolean }
+    expression.isWhileLoopCondition() || expression.isIfCondition() -> builtinTypes.boolean
     else -> null
 }
 
@@ -234,7 +231,7 @@ private fun getExpectedTypeByVariableAssignment(expression: PsiElement): KaType?
     return getKtExpressionNonErrorType(leftExpression)
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeByPropertyDeclaration(expression: PsiElement): KaType? {
     // Given: `val x: T = expression`
     // Expected type of `expression` is `T`
@@ -245,13 +242,13 @@ private fun getExpectedTypeByPropertyDeclaration(expression: PsiElement): KaType
     }
 
     if (property.hasModifier(KtTokens.OVERRIDE_KEYWORD)) {
-        return with(analysisSession) { property.symbol.returnTypeFromOverride() }
+        return property.symbol.returnTypeFromOverride()
     }
 
     return null
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeByCallableExpressionBody(expression: PsiElement): KaType? {
     // Given: `fun f(): T = expression` or `val prop: T get() = expression`
     // Expected type of `expression` is `T`
@@ -283,21 +280,19 @@ private fun getExpectedTypeByCallableExpressionBody(expression: PsiElement): KaT
     }
 
     if (hasOverrideModifier) {
-        return with(analysisSession) {
-            val callableSymbol = when (declaration) {
-                is KtFunction -> declaration.symbol
-                is KtPropertyAccessor -> declaration.property.symbol
-                else -> null
-            } as? KaCallableSymbol ?: return null
+        val callableSymbol = when (declaration) {
+            is KtFunction -> declaration.symbol
+            is KtPropertyAccessor -> declaration.property.symbol
+            else -> null
+        } as? KaCallableSymbol ?: return null
 
-            callableSymbol.returnTypeFromOverride()
-        }
+        return callableSymbol.returnTypeFromOverride()
     }
 
     return null
 }
 
-context(_: KaFirSession)
+context(analysisSession: KaFirSession)
 private fun KaCallableSymbol.returnTypeFromOverride(): KaType? {
     val overriddenSymbol = directlyOverriddenSymbols.firstOrNull() ?: return null
     val overriddenReturnType = overriddenSymbol.returnType.nonErrorTypeOrNull() ?: return null
@@ -317,10 +312,10 @@ private fun getExpectedTypeOfLastStatementInBlock(expression: PsiElement): KaTyp
 
     val functionLiteral = blockExpression.parent as? KtFunctionLiteral
     return if (functionLiteral != null) {
-        val functionType = expressionTypeProvider.expectedType(functionLiteral) as? KaFunctionType
+        val functionType = expressionTypeProvider.inferredExpectedType(functionLiteral) as? KaFunctionType
         functionType?.returnType
     } else {
-        expressionTypeProvider.expectedType(blockExpression)
+        expressionTypeProvider.inferredExpectedType(blockExpression)
     }
 }
 
@@ -329,20 +324,20 @@ private fun getExpectedTypeByIfExpression(expression: PsiElement): KaType? {
     val ifExpression = expression.unwrapQualified<KtIfExpression> { ifExpression, currentExpression ->
         currentExpression == ifExpression.then || currentExpression == ifExpression.`else`
     } ?: return null
-    expressionTypeProvider.expectedType(ifExpression)?.let { return it }
+    expressionTypeProvider.inferredExpectedType(ifExpression)?.let { return it }
 
     // if `KtIfExpression` doesn't have an expected type, get the expected type of the current branch from the other branch
     val otherBranch = (if (expression == ifExpression.then) ifExpression.`else` else ifExpression.then) ?: return null
     return getKtExpressionNonErrorType(otherBranch)
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeOfWhenEntryExpression(expression: PsiElement): KaType? {
     val whenEntry = expression.unwrapQualified<KtWhenEntry> { whenEntry, currentExpression ->
         currentExpression == whenEntry.expression
     } ?: return null
     val whenExpression = whenEntry.parent as? KtWhenExpression ?: return null
-    expressionTypeProvider.expectedType(whenExpression)?.let { return it }
+    expressionTypeProvider.inferredExpectedType(whenExpression)?.let { return it }
 
     // if `KtWhenExpression` doesn't have an expected type, get the expected type of the current entry from the other entries
     val entryExpressions = whenExpression.entries
@@ -357,21 +352,22 @@ private fun getExpectedTypeByTryExpression(expression: PsiElement): KaType? {
     val tryExpression = expression.unwrapQualified<KtTryExpression> { tryExpression, currentExpression ->
         currentExpression == tryExpression.tryBlock
     } ?: return null
-    return expressionTypeProvider.expectedType(tryExpression)
+    return expressionTypeProvider.inferredExpectedType(tryExpression)
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeOfElvisOperand(expression: PsiElement): KaType? {
     val binaryExpression = expression.unwrapQualified<KtBinaryExpression> { binaryExpression, operand ->
         binaryExpression.operationToken == KtTokens.ELVIS && (operand == binaryExpression.left || operand == binaryExpression.right)
     } ?: return null
     if (expression !is KtExpression) return null
-    val type = expressionTypeProvider.expectedType(binaryExpression) ?: getElvisOperandExpectedTypeByOtherOperand(expression, binaryExpression)
+    val type = expressionTypeProvider.inferredExpectedType(binaryExpression)
+        ?: getElvisOperandExpectedTypeByOtherOperand(expression, binaryExpression)
 
     return type?.applyIf(expression == binaryExpression.left) { withNullability(nullable = true) }
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getElvisOperandExpectedTypeByOtherOperand(operand: KtExpression, elvisExpression: KtBinaryExpression): KaType? {
     val leftOperand = elvisExpression.left ?: return null
     val rightOperand = elvisExpression.right ?: return null
@@ -382,15 +378,15 @@ private fun getElvisOperandExpectedTypeByOtherOperand(operand: KtExpression, elv
     }
 }
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(analysisSession: KaFirSession)
 private fun KaType.withNullability(nullable: Boolean): KaType =
     coneType.withNullability(nullable, analysisSession.firSession.typeContext).asKaType()
 
-context(expressionTypeProvider: KaFirExpressionTypeProvider)
+context(expressionTypeProvider: KaFirExpressionTypeProvider, analysisSession: KaFirSession)
 private fun getExpectedTypeByWhenEntryValue(expression: PsiElement): KaType? {
     val condition = expression.parent as? KtWhenConditionWithExpression ?: return null
     val whenExpression = (condition.parent as? KtWhenEntry)?.parent as? KtWhenExpression ?: return null
-    val subject = whenExpression.subjectExpression ?: return with(analysisSession) { builtinTypes.boolean }
+    val subject = whenExpression.subjectExpression ?: return builtinTypes.boolean
     return getKtExpressionNonErrorType(subject)
 }
 

@@ -30,10 +30,11 @@ data class KdFunction(
 
     val returnType: KdType,
     val typeParameters: List<KdTypeParameter>,
+    val extensionReceiver: KdExtensionReceiver?,
     val valueParameters: List<KdValueParameter>,
-    val extensionReceiverParameter: KdExtensionReceiverParameter?,
     val contextParameters: List<KdContextParameter>,
 
+    /** Directly overridden declarations. Targets outside the analyzed module are stored in the fragment's embedded elements. */
     val overridens: List<KdElementId>,
 
     val visibility: KdVisibility,

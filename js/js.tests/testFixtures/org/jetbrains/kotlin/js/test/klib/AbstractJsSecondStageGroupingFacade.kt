@@ -56,7 +56,7 @@ abstract class AbstractJsSecondStageGroupingFacade(
      * Contents of a grouped batch:
      *
      * @property launcherModule The synthetic module of the launcher. It has the name and the settings of the main
-     *   module of the first test, so they share the compiler configuration.
+     *   module of the first test, so they share the compiler configuration, unless the facade renames it.
      * @property launcherSource The source of the launcher, which is yet to be compiled into the included KLIB.
      * @property perTestKlibs The KLIBs of all the tests of the batch.
      * @property workingDir Where the launcher can be compiled to.
@@ -74,7 +74,7 @@ abstract class AbstractJsSecondStageGroupingFacade(
 
     protected abstract fun linkIsolated(output: NonGroupingStageOutput): BinaryArtifacts.Js?
 
-    protected abstract fun linkGroupedBatch(batch: GroupedBatch): BinaryArtifacts.Js?
+    protected abstract fun linkGroupedBatch(batch: GroupedBatch): BinaryArtifacts.Js
 
     final override fun transform(inputArtifact: GroupingStageInputArtifact): BinaryArtifacts.Js? {
         val outputs = inputArtifact.nonGroupingStageOutputs

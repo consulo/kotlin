@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.fir.lightTree
 
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.CharsetToolkit
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.testFramework.TestDataPath
@@ -13,11 +12,13 @@ import com.intellij.util.PathUtil
 import org.jetbrains.kotlin.*
 import org.jetbrains.kotlin.fir.builder.AbstractRawFirBuilderTestCase
 import org.jetbrains.kotlin.fir.builder.StubFirScopeProvider
+import org.jetbrains.kotlin.fir.builder.isScript
 import org.jetbrains.kotlin.fir.renderer.FirRenderer
 import org.jetbrains.kotlin.fir.session.FirSessionFactoryHelper
 import org.jetbrains.kotlin.parsing.KotlinLightParser
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.test.util.walkRepositoryKotlinFilesWithoutTestData
+import org.jetbrains.kotlin.utils.FileUtilKt
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.system.measureNanoTime
@@ -25,7 +26,7 @@ import kotlin.system.measureNanoTime
 @TestDataPath("/")
 class TotalKotlinTest : AbstractRawFirBuilderTestCase() {
     private fun generateFirFromPsi(onlyPsi: Boolean, text: String, path: String) {
-        val ktFile = createPsiFile(FileUtil.getNameWithoutExtension(PathUtil.getFileName(path)), text) as KtFile
+        val ktFile = createPsiFile(FileUtilKt.getNameWithoutExtension(PathUtil.getFileName(path)), text) as KtFile
         if (onlyPsi) {
             DebugUtil.psiTreeToString(ktFile, false)
         } else {
@@ -96,7 +97,7 @@ class TotalKotlinTest : AbstractRawFirBuilderTestCase() {
             ) continue
             if (file.extension != "kt") continue
 
-            val text = FileUtil.loadFile(file, CharsetToolkit.UTF8, true).trim()
+            val text = FileUtilKt.loadFile(file, CharsetToolkit.UTF8, true).trim()
             time += measureNanoTime {
                 try {
                     generateFirFromPsi(onlyPsi, text, file.path)

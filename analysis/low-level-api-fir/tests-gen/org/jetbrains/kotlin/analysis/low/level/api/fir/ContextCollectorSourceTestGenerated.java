@@ -47,6 +47,18 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
   }
 
   @Test
+  @TestMetadata("catchParameterInCatchBlock.kt")
+  public void testCatchParameterInCatchBlock() {
+    run("catchParameterInCatchBlock.kt");
+  }
+
+  @Test
+  @TestMetadata("catchParameterScope.kt")
+  public void testCatchParameterScope() {
+    run("catchParameterScope.kt");
+  }
+
+  @Test
   @TestMetadata("class.kt")
   public void testClass() {
     run("class.kt");
@@ -74,6 +86,18 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
   @TestMetadata("contextReceiversClass.kt")
   public void testContextReceiversClass() {
     run("contextReceiversClass.kt");
+  }
+
+  @Test
+  @TestMetadata("contractParameter.kt")
+  public void testContractParameter() {
+    run("contractParameter.kt");
+  }
+
+  @Test
+  @TestMetadata("contractSyntaxV2Parameter.kt")
+  public void testContractSyntaxV2Parameter() {
+    run("contractSyntaxV2Parameter.kt");
   }
 
   @Test
@@ -179,6 +203,24 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
   }
 
   @Test
+  @TestMetadata("implicitTypeGetterField.kt")
+  public void testImplicitTypeGetterField() {
+    run("implicitTypeGetterField.kt");
+  }
+
+  @Test
+  @TestMetadata("implicitTypeInitializerGetterField.kt")
+  public void testImplicitTypeInitializerGetterField() {
+    run("implicitTypeInitializerGetterField.kt");
+  }
+
+  @Test
+  @TestMetadata("implicitTypeSetterField.kt")
+  public void testImplicitTypeSetterField() {
+    run("implicitTypeSetterField.kt");
+  }
+
+  @Test
   @TestMetadata("innerClasses.kt")
   public void testInnerClasses() {
     run("innerClasses.kt");
@@ -203,9 +245,27 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
   }
 
   @Test
+  @TestMetadata("localClassAnnotationSelfReference.kt")
+  public void testLocalClassAnnotationSelfReference() {
+    run("localClassAnnotationSelfReference.kt");
+  }
+
+  @Test
   @TestMetadata("localClassFunction.kt")
   public void testLocalClassFunction() {
     run("localClassFunction.kt");
+  }
+
+  @Test
+  @TestMetadata("localClassHeaderSelfReference.kt")
+  public void testLocalClassHeaderSelfReference() {
+    run("localClassHeaderSelfReference.kt");
+  }
+
+  @Test
+  @TestMetadata("localClassTypeParameterSelfReference.kt")
+  public void testLocalClassTypeParameterSelfReference() {
+    run("localClassTypeParameterSelfReference.kt");
   }
 
   @Test
@@ -380,6 +440,18 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
   @TestMetadata("typeParameter.kt")
   public void testTypeParameter() {
     run("typeParameter.kt");
+  }
+
+  @Test
+  @TestMetadata("whenSubjectVariableInBranch.kt")
+  public void testWhenSubjectVariableInBranch() {
+    run("whenSubjectVariableInBranch.kt");
+  }
+
+  @Test
+  @TestMetadata("whenSubjectVariableScope.kt")
+  public void testWhenSubjectVariableScope() {
+    run("whenSubjectVariableScope.kt");
   }
 
   @Test
@@ -599,12 +671,6 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     @Test
     public void testAllFilesPresentInClassHeaderPositions() {
       KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/low-level-api-fir/testData/contextCollector/classHeaderPositions"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
-    }
-
-    @Test
-    @TestMetadata("contextReceiver.kt")
-    public void testContextReceiver() {
-      run("contextReceiver.kt");
     }
 
     @Test
@@ -903,6 +969,62 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     @TestMetadata("typeCodeFragment.kt")
     public void testTypeCodeFragment() {
       run("typeCodeFragment.kt");
+    }
+  }
+
+  @Nested
+  @TestMetadata("analysis/low-level-api-fir/testData/contextCollector/companionBlocks")
+  @TestDataPath("$PROJECT_ROOT")
+  public class CompanionBlocks {
+    private void run(String fileName) {
+      runTest("analysis/low-level-api-fir/testData/contextCollector/companionBlocks/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInCompanionBlocks() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/low-level-api-fir/testData/contextCollector/companionBlocks"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("companionBlockFunctionWithContract.kt")
+    public void testCompanionBlockFunctionWithContract() {
+      run("companionBlockFunctionWithContract.kt");
+    }
+
+    @Test
+    @TestMetadata("companionExtensionBody.kt")
+    public void testCompanionExtensionBody() {
+      run("companionExtensionBody.kt");
+    }
+
+    @Test
+    @TestMetadata("enumEntryCompanionBlock.kt")
+    public void testEnumEntryCompanionBlock() {
+      run("enumEntryCompanionBlock.kt");
+    }
+
+    @Test
+    @TestMetadata("functionBody.kt")
+    public void testFunctionBody() {
+      run("functionBody.kt");
+    }
+
+    @Test
+    @TestMetadata("memberAnnotationArgument.kt")
+    public void testMemberAnnotationArgument() {
+      run("memberAnnotationArgument.kt");
+    }
+
+    @Test
+    @TestMetadata("propertyGetter.kt")
+    public void testPropertyGetter() {
+      run("propertyGetter.kt");
+    }
+
+    @Test
+    @TestMetadata("propertyInitializer.kt")
+    public void testPropertyInitializer() {
+      run("propertyInitializer.kt");
     }
   }
 
@@ -1451,6 +1573,32 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
   }
 
   @Nested
+  @TestMetadata("analysis/low-level-api-fir/testData/contextCollector/partiallyResolvedBody")
+  @TestDataPath("$PROJECT_ROOT")
+  public class PartiallyResolvedBody {
+    private void run(String fileName) {
+      runTest("analysis/low-level-api-fir/testData/contextCollector/partiallyResolvedBody/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInPartiallyResolvedBody() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/low-level-api-fir/testData/contextCollector/partiallyResolvedBody"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("assignmentAfterPosition.kt")
+    public void testAssignmentAfterPosition() {
+      run("assignmentAfterPosition.kt");
+    }
+
+    @Test
+    @TestMetadata("positionInLambdaBeforeAssignment.kt")
+    public void testPositionInLambdaBeforeAssignment() {
+      run("positionInLambdaBeforeAssignment.kt");
+    }
+  }
+
+  @Nested
   @TestMetadata("analysis/low-level-api-fir/testData/contextCollector/scripts")
   @TestDataPath("$PROJECT_ROOT")
   public class Scripts {
@@ -1508,6 +1656,12 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     }
 
     @Test
+    @TestMetadata("assignedInConstructorBody.kt")
+    public void testAssignedInConstructorBody() {
+      run("assignedInConstructorBody.kt");
+    }
+
+    @Test
     @TestMetadata("beforeIf.kt")
     public void testBeforeIf() {
       run("beforeIf.kt");
@@ -1529,6 +1683,12 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     @TestMetadata("breakFromInfiniteLoop.kt")
     public void testBreakFromInfiniteLoop() {
       run("breakFromInfiniteLoop.kt");
+    }
+
+    @Test
+    @TestMetadata("calleeOfCastReceiver.kt")
+    public void testCalleeOfCastReceiver() {
+      run("calleeOfCastReceiver.kt");
     }
 
     @Test
@@ -1589,6 +1749,12 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     @TestMetadata("extensionReceiver.kt")
     public void testExtensionReceiver() {
       run("extensionReceiver.kt");
+    }
+
+    @Test
+    @TestMetadata("incrementInCapturingLambda.kt")
+    public void testIncrementInCapturingLambda() {
+      run("incrementInCapturingLambda.kt");
     }
 
     @Test
@@ -1670,6 +1836,12 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     }
 
     @Test
+    @TestMetadata("nonErrorSmartCast.kt")
+    public void testNonErrorSmartCast() {
+      run("nonErrorSmartCast.kt");
+    }
+
+    @Test
     @TestMetadata("onLabel.kt")
     public void testOnLabel() {
       run("onLabel.kt");
@@ -1742,6 +1914,12 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     }
 
     @Test
+    @TestMetadata("receiverOfPrivateMember.kt")
+    public void testReceiverOfPrivateMember() {
+      run("receiverOfPrivateMember.kt");
+    }
+
+    @Test
     @TestMetadata("require.kt")
     public void testRequire() {
       run("require.kt");
@@ -1757,6 +1935,302 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     @TestMetadata("when.kt")
     public void testWhen() {
       run("when.kt");
+    }
+
+    @Nested
+    @TestMetadata("analysis/low-level-api-fir/testData/contextCollector/smartCasts/postponedLambdas")
+    @TestDataPath("$PROJECT_ROOT")
+    public class PostponedLambdas {
+      private void run(String fileName) {
+        runTest("analysis/low-level-api-fir/testData/contextCollector/smartCasts/postponedLambdas/" + fileName);
+      }
+
+      @Test
+      public void testAllFilesPresentInPostponedLambdas() {
+        KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/low-level-api-fir/testData/contextCollector/smartCasts/postponedLambdas"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+      }
+
+      @Test
+      @TestMetadata("expressionInNestedCallLambda.kt")
+      public void testExpressionInNestedCallLambda() {
+        run("expressionInNestedCallLambda.kt");
+      }
+
+      @Test
+      @TestMetadata("expressionInNestedCallLambdaWithInferredParameter.kt")
+      public void testExpressionInNestedCallLambdaWithInferredParameter() {
+        run("expressionInNestedCallLambdaWithInferredParameter.kt");
+      }
+
+      @Test
+      @TestMetadata("expressionInVarargLambdaArgument.kt")
+      public void testExpressionInVarargLambdaArgument() {
+        run("expressionInVarargLambdaArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaAfterAssignmentInContextArgument.kt")
+      public void testLambdaAfterAssignmentInContextArgument() {
+        run("lambdaAfterAssignmentInContextArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallArgument.kt")
+      public void testLambdaInNestedCallArgument() {
+        run("lambdaInNestedCallArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallContextArgument.kt")
+      public void testLambdaInNestedCallContextArgument() {
+        run("lambdaInNestedCallContextArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInCastArgument.kt")
+      public void testLambdaInNestedCallInCastArgument() {
+        run("lambdaInNestedCallInCastArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInCatchArgument.kt")
+      public void testLambdaInNestedCallInCatchArgument() {
+        run("lambdaInNestedCallInCatchArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInContextArgument.kt")
+      public void testLambdaInNestedCallInContextArgument() {
+        run("lambdaInNestedCallInContextArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInElvisLhsArgument.kt")
+      public void testLambdaInNestedCallInElvisLhsArgument() {
+        run("lambdaInNestedCallInElvisLhsArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInElvisRhsArgument.kt")
+      public void testLambdaInNestedCallInElvisRhsArgument() {
+        run("lambdaInNestedCallInElvisRhsArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInEqualityLhsArgument.kt")
+      public void testLambdaInNestedCallInEqualityLhsArgument() {
+        run("lambdaInNestedCallInEqualityLhsArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInEqualityRhsArgument.kt")
+      public void testLambdaInNestedCallInEqualityRhsArgument() {
+        run("lambdaInNestedCallInEqualityRhsArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInFinallyArgument.kt")
+      public void testLambdaInNestedCallInFinallyArgument() {
+        run("lambdaInNestedCallInFinallyArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInGenericLambdaResult.kt")
+      public void testLambdaInNestedCallInGenericLambdaResult() {
+        run("lambdaInNestedCallInGenericLambdaResult.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInIfBranchArgument.kt")
+      public void testLambdaInNestedCallInIfBranchArgument() {
+        run("lambdaInNestedCallInIfBranchArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInIfBranchStatementArgument.kt")
+      public void testLambdaInNestedCallInIfBranchStatementArgument() {
+        run("lambdaInNestedCallInIfBranchStatementArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInIfConditionArgument.kt")
+      public void testLambdaInNestedCallInIfConditionArgument() {
+        run("lambdaInNestedCallInIfConditionArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInIfStatement.kt")
+      public void testLambdaInNestedCallInIfStatement() {
+        run("lambdaInNestedCallInIfStatement.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInIndependentEqualityRhsArgument.kt")
+      public void testLambdaInNestedCallInIndependentEqualityRhsArgument() {
+        run("lambdaInNestedCallInIndependentEqualityRhsArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInInvokeArgument.kt")
+      public void testLambdaInNestedCallInInvokeArgument() {
+        run("lambdaInNestedCallInInvokeArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInInvokeStatementArgument.kt")
+      public void testLambdaInNestedCallInInvokeStatementArgument() {
+        run("lambdaInNestedCallInInvokeStatementArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInLambdaResult.kt")
+      public void testLambdaInNestedCallInLambdaResult() {
+        run("lambdaInNestedCallInLambdaResult.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInLocalClassSuperCallArgument.kt")
+      public void testLambdaInNestedCallInLocalClassSuperCallArgument() {
+        run("lambdaInNestedCallInLocalClassSuperCallArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInLocalClassThisCallArgument.kt")
+      public void testLambdaInNestedCallInLocalClassThisCallArgument() {
+        run("lambdaInNestedCallInLocalClassThisCallArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInNotNullArgument.kt")
+      public void testLambdaInNestedCallInNotNullArgument() {
+        run("lambdaInNestedCallInNotNullArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInObjectSuperCallArgument.kt")
+      public void testLambdaInNestedCallInObjectSuperCallArgument() {
+        run("lambdaInNestedCallInObjectSuperCallArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInSafeCallReceiverArgument.kt")
+      public void testLambdaInNestedCallInSafeCallReceiverArgument() {
+        run("lambdaInNestedCallInSafeCallReceiverArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInSafeCallSelectorArgument.kt")
+      public void testLambdaInNestedCallInSafeCallSelectorArgument() {
+        run("lambdaInNestedCallInSafeCallSelectorArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInSamConvertedArgument.kt")
+      public void testLambdaInNestedCallInSamConvertedArgument() {
+        run("lambdaInNestedCallInSamConvertedArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInSpreadArgument.kt")
+      public void testLambdaInNestedCallInSpreadArgument() {
+        run("lambdaInNestedCallInSpreadArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInSuspendConvertedArgument.kt")
+      public void testLambdaInNestedCallInSuspendConvertedArgument() {
+        run("lambdaInNestedCallInSuspendConvertedArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInTryArgument.kt")
+      public void testLambdaInNestedCallInTryArgument() {
+        run("lambdaInNestedCallInTryArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallInVarargArgument.kt")
+      public void testLambdaInNestedCallInVarargArgument() {
+        run("lambdaInNestedCallInVarargArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInNestedCallSamArgument.kt")
+      public void testLambdaInNestedCallSamArgument() {
+        run("lambdaInNestedCallSamArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInPreviousArgument.kt")
+      public void testLambdaInPreviousArgument() {
+        run("lambdaInPreviousArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInPreviousContextArgument.kt")
+      public void testLambdaInPreviousContextArgument() {
+        run("lambdaInPreviousContextArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInPreviousEqualityOperand.kt")
+      public void testLambdaInPreviousEqualityOperand() {
+        run("lambdaInPreviousEqualityOperand.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInPreviousObjectSuperCallArgument.kt")
+      public void testLambdaInPreviousObjectSuperCallArgument() {
+        run("lambdaInPreviousObjectSuperCallArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInPreviousSamArgument.kt")
+      public void testLambdaInPreviousSamArgument() {
+        run("lambdaInPreviousSamArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInPreviousVarargArgument.kt")
+      public void testLambdaInPreviousVarargArgument() {
+        run("lambdaInPreviousVarargArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInVarargBeforeNamedArgument.kt")
+      public void testLambdaInVarargBeforeNamedArgument() {
+        run("lambdaInVarargBeforeNamedArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInVarargBeforeTrailingLambda.kt")
+      public void testLambdaInVarargBeforeTrailingLambda() {
+        run("lambdaInVarargBeforeTrailingLambda.kt");
+      }
+
+      @Test
+      @TestMetadata("lambdaInVarargOfNestedCallArgument.kt")
+      public void testLambdaInVarargOfNestedCallArgument() {
+        run("lambdaInVarargOfNestedCallArgument.kt");
+      }
+
+      @Test
+      @TestMetadata("localClassInIfBranchArgumentWithLambdaInSuperCall.kt")
+      public void testLocalClassInIfBranchArgumentWithLambdaInSuperCall() {
+        run("localClassInIfBranchArgumentWithLambdaInSuperCall.kt");
+      }
+
+      @Test
+      @TestMetadata("objectArgumentWithLambdaInSuperCall.kt")
+      public void testObjectArgumentWithLambdaInSuperCall() {
+        run("objectArgumentWithLambdaInSuperCall.kt");
+      }
+
+      @Test
+      @TestMetadata("objectArgumentWithLambdaInSuperCallOfInnerClass.kt")
+      public void testObjectArgumentWithLambdaInSuperCallOfInnerClass() {
+        run("objectArgumentWithLambdaInSuperCallOfInnerClass.kt");
+      }
     }
   }
 
@@ -1789,12 +2263,6 @@ public class ContextCollectorSourceTestGenerated extends AbstractContextCollecto
     @TestMetadata("anonymousFunctionTypeParameter.kt")
     public void testAnonymousFunctionTypeParameter() {
       run("anonymousFunctionTypeParameter.kt");
-    }
-
-    @Test
-    @TestMetadata("declaredInClass_fromContextReceiver.kt")
-    public void testDeclaredInClass_fromContextReceiver() {
-      run("declaredInClass_fromContextReceiver.kt");
     }
 
     @Test

@@ -248,9 +248,33 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     }
 
     @Test
+    @TestMetadata("anonymousObjectFromGenericFunction.kt")
+    public void testAnonymousObjectFromGenericFunction() {
+      run("anonymousObjectFromGenericFunction.kt");
+    }
+
+    @Test
     @TestMetadata("boxedArrayWithStringTypeArgument.kt")
     public void testBoxedArrayWithStringTypeArgument() {
       run("boxedArrayWithStringTypeArgument.kt");
+    }
+
+    @Test
+    @TestMetadata("companionOfGenericClass.kt")
+    public void testCompanionOfGenericClass() {
+      run("companionOfGenericClass.kt");
+    }
+
+    @Test
+    @TestMetadata("companionOfGenericClassNoArgs.kt")
+    public void testCompanionOfGenericClassNoArgs() {
+      run("companionOfGenericClassNoArgs.kt");
+    }
+
+    @Test
+    @TestMetadata("expectClassSymbolFromPlatformModule.kt")
+    public void testExpectClassSymbolFromPlatformModule() {
+      run("expectClassSymbolFromPlatformModule.kt");
     }
 
     @Test
@@ -275,6 +299,30 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     @TestMetadata("genericTypeAliasWithNoArguments.kt")
     public void testGenericTypeAliasWithNoArguments() {
       run("genericTypeAliasWithNoArguments.kt");
+    }
+
+    @Test
+    @TestMetadata("innerClassOfGenericClass.kt")
+    public void testInnerClassOfGenericClass() {
+      run("innerClassOfGenericClass.kt");
+    }
+
+    @Test
+    @TestMetadata("innerClassOfLocalClass.kt")
+    public void testInnerClassOfLocalClass() {
+      run("innerClassOfLocalClass.kt");
+    }
+
+    @Test
+    @TestMetadata("innerClassOfLocalClassInGenericMember.kt")
+    public void testInnerClassOfLocalClassInGenericMember() {
+      run("innerClassOfLocalClassInGenericMember.kt");
+    }
+
+    @Test
+    @TestMetadata("innerClassOfLocalClassNoArgs.kt")
+    public void testInnerClassOfLocalClassNoArgs() {
+      run("innerClassOfLocalClassNoArgs.kt");
     }
 
     @Test
@@ -314,9 +362,27 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     }
 
     @Test
+    @TestMetadata("missingDependencyCandidateSymbolWithClashingUseSiteClass.kt")
+    public void testMissingDependencyCandidateSymbolWithClashingUseSiteClass() {
+      run("missingDependencyCandidateSymbolWithClashingUseSiteClass.kt");
+    }
+
+    @Test
+    @TestMetadata("mixedInnerAndNestedClasses.kt")
+    public void testMixedInnerAndNestedClasses() {
+      run("mixedInnerAndNestedClasses.kt");
+    }
+
+    @Test
     @TestMetadata("moreTypeArgumentsThanExpected.kt")
     public void testMoreTypeArgumentsThanExpected() {
       run("moreTypeArgumentsThanExpected.kt");
+    }
+
+    @Test
+    @TestMetadata("nestedClassOfGenericClass.kt")
+    public void testNestedClassOfGenericClass() {
+      run("nestedClassOfGenericClass.kt");
     }
 
     @Test
@@ -542,6 +608,12 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     }
 
     @Test
+    @TestMetadata("memberScopeAfterAnnotatedUpperBound.kt")
+    public void testMemberScopeAfterAnnotatedUpperBound() {
+      run("memberScopeAfterAnnotatedUpperBound.kt");
+    }
+
+    @Test
     @TestMetadata("nothingAndNullableAny.kt")
     public void testNothingAndNullableAny() {
       run("nothingAndNullableAny.kt");
@@ -628,6 +700,18 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     }
 
     @Test
+    @TestMetadata("functionWithArityAboveMax.kt")
+    public void testFunctionWithArityAboveMax() {
+      run("functionWithArityAboveMax.kt");
+    }
+
+    @Test
+    @TestMetadata("functionWithMaxArity.kt")
+    public void testFunctionWithMaxArity() {
+      run("functionWithMaxArity.kt");
+    }
+
+    @Test
     @TestMetadata("reflectAndSuspendWithDefaultValues.kt")
     public void testReflectAndSuspendWithDefaultValues() {
       run("reflectAndSuspendWithDefaultValues.kt");
@@ -649,6 +733,18 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     @TestMetadata("reflectWithStringReceiver.kt")
     public void testReflectWithStringReceiver() {
       run("reflectWithStringReceiver.kt");
+    }
+
+    @Test
+    @TestMetadata("suspendFunctionWithArityAboveMax.kt")
+    public void testSuspendFunctionWithArityAboveMax() {
+      run("suspendFunctionWithArityAboveMax.kt");
+    }
+
+    @Test
+    @TestMetadata("suspendFunctionWithMaxArity.kt")
+    public void testSuspendFunctionWithMaxArity() {
+      run("suspendFunctionWithMaxArity.kt");
     }
 
     @Test
@@ -735,6 +831,12 @@ public class FirStandaloneNormalAnalysisSourceModuleTypeCreatorDslTestGenerated 
     @TestMetadata("flexibleTypeAsConjunct.kt")
     public void testFlexibleTypeAsConjunct() {
       run("flexibleTypeAsConjunct.kt");
+    }
+
+    @Test
+    @TestMetadata("memberScopeAfterAnnotatedConjunct.kt")
+    public void testMemberScopeAfterAnnotatedConjunct() {
+      run("memberScopeAfterAnnotatedConjunct.kt");
     }
 
     @Test

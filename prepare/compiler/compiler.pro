@@ -19,7 +19,6 @@
 -dontwarn com.intellij.platform.util.progress.RawProgressReporter
 -dontwarn com.intellij.psi.util.PsiClassUtil
 -dontwarn com.intellij.ui.**
--dontwarn com.intellij.util.CompressionUtil
 -dontwarn com.intellij.util.IconUtil
 -dontwarn com.intellij.util.ImageLoader
 -dontwarn com.intellij.util.ImageLoader$ImageDesc
@@ -90,6 +89,14 @@
 -dontwarn org.checkerframework.checker.nullness.qual.Nullable
 -dontwarn org.checkerframework.checker.nullness.qual.MonotonicNonNull
 -dontwarn org.checkerframework.checker.nullness.qual.NonNull
+-dontwarn org.jspecify.annotations.*
+
+# Guava uses JDK 9+ APIs only when they are available at runtime,
+# but they are absent from the JDK 8 library jars ProGuard runs against
+-dontwarn com.google.common.hash.Hashing$ChecksumType*
+-dontwarn com.google.common.hash.LittleEndianByteArray$VarHandleLittleEndianBytes*
+-dontwarn com.google.common.io.FileBackedOutputStream
+-dontwarn com.google.common.primitives.UnsignedBytes$ArraysCompareUnsignedComparator
 
 # Depends on apache batick which has lots of dependencies
 -dontwarn com.intellij.util.SVGLoader*
@@ -257,6 +264,10 @@
     public protected *;
 }
 
+-keep class org.jetbrains.org.objectweb.asm.TypeReference {
+    public static org.jetbrains.org.objectweb.asm.TypeReference newExceptionReference(int);
+}
+
 -keepclassmembers class org.jetbrains.org.objectweb.asm.ClassReader {
     *** SKIP_CODE;
     *** SKIP_DEBUG;
@@ -267,6 +278,10 @@
     ** getBasePath();
 }
 
+# for analysis api
+-keep class com.intellij.mock.MockComponentManager {
+    public void registerService(java.lang.Class);
+}
 
 # for building kotlin-build-common-test
 -keep class org.jetbrains.kotlin.build.SerializationUtilsKt { *; }
@@ -446,5 +461,13 @@
 -dontwarn fleet.com.intellij.multiplatform.util.fastutil.ints.**
 -dontwarn org.jetbrains.kotlin.kmp.parser.utils.**
 -keep class com.intellij.platform.syntax.parser.SyntaxTreeBuilder {
+    public *;
+}
+
+# required for `IdeaCoreLoggerFactory` in the maven plugin
+-keep class com.intellij.openapi.diagnostic.Logger {
+    public *;
+}
+-keep class org.apache.log4j.Level {
     public *;
 }

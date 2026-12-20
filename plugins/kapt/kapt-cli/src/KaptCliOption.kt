@@ -237,8 +237,8 @@ enum class KaptCliOption(
     STUB_GENERATION_SCHEME_OPTION(
         "stubGenerationScheme",
         "<direct|jtree>",
-        "Stub generation scheme: 'jtree' (default) is the historical scheme that uses javac AST; " +
-                "'direct' is a new experimental scheme that generates Java text directly.",
+        "Stub generation scheme: 'direct' (default) generates Java text directly; " +
+                "'jtree' is the historical scheme that uses javac AST.",
         cliToolOption = CliToolOption("-Kapt-stub-generation-scheme", VALUE)
     ),
 
@@ -278,11 +278,19 @@ enum class KaptCliOption(
         cliToolOption = CliToolOption("-Kapt-use-k2", FLAG)
     ),
 
-    @Deprecated("Do not use in CLI, use 'apOption' instead")
-    APT_OPTIONS_OPTION("apoptions", "options map", "Encoded annotation processor options", false),
+    APT_OPTIONS_OPTION(
+        "apoptions",
+        "options map",
+        "Encoded annotation processor options (for build tool integrations)",
+        false
+    ),
 
-    @Deprecated("Do not use in CLI, use 'javacOption' instead")
-    JAVAC_CLI_OPTIONS_OPTION("javacArguments", "javac CLI options map", "Encoded javac CLI options", false);
+    JAVAC_CLI_OPTIONS_OPTION(
+        "javacArguments",
+        "javac CLI options map",
+        "Encoded javac CLI options (for build tool integrations)",
+        false
+    );
 
     override val required: Boolean = false
 

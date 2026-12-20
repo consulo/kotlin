@@ -11,6 +11,7 @@ dependencies {
     testFixturesApi(project(":compiler:cli-metadata"))
     testFixturesApi(project(":native:native.config"))
     testFixturesImplementation(project(":core:descriptors"))
+    testFixturesImplementation(project(":core:language.targets.common"))
     testFixturesImplementation(project(":core:language.targets.jvm"))
     testFixturesImplementation(project(":compiler:config.jvm"))
     testFixturesImplementation(project(":js:js.config"))
@@ -23,6 +24,7 @@ dependencies {
     testFixturesApi(testFixtures(project(":compiler:test-infrastructure-utils")))
 
     testFixturesImplementation(project(":js:js.config"))
+    testFixturesImplementation(testFixtures(project(":analysis:test-data-manager")))
 
     testRuntimeOnly(commonDependency("org.jetbrains.intellij.deps.jna:jna"))
 }

@@ -12,10 +12,10 @@ dependencies {
     implementation(project(":core:language.targets.jvm"))
     implementation(project(":compiler:util"))
     implementation(project(":compiler:psi:psi-api"))
+    implementation(project(":compiler:psi:psi-utils"))
     implementation(project(":compiler:frontend.common.jvm"))
     implementation(project(":core:compiler.common"))
     implementation(project(":analysis:analysis-api"))
-    implementation(project(":analysis:analysis-internal-utils"))
     implementation(intellijCore())
     implementation(libs.opentelemetry.api)
     implementation(libs.caffeine)
@@ -54,5 +54,9 @@ sourceSets {
 }
 
 projectTests {
-    testCodebaseTask(dumpDirs = listOf("api", "api-unstable"))
+    testCodebaseTask(dumpDirs = listOf("api", "api-unstable")) {
+        // Forward the source-code-update flag (used by the `analysis-api-mark-internal-apis` skill) from a Gradle property to the test JVM.
+        val updateSourceCode = "kotlin.analysis.codebaseTest.internalApi.updateSourceCode"
+        systemProperty(updateSourceCode, project.providers.gradleProperty(updateSourceCode).orElse("false").get())
+    }
 }

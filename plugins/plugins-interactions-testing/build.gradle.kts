@@ -1,9 +1,14 @@
+import org.jetbrains.kotlin.testFederation.Domain.AnalysisApi
+import org.jetbrains.kotlin.testFederation.Domain.Jvm
+import org.jetbrains.kotlin.testFederation.testFederation
+
 plugins {
     id("common-configuration")
     id("com.autonomousapps.dependency-analysis")
     kotlin("jvm")
     id("java-test-fixtures")
     id("test-inputs-check")
+    id("test-data-manager")
 }
 
 val beforePluginClasspath: Configuration = configurations.create("beforePluginClasspath")
@@ -64,6 +69,10 @@ projectTests {
         )
     ) {
         useJUnitPlatform()
+
+        testFederation {
+            contractTestsFor(Jvm, AnalysisApi)
+        }
 
         addClasspathProperty(beforePluginClasspath, "plugin.classpath.before")
         addClasspathProperty(middlePluginClasspath, "plugin.classpath.middle")

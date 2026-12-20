@@ -27,7 +27,9 @@ object LombokNames {
     val ALL_ARGS_CONSTRUCTOR = FqName("lombok.AllArgsConstructor")
     val REQUIRED_ARGS_CONSTRUCTOR = FqName("lombok.RequiredArgsConstructor")
     val BUILDER = FqName("lombok.Builder")
-    val SUPER_BUILDER = FqName("lombok.experimental.SuperBuilder")
+    val SUPER_BUILDER = FqName("lombok.SuperBuilder")
+    // The location before Lombok 1.18.48 promoted `@SuperBuilder` to the main package; still supported by Lombok.
+    val EXPERIMENTAL_SUPER_BUILDER = FqName("lombok.experimental.SuperBuilder")
     val SINGULAR = FqName("lombok.Singular")
     val LOG = FqName("lombok.extern.java.Log")
     val SLF4J = FqName("lombok.extern.slf4j.Slf4j")
@@ -39,8 +41,6 @@ object LombokNames {
     val XSLF4J = FqName("lombok.extern.slf4j.XSlf4j")
     val TO_STRING = FqName("lombok.ToString")
     val EQUALS_AND_HASH_CODE = FqName("lombok.EqualsAndHashCode")
-    val KOTLINX_SERIALIZATION_SERIALIZABLE = FqName("kotlinx.serialization.Serializable")
-    val KOTLINX_SERIALIZATION_META_SERIALIZABLE = FqName("kotlinx.serialization.MetaSerializable")
 
     val ACCESSORS_ID = ClassId.topLevel(ACCESSORS)
     val GETTER_ID = ClassId.topLevel(GETTER)
@@ -54,6 +54,7 @@ object LombokNames {
     val BUILDER_ID = ClassId.topLevel(BUILDER)
     val BUILDER_DEFAULT_ID = BUILDER_ID.createNestedClassId(Name.identifier("Default"))
     val SUPER_BUILDER_ID = ClassId.topLevel(SUPER_BUILDER)
+    val EXPERIMENTAL_SUPER_BUILDER_ID = ClassId.topLevel(EXPERIMENTAL_SUPER_BUILDER)
     val SINGULAR_ID = ClassId.topLevel(SINGULAR)
     val NO_ARGS_CONSTRUCTOR_ID = ClassId.topLevel(NO_ARGS_CONSTRUCTOR)
     val ALL_ARGS_CONSTRUCTOR_ID = ClassId.topLevel(ALL_ARGS_CONSTRUCTOR)
@@ -75,7 +76,6 @@ object LombokNames {
     val EQUALS_AND_HASH_CODE_ID = ClassId.topLevel(EQUALS_AND_HASH_CODE)
     val EQUALS_AND_HASH_CODE_INCLUDE_ID = EQUALS_AND_HASH_CODE_ID.createNestedClassId(INCLUDE_NAME)
     val EQUALS_AND_HASH_CODE_EXCLUDE_ID = EQUALS_AND_HASH_CODE_ID.createNestedClassId(EXCLUDE_NAME)
-    val KOTLINX_SERIALIZATION_SERIALIZABLE_ID = ClassId.topLevel(KOTLINX_SERIALIZATION_SERIALIZABLE)
 
     // Shared by `AccessorGenerator` (Data/Value's own `canEqual`) and `EqualsAndHashCodeGenerator`.
     val CAN_EQUAL = Name.identifier("canEqual")
@@ -172,6 +172,12 @@ object LombokNames {
     val SUPPORTED_TABLE_IDS = setOf(
         IMMUTABLE_TABLE_ID,
     )
+
+    val SUPPORTED_SINGULAR_IDS = buildSet {
+        addAll(SUPPORTED_COLLECTION_IDS)
+        addAll(SUPPORTED_MAP_IDS)
+        addAll(SUPPORTED_TABLE_IDS)
+    }
 
     private fun String.guavaCollectType(): ClassId {
         return ClassId(GUAVA_COLLECT_PACKAGE, Name.identifier(this))

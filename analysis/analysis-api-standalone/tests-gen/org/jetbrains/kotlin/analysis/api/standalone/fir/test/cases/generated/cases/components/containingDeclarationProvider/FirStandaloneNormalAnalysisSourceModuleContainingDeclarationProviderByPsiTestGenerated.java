@@ -68,6 +68,12 @@ public class FirStandaloneNormalAnalysisSourceModuleContainingDeclarationProvide
   }
 
   @Test
+  @TestMetadata("companionBlocks.kt")
+  public void testCompanionBlocks() {
+    run("companionBlocks.kt");
+  }
+
+  @Test
   @TestMetadata("danglingAnnotationOnMemberAnonymousFunction.kt")
   public void testDanglingAnnotationOnMemberAnonymousFunction() {
     run("danglingAnnotationOnMemberAnonymousFunction.kt");
@@ -158,6 +164,12 @@ public class FirStandaloneNormalAnalysisSourceModuleContainingDeclarationProvide
   }
 
   @Test
+  @TestMetadata("functionTypeParameters.kt")
+  public void testFunctionTypeParameters() {
+    run("functionTypeParameters.kt");
+  }
+
+  @Test
   @TestMetadata("functions.kt")
   public void testFunctions() {
     run("functions.kt");
@@ -167,6 +179,12 @@ public class FirStandaloneNormalAnalysisSourceModuleContainingDeclarationProvide
   @TestMetadata("localDeclarations.kt")
   public void testLocalDeclarations() {
     run("localDeclarations.kt");
+  }
+
+  @Test
+  @TestMetadata("setterParameter.kt")
+  public void testSetterParameter() {
+    run("setterParameter.kt");
   }
 
   @Test

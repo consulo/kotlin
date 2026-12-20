@@ -5,7 +5,6 @@
 package org.jetbrains.kotlin.fir
 
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.KtPsiSourceFile
 import org.jetbrains.kotlin.KtSourceFile
@@ -15,7 +14,7 @@ import org.jetbrains.kotlin.fir.diagnostics.ConeUnreportedDuplicateDiagnostic
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.FirQualifiedAccessExpression
-import org.jetbrains.kotlin.fir.lightTree.LightTree2Fir
+import org.jetbrains.kotlin.fir.lightTree.AbstractTree2Fir
 import org.jetbrains.kotlin.fir.references.isError
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirProviderImpl
@@ -124,7 +123,7 @@ class FirResolveBench(val withProgress: Boolean, val listener: BenchListener? = 
             val after = vmStateSnapshot()
             val diff = after - before
             recordTime(builder::class, diff, time)
-            totalLines += StringUtil.countNewLines(file.text)
+            totalLines += file.text.count { it == '\n' }
             firFile
         }.also {
             listener?.after(builder::class)
@@ -133,7 +132,7 @@ class FirResolveBench(val withProgress: Boolean, val listener: BenchListener? = 
     }
 
     fun buildFiles(
-        builder: LightTree2Fir,
+        builder: AbstractTree2Fir,
         files: Collection<KtSourceFile>
     ): List<FirFile> {
         listener?.before()

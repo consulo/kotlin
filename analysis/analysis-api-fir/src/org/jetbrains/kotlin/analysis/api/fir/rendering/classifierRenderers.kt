@@ -63,11 +63,11 @@ private object NamedClassRenderer : KaPieceRenderer<KaNamedClassSymbol>(KaPiece.
 
         return true
     }
-
-    context(session: KaSession)
-    private val KaClassSymbol.primaryConstructor: KaConstructorSymbol?
-        get() = declaredMemberScope.constructors.firstOrNull { it.isPrimary }
 }
+
+context(session: KaSession)
+private val KaClassSymbol.primaryConstructor: KaConstructorSymbol?
+    get() = declaredMemberScope.constructors.firstOrNull { it.isPrimary }
 
 private object AnonymousObjectRenderer : KaPieceRenderer<KaAnonymousObjectSymbol>(KaPiece.AnonymousObject) {
     context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
@@ -115,7 +115,7 @@ private object SupertypeListRenderer : KaPieceRenderer<KaClassSymbol>(KaPiece.Su
             output.space().punctuation(":").space()
             superTypes.forEachIndexed { index, superType ->
                 if (index > 0) output.punctuation(",").space()
-                render(superType, KaPiece.Supertype)
+                render(superType to value, KaPiece.Supertype)
             }
         }
 
@@ -131,17 +131,38 @@ private object SupertypeListRenderer : KaPieceRenderer<KaClassSymbol>(KaPiece.Su
     }
 }
 
-private object SupertypeRenderer : KaPieceRenderer<KaType>(KaPiece.Supertype) {
+private object SupertypeRenderer : KaPieceRenderer<Pair<KaType, KaClassSymbol>>(KaPiece.Supertype) {
     context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
-    override fun render(value: KaType, next: () -> Unit): Boolean {
-        render(value, KaPiece.Type)
+    override fun render(value: Pair<KaType, KaClassSymbol>, next: () -> Unit): Boolean {
+        val [type, classSymbol] = value
+        render(type, KaPiece.Type)
 
         // A class supertype is rendered with constructor-call syntax, e.g. `Base()`; interfaces are not.
-        if (value.expandedSymbol?.classKind?.isClass == true) {
+        if (type.expandedSymbol?.classKind?.isClass == true && isSuperclassConstructorCalledInHeader(classSymbol)) {
             output.punctuation("(")
             output.punctuation(")")
         }
         return true
+    }
+
+    /**
+     * Whether [classSymbol] calls the superclass constructor in its header, as in `class Foo : Base()`. Otherwise, the constructor is
+     * called by the secondary constructors, or not at all.
+     */
+    context(session: KaSession, context: KaRenderingContext)
+    private fun isSuperclassConstructorCalledInHeader(classSymbol: KaClassSymbol): Boolean {
+        // Neither an `expect` class nor an external one can call a constructor.
+        if (classSymbol.isExpect || classSymbol.isExternal) return false
+
+        // An object cannot declare a constructor, so its header is the only place for the call.
+        if (classSymbol.classKind.isObject) return true
+
+        val primaryConstructor = classSymbol.primaryConstructor ?: return false
+
+        // A primary constructor which is rendered as a class body member takes the call with it, unlike an implicit one, which is not
+        // rendered at all.
+        return context.valueFor(KaRenderingOption.PrimaryConstructorInClassHeader) ||
+                primaryConstructor !in context.valueFor(KaRenderingOption.ClassMembers)(classSymbol)
     }
 }
 
@@ -175,13 +196,21 @@ private object ClassBodyRenderer : KaPieceRenderer<KaClassSymbol>(KaPiece.ClassB
                     }
                 }
 
-                val extraLineBetweenMembers = context.valueFor(KaRenderingOption.ExtraLineBetweenMembers)
-                otherMembers.forEachIndexed { index, member ->
-                    if (extraLineBetweenMembers && (enumEntries.isNotEmpty() || index > 0)) {
+                var afterOtherContent = enumEntries.isNotEmpty()
+                for (run in otherMembers.splitIntoRuns { it.isCompanionBlockMember }) {
+                    if (run.first().isCompanionBlockMember) {
+                        renderLineBreak(afterOtherContent)
+                        output.keyword(KtTokens.COMPANION_KEYWORD)
+                        output.punctuation("{")
+                        output.withIndent {
+                            renderMembers(run, afterOtherContent = false)
+                        }
                         output.newLine()
+                        output.punctuation("}")
+                    } else {
+                        renderMembers(run, afterOtherContent)
                     }
-                    output.newLine()
-                    render(member, KaPiece.Symbol)
+                    afterOtherContent = true
                 }
             }
 
@@ -191,25 +220,97 @@ private object ClassBodyRenderer : KaPieceRenderer<KaClassSymbol>(KaPiece.ClassB
 
         return true
     }
+
+    context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
+    private fun renderMembers(members: List<KaSymbol>, afterOtherContent: Boolean) {
+        members.forEachIndexed { index, member ->
+            renderLineBreak(afterOtherContent = afterOtherContent || index > 0)
+            render(member, KaPiece.Symbol)
+        }
+    }
+
+    /**
+     * Starts a new line for the next member, after an empty line if [afterOtherContent] and the
+     * [ExtraLineBetweenMembers][KaRenderingOption.ExtraLineBetweenMembers] option is enabled.
+     */
+    context(context: KaRenderingContext, output: KaRenderingOutput)
+    private fun renderLineBreak(afterOtherContent: Boolean) {
+        if (afterOtherContent && context.valueFor(KaRenderingOption.ExtraLineBetweenMembers)) {
+            output.newLine()
+        }
+        output.newLine()
+    }
+}
+
+/** Whether the member is rendered in a `companion { }` block of its class. Enum entries are filtered out before the check. */
+private val KaSymbol.isCompanionBlockMember: Boolean
+    get() = this is KaCallableSymbol && isCompanion
+
+/**
+ * Splits the list into runs of consecutive elements with the same [key], e.g., the members of each `companion { }` block and the members
+ * between them.
+ */
+private inline fun <T> List<T>.splitIntoRuns(key: (T) -> Boolean): List<List<T>> = buildList<MutableList<T>> {
+    for (element in this@splitIntoRuns) {
+        val previousRun = lastOrNull()
+        if (previousRun == null || key(previousRun.last()) != key(element)) {
+            add(mutableListOf())
+        }
+        last().add(element)
+    }
 }
 
 private object PrimaryConstructorRenderer : KaPieceRenderer<KaConstructorSymbol>(KaPiece.PrimaryConstructor) {
     context(session: KaSession, context: KaRenderingContext, output: KaRenderingOutput)
     override fun render(value: KaConstructorSymbol, next: () -> Unit): Boolean {
-        // The `constructor` keyword is rendered when the primary constructor carries its own annotations, or a custom visibility.
-        if (value.annotations.isNotEmpty() || visibilityModifier(value) != null) {
-            output.space()
-            render(value to null, KaPiece.Annotations)
-            render(value, KaPiece.SymbolModifiers)
+        val separatedOutput = SpaceSeparatedOutput(output)
+        context.render(value to null, KaPiece.Annotations, separatedOutput)
+        context.render(value, KaPiece.SymbolModifiers, separatedOutput)
+
+        val hasConstructorKeyword = separatedOutput.hasText
+        if (hasConstructorKeyword) {
             output.keyword(KtTokens.CONSTRUCTOR_KEYWORD, trailingSpace = false)
         }
 
-        if (value.valueParameters.isNotEmpty()) {
-            // Unlike a function, a class without primary constructor parameters is rendered without parentheses, as in `class Foo`.
+        if (hasConstructorKeyword || value.valueParameters.isNotEmpty() || requiresValueParameterList(value)) {
             render(value, KaPiece.ValueParameterList)
         }
 
         return true
+    }
+
+    context(session: KaSession)
+    private fun requiresValueParameterList(constructor: KaConstructorSymbol): Boolean {
+        val containingClass = constructor.containingDeclaration as? KaClassSymbol ?: return false
+        return containingClass.isExpect || containingClass.declaredMemberScope.constructors.any { !it.isPrimary }
+    }
+
+    private class SpaceSeparatedOutput(delegate: KaRenderingOutput) : DelegatingRenderingOutput(delegate) {
+        var hasText: Boolean = false
+            private set
+
+        private fun beforeText() {
+            if (!hasText) {
+                hasText = true
+                delegate.space()
+            }
+        }
+
+        override fun append(text: String, attributes: Set<KaTextAttribute>): KaRenderingOutput {
+            if (text.isNotEmpty()) beforeText()
+            return super.append(text, attributes)
+        }
+
+        override fun space(): KaRenderingOutput {
+            // A space before the first text is redundant with the separating one.
+            return if (hasText) super.space() else this
+        }
+
+        override fun newLine(): KaRenderingOutput {
+            // A line break separates on its own.
+            hasText = true
+            return super.newLine()
+        }
     }
 }
 

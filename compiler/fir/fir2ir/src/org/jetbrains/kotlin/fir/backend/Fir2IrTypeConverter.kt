@@ -34,7 +34,6 @@ import org.jetbrains.kotlin.types.error.ErrorUtils
 
 class Fir2IrTypeConverter(
     private val c: Fir2IrComponents,
-    private val conversionScope: Fir2IrConversionScope,
 ) : Fir2IrComponents by c {
 
     internal val classIdToSymbolMap by lazy {
@@ -253,7 +252,23 @@ class Fir2IrTypeConverter(
                 val approximated = type.approximateForIrOrNull()!!
                 approximated.toIrType(typeOrigin)
             }
-            is ConeUnionType -> if (canBeNull(session)) builtins.anyNType else builtins.anyType
+            is ConeUnionType -> {
+                // Union components are saved in normalized form to IR
+                val errorComponents = type.errorComponents()
+                val errorUnionElements = (sequenceOf(type.nonErrorComponent()) + errorComponents.asSequence())
+                    .mapTo(ArrayList(errorComponents.size + 1)) {
+                        when (val irType = it.toIrType()) {
+                            is IrSimpleType -> irType
+                            is IrDynamicType -> error("unexpected dynamic type in a union type")
+                            is IrErrorType -> return irType
+                        }
+                    }
+                irRichErrorType(
+                    anyClassifier = builtins.anyClass,
+                    errorUnionElements = errorUnionElements,
+                    annotations = with(annotationGenerator) { annotations.toIrAnnotations() },
+                )
+            }
             is ConeStubType, is ConeIntegerLiteralType, is ConeTypeVariableType -> createErrorType()
         }
     }
@@ -373,14 +388,14 @@ fun FirTypeRef.toIrType(
 }
 
 context(c: Fir2IrComponents)
-fun FirTypeRef.toIrType(typeOrigin: ConversionTypeOrigin = ConversionTypeOrigin.DEFAULT): IrType {
+fun FirTypeRef.toIrType(typeOrigin: ConversionTypeOrigin = c.conversionScope.defaultConversionTypeOrigin()): IrType {
     return with(c.typeConverter) {
         toIrType(typeOrigin)
     }
 }
 
 context(c: Fir2IrComponents)
-fun ConeKotlinType.toIrType(typeOrigin: ConversionTypeOrigin = ConversionTypeOrigin.DEFAULT): IrType {
+fun ConeKotlinType.toIrType(typeOrigin: ConversionTypeOrigin = c.conversionScope.defaultConversionTypeOrigin()): IrType {
     return with(c.typeConverter) {
         toIrType(typeOrigin)
     }

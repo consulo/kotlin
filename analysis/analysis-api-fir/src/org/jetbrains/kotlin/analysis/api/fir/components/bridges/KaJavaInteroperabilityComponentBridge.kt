@@ -3,6 +3,8 @@
  * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
  */
 
+@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+
 package org.jetbrains.kotlin.analysis.api.fir.components.bridges
 
 import com.intellij.psi.PsiClass
@@ -15,10 +17,8 @@ import org.jetbrains.kotlin.analysis.api.fir.components.KaFirSessionComponent
 import org.jetbrains.kotlin.analysis.api.internals.KaInternalsJavaInteroperabilityComponent
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
-import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.analysis.api.types.KaTypeMappingMode
-import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.analysis.api.javaInterop.asKaType as asKaTypeEndpoint
 import org.jetbrains.kotlin.analysis.api.javaInterop.callableSymbol as callableSymbolEndpoint
 import org.jetbrains.kotlin.analysis.api.javaInterop.containingJvmClassName as containingJvmClassNameEndpoint
@@ -35,10 +35,10 @@ internal class KaJavaInteroperabilityComponentBridge(
     // Migrated callables — routed through the public endpoints.
 
     override fun PsiType.asKaType(useSitePosition: PsiElement): KaType? =
-        context(analysisSession) { asKaTypeEndpoint(useSitePosition) }
+        asKaTypeEndpoint(useSitePosition, session = analysisSession)
 
     override fun KaType.mapToJvmTypeDescriptor(): String =
-        context(analysisSession) { mapToJvmTypeDescriptorEndpoint() }
+        mapToJvmTypeDescriptorEndpoint(session = analysisSession)
 
     override val KaType.isPrimitiveBacked: Boolean
         get() = context(analysisSession) { isPrimitiveBackedEndpoint }
@@ -72,12 +72,4 @@ internal class KaJavaInteroperabilityComponentBridge(
         preserveAnnotations,
         allowNonJvmPlatforms,
     )
-
-    @Deprecated("Use the 'javaMethodName' endpoint on the property getter instead.")
-    override val KaPropertySymbol.javaGetterName: Name
-        get() = proxy.javaGetterName(this)
-
-    @Deprecated("Use the 'javaMethodName' endpoint on the property setter instead.")
-    override val KaPropertySymbol.javaSetterName: Name?
-        get() = proxy.javaSetterName(this)
 }

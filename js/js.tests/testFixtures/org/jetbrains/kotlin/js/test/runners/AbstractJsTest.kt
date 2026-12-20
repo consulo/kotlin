@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
  * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
  */
 
@@ -49,7 +49,7 @@ abstract class AbstractJsTest(
     pathToTestDir: String = "${JsEnvironmentConfigurator.TEST_DATA_DIR_PATH}/box/",
     testGroupOutputDirPrefix: String,
     targetBackend: TargetBackend = TargetBackend.JS_IR,
-    val parser: FirParser = FirParser.Psi,
+    val parser: FirParser = FirParser.LightTree,
 ) : AbstractJsBlackBoxCodegenTestBase(targetBackend, pathToTestDir, testGroupOutputDirPrefix) {
     override val backendFacades: JsBackendFacades
         get() = JsBackendFacades.WithRecompilation
@@ -57,21 +57,7 @@ abstract class AbstractJsTest(
     override fun configure(builder: TestConfigurationBuilder) {
         super.configure(builder)
         with(builder) {
-            setUpDefaultDirectivesForJsBoxTest(parser)
-            defaultDirectives {
-                +CHECK_SAME_ABI_AFTER_INLINING
-            }
-            configureFirHandlersStep {
-                useHandlers(
-                    ::FirDumpHandler,
-                    ::FirCfgDumpHandler,
-                    ::FirCfgConsistencyHandler,
-                    ::FirResolvedTypesVerifier,
-                )
-            }
-            configureIrHandlersStep {
-                setupIrTextDumpHandlers()
-            }
+            setUpFirstStageForJsBoxTest(parser)
             configureJsArtifactsHandlersStep {
                 useHandlers(
                     ::JsIrRecompiledArtifactsIdentityHandler,
@@ -87,12 +73,6 @@ abstract class AbstractJsTest(
         }
     }
 }
-
-abstract class AbstractPsiJsBoxTest : AbstractJsTest(
-    pathToTestDir = "${JsEnvironmentConfigurator.TEST_DATA_DIR_PATH}/box/",
-    testGroupOutputDirPrefix = "psiBox/",
-    parser = FirParser.Psi,
-)
 
 abstract class AbstractLightTreeJsBoxTest(
     testGroupOutputDirPrefix: String = "lightTreeBox/",
@@ -132,32 +112,6 @@ abstract class AbstractJsCodegenBoxTestBase(
 
         builder.configureIrHandlersStep {
             commonIrHandlersForCodegenTest()
-        }
-    }
-}
-
-abstract class AbstractJsCodegenBoxTest(
-    testGroupOutputDirPrefix: String = "codegen/box/",
-) : AbstractJsCodegenBoxTestBase(
-    pathToTestDir = "compiler/testData/codegen/box",
-    testGroupOutputDirPrefix = testGroupOutputDirPrefix,
-) {
-    override fun configure(builder: TestConfigurationBuilder) {
-        super.configure(builder)
-        builder.configureLoweredIrDumpHandlers()
-    }
-}
-
-abstract class AbstractJsCodegenBoxWithInlineAnonymousFunctionsTest(
-    testGroupOutputDirPrefix: String = "codegen/boxWithInlineAnonymousFunctions/",
-) : AbstractJsCodegenBoxTest(testGroupOutputDirPrefix) {
-    override val additionalIgnoreDirectives: List<ValueDirective<TargetBackend>>
-        get() = listOf(IGNORE_WITH_INLINE_ANONYMOUS_FUNCTIONS)
-
-    override fun configure(builder: TestConfigurationBuilder) {
-        super.configure(builder)
-        builder.defaultDirectives {
-            +GENERATE_INLINE_ANONYMOUS_FUNCTIONS
         }
     }
 }
@@ -308,12 +262,29 @@ abstract class AbstractJsCodegenWasmJsInteropTest(
     testGroupOutputDirPrefix = testGroupOutputDirPrefix
 )
 
+fun TestConfigurationBuilder.setUpFirstStageForJsBoxTest(parser: FirParser) {
+    setUpDefaultDirectivesForJsBoxTest(parser)
+    defaultDirectives {
+        +CHECK_SAME_ABI_AFTER_INLINING
+    }
+    configureFirHandlersStep {
+        useHandlers(
+            ::FirDumpHandler,
+            ::FirCfgDumpHandler,
+            ::FirCfgConsistencyHandler,
+            ::FirResolvedTypesVerifier,
+        )
+    }
+    configureIrHandlersStep {
+        setupIrTextDumpHandlers()
+    }
+}
+
 fun TestConfigurationBuilder.setUpDefaultDirectivesForJsBoxTest(parser: FirParser) {
     defaultDirectives {
         val runIc = getBoolean("kotlin.js.ir.icMode")
         if (runIc) +JsEnvironmentConfigurationDirectives.RUN_IC
         if (getBoolean("kotlin.js.ir.klibMainModule")) +JsEnvironmentConfigurationDirectives.KLIB_MAIN_MODULE
-        if (getBoolean("kotlin.js.ir.dce", true)) +JsEnvironmentConfigurationDirectives.RUN_IR_DCE
         +LanguageSettingsDirectives.ALLOW_KOTLIN_PACKAGE
         -JsEnvironmentConfigurationDirectives.GENERATE_NODE_JS_RUNNER
         DiagnosticsDirectives.DIAGNOSTICS with listOf("-infos")

@@ -279,7 +279,7 @@ interface ConeTypeContext : TypeSystemContext, TypeSystemOptimizationContext, Ty
             }
             is ConeCapturedTypeConstructor -> supertypes.orEmpty()
             is ConeIntersectionType -> intersectedTypes
-            is ConeUnionType -> if (primaryType.canBeNull(session)) {
+            is ConeUnionType -> if (canBeNull(session)) {
                 [StandardTypes.NullableAny]
             } else {
                 [StandardTypes.Any]
@@ -296,12 +296,8 @@ interface ConeTypeContext : TypeSystemContext, TypeSystemOptimizationContext, Ty
         return this is ConeUnionType
     }
 
-    override fun TypeConstructorMarker.getPrimaryTypeOfUnion(): KotlinTypeMarker? {
-        return (this as? ConeUnionType)?.primaryType
-    }
-
-    override fun TypeConstructorMarker.getRichErrorsOfUnion(): List<KotlinTypeMarker> {
-        return (this as? ConeUnionType)?.richErrorTypes.orEmpty()
+    override fun TypeConstructorMarker.getUnionComponents(): Collection<KotlinTypeMarker> {
+        return (this as? ConeUnionType)?.components.orEmpty()
     }
 
     override fun TypeConstructorMarker.isClassTypeConstructor(): Boolean {
@@ -577,9 +573,9 @@ interface ConeTypeContext : TypeSystemContext, TypeSystemOptimizationContext, Ty
     @Suppress("NOTHING_TO_INLINE")
     private inline fun ConeTypeParameterLookupTag.bounds(): List<FirTypeRef> = symbol.resolvedBounds
 
-    override fun KotlinTypeMarker.getUnsubstitutedUnderlyingTypeInJvm(): ConeKotlinType? {
+    override fun KotlinTypeMarker.getUnsubstitutedUnderlyingType(): ConeKotlinType? {
         require(this is ConeKotlinType)
-        return unsubstitutedUnderlyingTypeForInlineClassInJvm(session)
+        return unsubstitutedUnderlyingTypeForInlineClass(session)
     }
 
     override fun TypeConstructorMarker.getPrimitiveType(): PrimitiveType? =

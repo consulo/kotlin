@@ -8,8 +8,7 @@ package org.jetbrains.kotlin.android.tests
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.openapi.util.io.FileUtil
-import com.intellij.openapi.util.io.FileUtilRt
+import org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory
 import org.jetbrains.kotlin.cli.common.CLIConfigurationKeys
 import org.jetbrains.kotlin.cli.common.config.addKotlinSourceRoots
 import org.jetbrains.kotlin.cli.common.disposeRootInWriteAction
@@ -28,7 +27,6 @@ import org.jetbrains.kotlin.cli.pipeline.jvm.JvmFrontendPipelinePhase
 import org.jetbrains.kotlin.cli.pipeline.jvm.JvmLoweringsPipelinePhase
 import org.jetbrains.kotlin.cli.pipeline.withNewDiagnosticCollector
 import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
-import org.jetbrains.kotlin.codegen.state.GenerationState
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.diagnostics.impl.DiagnosticsCollectorImpl
 import org.jetbrains.kotlin.idea.KotlinFileType
@@ -53,6 +51,7 @@ import org.jetbrains.kotlin.test.services.sourceProviders.AdditionalDiagnosticsS
 import org.jetbrains.kotlin.test.services.sourceProviders.CoroutineHelpersSourceFilesProvider
 import org.jetbrains.kotlin.test.util.KtTestUtil
 import org.jetbrains.kotlin.test.utils.TransformersFunctions.Android
+import org.jetbrains.kotlin.utils.FileUtilKt
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
@@ -110,7 +109,7 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
     private val flavorOutputLocks = ConcurrentHashMap<String, Any>()
 
     private val patchedSourcesRoot: File by lazy {
-        FileUtil.createTempDirectory("android-test-sources", "", /* deleteOnExit = */ true).canonicalFile
+        FileUtilKt.createTempDirectory("android-test-sources", "", deleteOnExit = true).canonicalFile
     }
 
     //keep it globally to avoid test grouping on TC
@@ -156,7 +155,7 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
     }
 
     private fun prepareAndroidModule(skipSdkDirWriting: Boolean) {
-        FileUtil.copyDir(File(pathManager.androidModuleRoot), File(pathManager.tmpFolder))
+        FileUtilKt.copyDir(File(pathManager.androidModuleRoot), File(pathManager.tmpFolder))
         if (!skipSdkDirWriting) {
             writeAndroidSkdToLocalProperties(pathManager)
         }
@@ -198,16 +197,16 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
 
 
     private fun copyKotlinRuntimeJars() {
-        FileUtil.copy(
+        FileUtilKt.copy(
             ForTestCompileRuntime.runtimeJarForTests(),
             File(pathManager.libsFolderInAndroidTmpFolder + "/kotlin-stdlib.jar")
         )
-        FileUtil.copy(
+        FileUtilKt.copy(
             ForTestCompileRuntime.reflectJarForTests(),
             File(pathManager.libsFolderInAndroidTmpFolder + "/kotlin-reflect.jar")
         )
 
-        FileUtil.copy(
+        FileUtilKt.copy(
             ForTestCompileRuntime.kotlinTestJarForTests(),
             File(pathManager.libsFolderInAndroidTmpFolder + "/kotlin-test.jar")
         )
@@ -291,14 +290,14 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
 
         val disposable = Disposer.newDisposable("Disposable for ${CodegenTestsOnAndroidGenerator::class.qualifiedName}.compile")
         try {
-            val state = runCompilationPipeline(configuration, disposable, test, messageCollector)
+            val output = runCompilationPipeline(configuration, disposable, test, messageCollector)
 
             synchronized(flavorOutputLocks.computeIfAbsent(test.flavorName) { Any() }) {
                 if (!outputDir.exists()) {
                     outputDir.mkdirs()
                 }
                 assertTrue(outputDir.exists(), "Cannot create directory for compiled files")
-                state.factory.writeAllTo(outputDir)
+                output.classFileFactory.writeAllTo(outputDir)
             }
 
             compiledTestNames += test.info.name
@@ -322,7 +321,7 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
         disposable: Disposable,
         test: AndroidPlannedTest,
         messageCollector: MessageCollectorImpl,
-    ): GenerationState {
+    ): JvmIrCodegenFactory.BackendOutput {
         val input = ConfigurationPipelineArtifact(configuration, disposable)
             .withNewDiagnosticCollector(DiagnosticsCollectorImpl())
         val pipelineConfiguration = input.configuration
@@ -372,7 +371,7 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
             if (file.isDirectory) {
                 val listFiles = file.listFilesDeterministically()
                 processFiles(listFiles, holders, commonFlavor, reflectionFlavor)
-            } else if (FileUtilRt.getExtension(file.name) != KotlinFileType.EXTENSION) {
+            } else if (FileUtilKt.getExtension(file.name) != KotlinFileType.EXTENSION) {
                 // skip non kotlin files
             } else {
                 if (pathFilter != null && !file.path.contains(pathFilter)) {
@@ -387,7 +386,7 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
                     continue
                 }
 
-                val fullFileText = FileUtil.loadFile(file, true)
+                val fullFileText = FileUtilKt.loadFile(file, true)
 
                 // Cannot dex -> cannot run
                 if (fullFileText.contains("// IGNORE_DEXING")) continue
@@ -470,7 +469,7 @@ class CodegenTestsOnAndroidGenerator private constructor(private val pathManager
 
     private fun File.listFilesDeterministically(): List<File> =
         (listFiles() ?: emptyArray())
-            .sortedBy { FileUtil.toSystemIndependentName(it.path) }
+            .sortedBy { FileUtilKt.toSystemIndependentName(it.path) }
 
     private fun createTestConfiguration(testDataFile: File): NonGroupingStageTestConfiguration {
         return TestConfigurationBuilder().apply {

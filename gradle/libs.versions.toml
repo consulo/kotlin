@@ -1,17 +1,21 @@
 [versions]
-kotlin-release = "2.5.0-Beta2"
+kotlin-release = "2.5.0-RC"
 dexMemberList = "4.1.1"
 dokka = "2.3.0-Beta"
 gradle-custom-user-data = "2.4.0"
 develocity = "4.3.3"
 develocity-plugin-adapter = "1.2.1"
 gradle-plugin-publish = "2.1.1"
+dev-publish = "1.3.0"
 gradle-crypto-checksum = "1.4.0"
 # The version for foojay should be synced with the version in repo/gradle-settings-conventions/settings.gradle.kts
 gradle-toolchains-foojay-resolver = "1.0.0"
+# The version of the Tooling API should be synced with the Gradle version in gradle/wrapper/gradle-wrapper.properties;
+# a Tooling API release is guaranteed to support the next major Gradle version
+gradle-tooling-api = "9.9.2"
 # guava and failureaccess should be aligned relatively
-guava = "33.3.1-jre"
-failureaccess = "1.0.2"
+guava = "33.8.0-jre"
+failureaccess = "1.0.3"
 javaDiffUtils = "4.12"
 kotlinx-serialization = "1.9.0"
 kotlinx-serialization-min = "1.7.3"
@@ -24,9 +28,9 @@ kotlinx-html = "0.12.0"
 shadow = "9.3.2"
 spdx = "0.11.0"
 proguard = "7.4.2"
-ktor = "3.3.1"
+ktor = "3.6.2"
 kotlinx-bcv = "0.17.0"
-kotlinx-benchmark = "0.5.0"
+kotlinx-benchmark = "0.6.0-rc2"
 gson = "2.11.0"
 icu4j = "78.3"
 jetbrains-ideaExt = "1.4.1"
@@ -48,6 +52,8 @@ xerces = "2.12.2"
 caffeine = "2.9.3" # We cannot use the latest version of Caffeine (`3.x`) because it doesn't support Java 8.
 compose-stable = "1.7.0-alpha08" # Used for Compose compiler plugin tests
 androidx-collections = "1.5.0" # Used for Compose compiler plugin tests
+# Used for Compose compiler plugin Kotlin/Native tests. Older versions are compiled against an outdated stdlib ABI.
+kotlinx-coroutines-compose-native-tests = "1.11.0"
 ant = "1.10.18"
 # It is recommended to skip at least one major release, e.g., use 2.0.21 when the default bootstrap version is 2.2.
 # This ensures additional verification that Gradle-related code does not get dependencies of higher LV
@@ -87,7 +93,7 @@ kotlinpoet = "2.2.0"
 antlr = "4.13.2"
 org-tukaani-xz = "1.10"
 slf4j = "2.0.17"
-log4j-over-slf4j = "1.7.36" # Use this version instead of the latest one to prevent dependency pollution. Feel free to update if necessary.
+log4j-over-slf4j = "2.0.17" # Use this version instead of the latest one to prevent dependency pollution. Feel free to update if necessary.
 commons-logging = "1.3.5" # Use this version instead of the latest one to prevent dependency pollution (1.3.5 is already included by some library). Feel free to update if necessary.
 flogger = "0.9"
 jboss-logging = "3.4.3.Final"
@@ -95,13 +101,14 @@ log4j2 = "2.26.1"
 maven-xml-impl = "4.0.0-beta-5"
 yarn = "1.22.22"
 # This is also the version of bouncycastle that is used by KGP
-bouncycastle = "1.86"
+bouncycastle = "1.87"
 kotlin-before-bta-v2 = "2.2.21"
 jacoco = "0.8.14"
 bytebuddy = "1.18.9"
 playwright = "1.61.0"
 fileLeakDetector = "1.21"
 jmh = "0.7.3"
+dependency-analysis = "3.19.2"
 
 analysis-api-kotlin = "2.3.21"
 
@@ -119,6 +126,7 @@ dokka-versioningPlugin = { module = "org.jetbrains.dokka:versioning-plugin", ver
 dokka-multiModulePlugin = { module = "org.jetbrains.dokka:all-modules-page-plugin", version.ref = "dokka" }
 downloadTask-gradlePlugin = { module = "de.undercouch:gradle-download-task", version.ref = "downloadTask" }
 gradle-customUserData-gradlePlugin = { module = "com.gradle:common-custom-user-data-gradle-plugin", version.ref = "gradle-custom-user-data" }
+gradle-toolingApi = { module = "org.gradle:gradle-tooling-api", version.ref = "gradle-tooling-api" }
 develocity-gradlePlugin = { module = "com.gradle:develocity-gradle-plugin", version.ref = "develocity" }
 develocity-gradlePluginAdapter = { module = "com.gradle:develocity-gradle-plugin-adapters", version.ref = "develocity-plugin-adapter" }
 gradle-pluginPublish-gradlePlugin = { module = "com.gradle.publish:plugin-publish-plugin", version.ref = "gradle-plugin-publish" }
@@ -133,6 +141,7 @@ kotlinx-schema-generator-json = { module = "org.jetbrains.kotlinx:kotlinx-schema
 kotlinx-benchmark-runtime = { module = "org.jetbrains.kotlinx:kotlinx-benchmark-runtime", version.ref = "kotlinx-benchmark" }
 kotlinx-html-jvm = { module = "org.jetbrains.kotlinx:kotlinx-html-jvm", version.ref = "kotlinx-html" }
 shadow-gradlePlugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+dev-publish-gradlePlugin = { module = "dev.adamko.gradle:dev-publish-plugin", version.ref = "dev-publish" }
 spdx-gradlePlugin = { module = "org.spdx:spdx-gradle-plugin", version.ref = "spdx" }
 proguard-gradlePlugin = { module = "com.guardsquare:proguard-gradle", version.ref = "proguard" }
 node-gradlePlugin = { module = "com.github.node-gradle:gradle-node-plugin", version.ref = "gradle-node-plugin" }
@@ -208,6 +217,7 @@ javaDiffUtils = { module = "io.github.java-diff-utils:java-diff-utils", version.
 kotlinx-bcv = { module = "org.jetbrains.kotlinx:binary-compatibility-validator", version.ref = "kotlinx-bcv" }
 
 androidx-collections = { module = "androidx.collection:collection", version.ref = "androidx-collections" }
+kotlinx-coroutines-core-compose-native-tests = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines-compose-native-tests" }
 oshi-core = { module = "com.github.oshi:oshi-core", version.ref = "oshi" }
 
 org-jetbrains-syntax-api = { module = "org.jetbrains:syntax-api", version.ref = "org-jetbrains-syntax-api" }
@@ -240,6 +250,8 @@ bouncycastle-bcpg-jdk18on = { module = "org.bouncycastle:bcpg-jdk18on", version.
 bouncycastle-bcpkix-jdk18on = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 bouncycastle-bcprov-jdk18on = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 
+dependencyAnalysis-gradlePlugin = { module = "com.autonomousapps:dependency-analysis-gradle-plugin", version.ref = "dependency-analysis" }
+
 gradlePlugin-gradle-node = { module = "com.github.node-gradle.node:com.github.node-gradle.node.gradle.plugin", version.ref = "gradle-node-plugin" }
 
 playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
@@ -260,3 +272,4 @@ kotlinx-bcv = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", ver
 jetbrains-ideaExt = { id = "org.jetbrains.gradle.plugin.idea-ext", version.ref = "jetbrains-ideaExt" }
 gradle-crypto-checksum = { id = "org.gradle.crypto.checksum", version.ref = "gradle-crypto-checksum" }
 jmh = { id = "me.champeau.jmh", version.ref = "jmh" }
+dependencyAnalysis = { id = "com.autonomousapps.dependency-analysis", version.ref = "dependency-analysis" }

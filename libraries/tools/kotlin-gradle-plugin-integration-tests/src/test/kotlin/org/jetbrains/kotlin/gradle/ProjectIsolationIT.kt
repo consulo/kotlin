@@ -7,13 +7,15 @@ package org.jetbrains.kotlin.gradle
 
 import org.gradle.kotlin.dsl.kotlin
 import org.gradle.util.GradleVersion
+import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics
+import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnosticsSeverity
 import org.jetbrains.kotlin.gradle.targets.js.npm.fromSrcPackageJson
-import org.jetbrains.kotlin.gradle.targets.web.npm.KotlinSharedNpmProjectPlugin
 import org.jetbrains.kotlin.gradle.testbase.*
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.junit.jupiter.api.DisplayName
 import kotlin.io.path.appendText
+import kotlin.io.path.deleteRecursively
 import kotlin.test.assertEquals
 
 @MustRunOnChangesInGradle
@@ -109,25 +111,15 @@ class ProjectIsolationIT : KGPBaseTest() {
     @DisplayName("Shared JS and WasmJs npm projects should be compatible with project isolation")
     @JsGradlePluginTests
     @GradleTest
-    @OptIn(ExperimentalKotlinGradlePluginApi::class)
     fun testProjectIsolationSharedNpmProject(gradleVersion: GradleVersion) {
-        project("emptyKts", gradleVersion) {
-            gradleProperties.appendText(
-                """
-                |
-                |kotlin.internal.npm.sharedNpmDependenciesProjectMode=PER-PROJECT
-                """.trimMargin()
-            )
+        project(
+            "emptyKts",
+            gradleVersion,
+            buildOptions = defaultBuildOptions.withNpmIsolatedProjectsSupport(BuildOptions.NpmIsolatedProjectsSupport.Preview),
+        ) {
+            applyKotlinEcosystemSettingsPlugin()
             plugins {
                 kotlin("multiplatform").apply(false)
-            }
-            buildScriptInjection {
-                @OptIn(DelicateKotlinGradlePluginApi::class)
-                project.plugins.apply(KotlinSharedNpmProjectPlugin::class.java)
-                for (configuration in listOf("kotlinNpmSharedDependenciesJs", "kotlinNpmSharedDependenciesWasmJs")) {
-                    project.dependencies.add(configuration, project.dependencies.project(mapOf("path" to ":lib-a")))
-                    project.dependencies.add(configuration, project.dependencies.project(mapOf("path" to ":lib-b")))
-                }
             }
 
             includeOtherProjectAsSubmodule("emptyKts", newSubmoduleName = "lib-a") {
@@ -157,6 +149,16 @@ class ProjectIsolationIT : KGPBaseTest() {
             }
 
             build("kotlinJsSetupSharedNpmProject", "kotlinWasmJsSetupSharedNpmProject") {
+
+                assertEquals(
+                    listOf(":kotlinJsSetupSharedNpmProject", ":kotlinWasmJsSetupSharedNpmProject"),
+                    tasks
+                        .map { it.path }
+                        .filter { it.matches(Regex(".*:kotlin(Js|WasmJs)SetupSharedNpmProject")) }
+                        .sorted(),
+                    "KotlinSetupSharedNpmProjectTask tasks should only be registered in the root project",
+                )
+
                 assertTasksExecuted(
                     ":lib-a:jsNpmDependenciesReport",
                     ":lib-a:jsTestNpmDependenciesReport",
@@ -167,14 +169,54 @@ class ProjectIsolationIT : KGPBaseTest() {
                     ":lib-b:wasmJsNpmDependenciesReport",
                     ":lib-b:wasmJsTestNpmDependenciesReport",
                 )
-                for (platform in listOf("js", "wasmJs")) {
+                listOf("js", "wasmJs").forEach { platform ->
                     val libB = projectPath.resolve("build/$platform/shared-npm-project/packages/emptyKts-lib-b/package.json").toFile()
                     assertEquals("1.0.0", fromSrcPackageJson(libB)?.dependencies?.get("is-even"), "is-even from :lib-a in $libB")
                 }
             }
 
+            // When the configuration cache is reused, the registry is a fresh, empty instance.
+            // Delete the outputs, so the tasks run again with the projects collected in the cached configuration.
+            listOf("js", "wasmJs").forEach { platform ->
+                projectPath.resolve("build/$platform/shared-npm-project").deleteRecursively()
+            }
             build("kotlinJsSetupSharedNpmProject", "kotlinWasmJsSetupSharedNpmProject") {
                 assertConfigurationCacheReused()
+                assertTasksExecuted(":kotlinJsSetupSharedNpmProject", ":kotlinWasmJsSetupSharedNpmProject")
+                listOf("js", "wasmJs").forEach { platform ->
+                    val libB = projectPath.resolve("build/$platform/shared-npm-project/packages/emptyKts-lib-b/package.json")
+                    assertEquals(
+                        "1.0.0",
+                        fromSrcPackageJson(libB.toFile())?.dependencies?.get("is-even"),
+                        "is-even from :lib-a in $libB",
+                    )
+                }
+            }
+        }
+    }
+
+    @DisplayName("Shared npm projects fail with project isolation when the Kotlin ecosystem plugin is not applied")
+    @JsGradlePluginTests
+    @GradleTest
+    fun testProjectIsolationSharedNpmProjectWithoutEcosystemPluginGetsError(gradleVersion: GradleVersion) {
+        project(
+            "emptyKts",
+            gradleVersion,
+            buildOptions = defaultBuildOptions.withNpmIsolatedProjectsSupport(BuildOptions.NpmIsolatedProjectsSupport.Preview),
+        ) {
+            plugins {
+                kotlin("multiplatform")
+            }
+            buildScriptInjection {
+                kotlinMultiplatform.js { nodejs() }
+            }
+
+            // An error diagnostic only fails Kotlin tasks, so 'help' still runs and shows it.
+            build("help") {
+                assertHasDiagnostic(
+                    KotlinToolingDiagnostics.SharedNpmProjectEcosystemPluginMissing,
+                    expectedSeverity = KotlinToolingDiagnosticsSeverity.ERROR,
+                )
             }
         }
     }

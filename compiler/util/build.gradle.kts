@@ -10,6 +10,7 @@ plugins {
 
 dependencies {
     api(kotlinStdlib())
+    api(project(":compiler:arguments.common"))
     api(project(":compiler:compiler.version"))
     api(project(":core:error.handling"))
     api(project(":core:util.runtime"))

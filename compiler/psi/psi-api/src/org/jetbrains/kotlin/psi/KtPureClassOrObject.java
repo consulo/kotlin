@@ -16,6 +16,7 @@
 
 package org.jetbrains.kotlin.psi;
 
+import kotlin.DeprecationLevel;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,6 +52,7 @@ public interface KtPureClassOrObject extends KtPureElement, KtDeclarationContain
      * Returns {@code true} if this class or object has an explicit primary constructor or has no secondary constructors. Consequently, this
      * can be {@code true} for an object and when {@link #getPrimaryConstructor()} is {@code null}.
      */
+    @SuppressWarnings("unused") // Used externally
     boolean hasPrimaryConstructor();
 
     /** Returns the primary constructor, or {@code null} if there is no explicitly written primary constructor. */
@@ -73,9 +75,16 @@ public interface KtPureClassOrObject extends KtPureElement, KtDeclarationContain
     List<KtSecondaryConstructor> getSecondaryConstructors();
 
     /**
-     * Returns the unnamed context receivers declared on this class or object, or an empty list if there are none. This is the legacy
-     * context-receiver API; named context parameters are exposed by {@link KtContextParameterList}.
+     * Returns an empty list: context receivers are parsed as context parameters without names.
+     *
+     * @deprecated Use {@link KtModifierList#getContextParameterList()} instead. Context receivers are parsed as context
+     * parameters without names.
      */
+    @kotlin.Deprecated(
+            message = "Use 'KtModifierList.getContextParameterList()' instead. Context receivers are parsed as context parameters without names.",
+            level = DeprecationLevel.WARNING
+    )
+    @Deprecated
     @NotNull
     List<KtContextReceiver> getContextReceivers();
 

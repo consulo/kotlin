@@ -1,4 +1,6 @@
+// RUN_PIPELINE_TILL: CODEGEN
 // WITH_STDLIB
+// DUMP_IR
 
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
@@ -42,3 +44,7 @@ fun testSerialization(previous: String): String {
 fun box(): String {
     return testSerialization(testSerializers())
 }
+
+/* GENERATED_FIR_TAGS: asExpression, classDeclaration, classReference, enumDeclaration, enumEntry, equalityExpression,
+functionDeclaration, ifExpression, integerLiteral, localProperty, multilineStringLiteral, primaryConstructor,
+propertyDeclaration, starProjection, stringLiteral */

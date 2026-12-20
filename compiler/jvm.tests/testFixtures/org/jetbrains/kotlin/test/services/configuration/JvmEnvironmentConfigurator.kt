@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.cli.common.modules.ModuleBuilder
 import org.jetbrains.kotlin.cli.common.modules.ModuleChunk
 import org.jetbrains.kotlin.cli.jvm.addModularRootIfNotNull
 import org.jetbrains.kotlin.cli.jvm.config.*
+import org.jetbrains.kotlin.cli.jvm.configureJavaModuleInfoSourceReader
 import org.jetbrains.kotlin.cli.pipeline.jvm.JvmLoweringsPipelinePhase
 import org.jetbrains.kotlin.codegen.ClassBuilderFactories
 import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
@@ -37,7 +38,6 @@ import org.jetbrains.kotlin.test.directives.ForeignAnnotationsDirectives.ENABLE_
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.ASSERTIONS_MODE
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.DISABLE_OPTIMIZATION
-import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.ENABLE_DEBUG_MODE
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.ENHANCED_COROUTINES_DEBUGGING
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.IGNORED_ANNOTATIONS_FOR_BRIDGES
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.JDK_KIND
@@ -49,6 +49,7 @@ import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirective
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.USE_OLD_INLINE_CLASSES_MANGLING_SCHEME
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.USE_PSI_CLASS_FILES_READING
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.USE_PSI_JAVA_FACADE
+import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.USE_VFS_JVM_DEPENDENCIES_INDEX
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.WHEN_EXPRESSIONS
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.ALLOW_KOTLIN_PACKAGE
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.DISABLE_CALL_ASSERTIONS
@@ -83,6 +84,18 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
         val DEFAULT_JVM_VERSION_FROM_PROPERTY: String? = System.getProperty(DEFAULT_JVM_VERSION_PROPERTY)
 
         private const val JAVA_BINARIES_JAR_NAME = "java-binaries"
+
+        /** Unless `USE_PSI_JAVA_FACADE` says otherwise, java-direct is used with every parser except the PSI one. */
+        fun usesJavaDirect(moduleDirectives: RegisteredDirectives): Boolean {
+            if (USE_PSI_JAVA_FACADE !in moduleDirectives) {
+                return moduleDirectives.singleOrZeroValue(FIR_PARSER) != FirParser.Psi
+            }
+            val values = moduleDirectives[USE_PSI_JAVA_FACADE]
+            check(values.isEmpty() || values == listOf("true") || values == listOf("false")) {
+                "USE_PSI_JAVA_FACADE expects no value, true, or false, but got ${values.joinToString()}"
+            }
+            return values == listOf("false")
+        }
 
         fun extractConfigurationKind(registeredDirectives: RegisteredDirectives): ConfigurationKind {
             val withStdlib = ConfigurationDirectives.WITH_STDLIB in registeredDirectives
@@ -177,6 +190,11 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
             TestJdkKind.FULL_JDK_VALHALLA -> null
             TestJdkKind.FULL_JDK -> null
         }
+
+        fun getJavacReleaseOptions(jdkKind: TestJdkKind): List<String> {
+            val release = jdkKind.release ?: return emptyList()
+            return listOf("--release", release)
+        }
     }
 
     override val directiveContainers: List<DirectivesContainer>
@@ -200,10 +218,10 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
         register(JVM_TARGET, JVMConfigurationKeys.JVM_TARGET)
         register(JDK_RELEASE, JVMConfigurationKeys.JDK_RELEASE)
         register(USE_TYPE_TABLE, JVMConfigurationKeys.USE_TYPE_TABLE)
-        register(ENABLE_DEBUG_MODE, JVMConfigurationKeys.ENABLE_DEBUG_MODE)
         register(ENHANCED_COROUTINES_DEBUGGING, JVMConfigurationKeys.ENHANCED_COROUTINES_DEBUGGING)
         register(NO_NEW_JAVA_ANNOTATION_TARGETS, JVMConfigurationKeys.NO_NEW_JAVA_ANNOTATION_TARGETS)
         register(USE_PSI_CLASS_FILES_READING, JVMConfigurationKeys.USE_PSI_CLASS_FILES_READING)
+        register(USE_VFS_JVM_DEPENDENCIES_INDEX, JVMConfigurationKeys.USE_NIO_JVM_DEPENDENCIES_INDEX, isInverted = true)
         register(ALLOW_KOTLIN_PACKAGE, CLIConfigurationKeys.ALLOW_KOTLIN_PACKAGE)
         register(DISABLE_OPTIMIZATION, JVMConfigurationKeys.DISABLE_OPTIMIZATION)
         register(WHEN_EXPRESSIONS, JVMConfigurationKeys.WHEN_GENERATION_SCHEME)
@@ -213,16 +231,8 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
         if (!module.targetPlatform(testServices).isJvm()) return
         configureDefaultJvmTarget(configuration)
         val registeredDirectives = module.directives
-        val usePsiJavaFacade = if (USE_PSI_JAVA_FACADE in registeredDirectives) {
-            val values = registeredDirectives[USE_PSI_JAVA_FACADE]
-            check(values.isEmpty() || values == listOf("true") || values == listOf("false")) {
-                "USE_PSI_JAVA_FACADE expects no value, true, or false, but got ${values.joinToString()}"
-            }
-            values != listOf("false")
-        } else {
-            registeredDirectives.singleOrZeroValue(FIR_PARSER) == FirParser.Psi
-        }
-        configuration.put(JVMConfigurationKeys.USE_JAVA_DIRECT, !usePsiJavaFacade)
+        configuration.put(JVMConfigurationKeys.USE_JAVA_DIRECT, usesJavaDirect(registeredDirectives))
+        configuration.configureJavaModuleInfoSourceReader()
 
         if (ConfigurationDirectives.WITH_KOTLIN_JVM_ANNOTATIONS in module.directives) {
             configuration.addJvmClasspathRoot(ForTestCompileRuntime.jvmAnnotationsForTests())
@@ -276,7 +286,7 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
         configuration.registerModuleDependencies(module)
 
         if (ENABLE_FOREIGN_ANNOTATIONS in module.directives) {
-            configuration.addJavaBinaryRootsByCompiledJavaModulesFromModuleDependencies(configurationKind, module)
+            configuration.addJavaBinaryRootsByCompiledJavaModulesFromModuleDependencies(configurationKind, jdkKind, module)
         }
 
         if (IGNORED_ANNOTATIONS_FOR_BRIDGES in module.directives) {
@@ -312,7 +322,7 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
                 "PROVIDE_JAVA_AS_BINARIES should be used only in combination with ENABLE_FOREIGN_ANNOTATIONS"
             }
             if (javaModuleInfoFiles.isNotEmpty()) {
-                configuration.addJavaBinaryRootsByJavaModules(configurationKind, javaModuleInfoFiles)
+                configuration.addJavaBinaryRootsByJavaModules(configurationKind, jdkKind, javaModuleInfoFiles)
             } else {
                 val jvmClasspathRoots = configuration.jvmClasspathRoots.map { it.absolutePath }
                 val additionalClassPath = testServices.additionalClassPathForJavaCompilationOrAnalysis?.classPath.orEmpty()
@@ -320,9 +330,8 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
                     compileJavaFilesLibraryToJar(
                         testServices.sourceFileProvider.getJavaSourceDirectoryForModule(module).path,
                         "${module.name}-$JAVA_BINARIES_JAR_NAME",
+                        extraJavacOptions = getJavacReleaseOptions(jdkKind),
                         extraClasspath = jvmClasspathRoots + additionalClassPath,
-                        assertions = JUnit5Assertions,
-                        useJava11 = registeredDirectives[JDK_KIND].singleOrNull() == TestJdkKind.FULL_JDK_11,
                     )
                 )
             }
@@ -361,6 +370,7 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
 
     private fun CompilerConfiguration.addJavaBinaryRootsByJavaModules(
         configurationKind: ConfigurationKind,
+        jdkKind: TestJdkKind,
         javaModuleInfoFiles: List<TestFile>
     ) {
         val classPath = jvmClasspathRoots.map(File::getAbsolutePath)
@@ -376,10 +386,9 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
             val javaModuleBinary = compileJavaFilesLibraryToJar(
                 javaModuleDir.path,
                 "$javaModuleName-$JAVA_BINARIES_JAR_NAME",
+                extraJavacOptions = getJavacReleaseOptions(jdkKind),
                 extraClasspath = classPath,
                 extraModulepath = modulePath,
-                assertions = JUnit5Assertions,
-                useJava11 = true
             )
             addModularRootIfNotNull(isModularJava = true, javaModuleName, javaModuleBinary)
         }
@@ -387,13 +396,14 @@ open class JvmEnvironmentConfigurator(testServices: TestServices) : EnvironmentC
 
     private fun CompilerConfiguration.addJavaBinaryRootsByCompiledJavaModulesFromModuleDependencies(
         configurationKind: ConfigurationKind,
+        jdkKind: TestJdkKind,
         module: TestModule
     ) {
         val moduleDependencies = module.allDependencies.map { it.dependencyModule }
         val javaModuleInfoFilesFromModuleDependencies = moduleDependencies.mapNotNull { moduleDependency ->
             moduleDependency.javaFiles.singleOrNull { javaFile -> javaFile.name == MODULE_INFO_FILE }
         }
-        addJavaBinaryRootsByJavaModules(configurationKind, javaModuleInfoFilesFromModuleDependencies)
+        addJavaBinaryRootsByJavaModules(configurationKind, jdkKind, javaModuleInfoFilesFromModuleDependencies)
     }
 
     private fun configureDefaultJvmTarget(configuration: CompilerConfiguration) {

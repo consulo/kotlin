@@ -25,15 +25,16 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.PackageResolvedS
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.SwiftPMDependency
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.SwiftPMImportExtension
 import org.jetbrains.kotlin.gradle.testbase.*
-import org.jetbrains.kotlin.gradle.uklibs.PublisherConfiguration
-import org.jetbrains.kotlin.gradle.uklibs.addPublishedProjectToRepositories
-import org.jetbrains.kotlin.gradle.uklibs.applyMultiplatform
-import org.jetbrains.kotlin.gradle.uklibs.include
-import org.jetbrains.kotlin.gradle.uklibs.publish
+import org.jetbrains.kotlin.gradle.testbase.PublisherConfiguration
+import org.jetbrains.kotlin.gradle.testbase.addPublishedProjectToRepositories
+import org.jetbrains.kotlin.gradle.testbase.applyMultiplatform
+import org.jetbrains.kotlin.gradle.testbase.include
+import org.jetbrains.kotlin.gradle.testbase.publish
 import org.jetbrains.kotlin.gradle.util.ProcessRunResult
 import org.jetbrains.kotlin.gradle.util.assertProcessRunResult
 import org.jetbrains.kotlin.gradle.util.runProcess
 import org.jetbrains.kotlin.test.TestMetadata
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInSwiftExport
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.condition.OS
 import java.nio.file.Path
@@ -54,6 +55,7 @@ import kotlin.test.assertTrue
 @DisplayName("Tests for the Swift package integration of the export DSL")
 @SwiftExportGradlePluginTests
 @OptIn(ExperimentalSwiftExportDsl::class)
+@MustRunOnChangesInSwiftExport // smoke tests
 class SwiftPackageExportIT : KGPBaseTest() {
 
     @DisplayName("A dependency with a different public API per target is exported for every destination")
@@ -214,6 +216,53 @@ class SwiftPackageExportIT : KGPBaseTest() {
                 exportedPackage.resolve("Sources").directoryNames(),
             )
             assertEquals(setOf("AfterKotlin.xcframework"), exportedPackage.directoryNames().filter { it.endsWith(".xcframework") }.toSet())
+        }
+    }
+
+    @DisplayName("KT-91285: A consumer depends on the product by its custom name")
+    @GradleTest
+    fun testCustomProductName(
+        gradleVersion: GradleVersion,
+    ) {
+        project("empty", gradleVersion) {
+            plugins {
+                kotlin("multiplatform")
+            }
+            settingsBuildScriptInjection {
+                settings.rootProject.name = "shared"
+            }
+            buildScriptInjection {
+                project.applyMultiplatform {
+                    iosSimulatorArm64()
+                    sourceSets.commonMain.get().compileSource("fun sharedApi(): Int = 1")
+                }
+                export.swift {
+                    moduleName.set("Shared")
+                    swiftPackageIntegration {
+                        outputDirectory.set(project.layout.projectDirectory.dir("package"))
+                        // Not a Swift identifier: a product name doesn't have to be one.
+                        productName.set("Shared-Kit")
+                    }
+                }
+            }
+
+            build(":exportDebugSwiftPackage")
+
+            val exportedPackage = projectPath.resolve("package/Debug")
+            assertEquals(listOf("Shared-Kit"), describeSwiftPackage(exportedPackage).products.map { it.name })
+
+            val consumer = consumerOf(
+                exportedPackage,
+                """
+                import Shared
+
+                print(sharedApi())
+                """,
+                productName = "Shared-Kit",
+            )
+            consumer.swiftBuild(SwiftDestination.IOS_SIMULATOR).assertProcessRunResult {
+                assertTrue(isSuccessful, "The consumer of the product with a custom name failed to build")
+            }
         }
     }
 
@@ -839,7 +888,7 @@ class SwiftPackageExportIT : KGPBaseTest() {
     }
 
     /** A consumer package that depends on the exported package at [packagePath] and runs [main]. */
-    private fun TestProject.consumerOf(packagePath: Path, main: String): Path {
+    private fun TestProject.consumerOf(packagePath: Path, main: String, productName: String = "SharedLibrary"): Path {
         val consumer = projectPath.resolve("consumer")
         consumer.resolve("Sources/Consumer").createDirectories()
         consumer.resolve("Package.swift").writeText(
@@ -851,7 +900,7 @@ class SwiftPackageExportIT : KGPBaseTest() {
                 platforms: [.iOS("18.0"), .macOS("15.0")],
                 dependencies: [.package(name: "Shared", path: "${packagePath.toAbsolutePath()}")],
                 targets: [
-                    .executableTarget(name: "Consumer", dependencies: [.product(name: "SharedLibrary", package: "Shared")])
+                    .executableTarget(name: "Consumer", dependencies: [.product(name: "$productName", package: "Shared")])
                 ]
             )
             """.trimIndent()

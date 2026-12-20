@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.cli.jvm.index.JvmDependenciesIndex
 import org.jetbrains.kotlin.jvm.environment.JvmClasspath
 import org.jetbrains.kotlin.load.java.structure.impl.classFiles.BinaryClassFileHandle
 import org.jetbrains.kotlin.load.java.structure.impl.classFiles.BinaryClassFileIndex
-import org.jetbrains.kotlin.load.java.structure.impl.classFiles.asBinaryClassFileHandle
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import java.util.concurrent.ConcurrentHashMap
@@ -34,30 +33,24 @@ class CliBinaryClassFileIndex(
         get() = index.version
 
     override fun findTopLevelClassFiles(topLevelClassId: ClassId): Collection<BinaryClassFileHandle> =
-        index.findClassVirtualFiles(topLevelClassId, extensions).map { it.asBinaryClassFileHandle() }
+        index.findClassFiles(topLevelClassId, extensions)
 
     override fun findTopLevelClassFiles(topLevelClassId: ClassId, classpath: JvmClasspath): Collection<BinaryClassFileHandle> {
         val rootFilter = rootFilters.computeIfAbsent(classpath, ::JvmClasspathRootFilter)
-        return index.findClassVirtualFiles(topLevelClassId, extensions, rootFilter).map { it.asBinaryClassFileHandle() }
+        return index.findClassFiles(topLevelClassId, extensions, rootFilter)
     }
 
     override fun classFileNamesInPackage(packageFqName: FqName): Set<String> {
         val result = LinkedHashSet<String>()
-        index.traverseClassVirtualFilesInPackage(packageFqName, extensions) { file ->
-            result.add(file.nameWithoutExtension)
+        index.traverseFileNamesInPackage(packageFqName, extensions) { name ->
+            result.add(name)
             true
         }
         return result
     }
 
-    override fun containsPackageDirectory(packageFqName: FqName): Boolean {
-        var found = false
-        index.traverseDirectoriesInPackage(packageFqName, JavaRoot.OnlyBinary) { _, _ ->
-            found = true
-            false // stop at the first hit
-        }
-        return found
-    }
+    override fun containsPackageDirectory(packageFqName: FqName): Boolean =
+        index.hasPackage(packageFqName, JavaRoot.OnlyBinary)
 
     private companion object {
         private val BINARY_CLASS_EXTENSIONS = JavaFileExtensions(JavaFileExtension.CLASS)

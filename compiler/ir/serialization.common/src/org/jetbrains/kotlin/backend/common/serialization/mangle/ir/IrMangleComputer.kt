@@ -5,6 +5,7 @@
 
 package org.jetbrains.kotlin.backend.common.serialization.mangle.ir
 
+import org.jetbrains.kotlin.backend.common.overrides.isFakeOverrideNeedingDisambiguatedSignature
 import org.jetbrains.kotlin.backend.common.serialization.mangle.BaseKotlinMangleComputer
 import org.jetbrains.kotlin.backend.common.serialization.mangle.MangleConstant
 import org.jetbrains.kotlin.backend.common.serialization.mangle.MangleMode
@@ -136,6 +137,15 @@ open class IrMangleComputer(
 
     final override fun mangleType(tBuilder: StringBuilder, type: IrType, declarationSiteSession: Nothing?) {
         when (type) {
+            is IrSimpleType if type.errorUnionElements.isNotEmpty() -> {
+                tBuilder.appendSignature(MangleConstant.UNION_TYPE.prefix)
+                type.errorUnionElements.forEachIndexed { i, element ->
+                    if (i != 0) tBuilder.appendSignature(MangleConstant.UNION_TYPE.separator)
+                    mangleType(tBuilder, element, declarationSiteSession)
+                }
+                tBuilder.appendSignature(MangleConstant.UNION_TYPE.suffix)
+                mangleTypePlatformSpecific(type, tBuilder)
+            }
             is IrSimpleType -> {
                 when (val classifier = type.classifier) {
                     is IrClassSymbol -> {
@@ -222,6 +232,10 @@ open class IrMangleComputer(
                 builder.appendSignature(MangleConstant.COMPANION_EXTENSION_MARK)
                 builder.appendSignature(MangleConstant.EXTENSION_RECEIVER_PREFIX)
                 builder.appendSignature(getCompanionExtensionName(companionExtensionClass))
+            }
+
+            if (declaration.isFakeOverrideNeedingDisambiguatedSignature) {
+                builder.appendSignature(MangleConstant.FAKE_OVERRIDE_DISAMBIGUATING_MARK)
             }
 
             val contextParameters = accessor?.parameters?.filter { it.kind == IrParameterKind.Context }.orEmpty()

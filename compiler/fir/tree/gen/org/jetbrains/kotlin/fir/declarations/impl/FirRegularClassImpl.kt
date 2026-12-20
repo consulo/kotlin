@@ -36,7 +36,7 @@ internal class FirRegularClassImpl(
     override val origin: FirDeclarationOrigin,
     override val attributes: FirDeclarationAttributes,
     override val typeParameters: MutableList<FirTypeParameterRef>,
-    override var status: FirDeclarationStatus,
+    override var status: FirClassLikeDeclarationStatus,
     override var deprecationsProvider: DeprecationsProvider,
     override val scopeProvider: FirScopeProvider,
     override val classKind: ClassKind,
@@ -48,7 +48,6 @@ internal class FirRegularClassImpl(
     override val symbol: FirRegularClassSymbol,
     override var companionObjectSymbol: FirRegularClassSymbol?,
     override var superTypeRefs: MutableOrEmptyList<FirTypeRef>,
-    override var contextParameters: MutableOrEmptyList<FirValueParameter>,
 ) : FirRegularClass() {
     override val isLocal: Boolean
         get() = status.visibility == Visibilities.Local
@@ -71,7 +70,6 @@ internal class FirRegularClassImpl(
         annotations.forEach { it.accept(visitor, data) }
         staticControlFlowGraphReference?.accept(visitor, data)
         superTypeRefs.forEach { it.accept(visitor, data) }
-        contextParameters.forEach { it.accept(visitor, data) }
     }
 
     override fun <D> transformChildren(transformer: FirTransformer<D>, data: D): FirRegularClassImpl {
@@ -82,7 +80,6 @@ internal class FirRegularClassImpl(
         transformAnnotations(transformer, data)
         staticControlFlowGraphReference = staticControlFlowGraphReference?.transform(transformer, data)
         transformSuperTypeRefs(transformer, data)
-        transformContextParameters(transformer, data)
         return this
     }
 
@@ -111,12 +108,7 @@ internal class FirRegularClassImpl(
         return this
     }
 
-    override fun <D> transformContextParameters(transformer: FirTransformer<D>, data: D): FirRegularClassImpl {
-        contextParameters.transformInplace(transformer, data)
-        return this
-    }
-
-    override fun replaceStatus(newStatus: FirDeclarationStatus) {
+    override fun replaceStatus(newStatus: FirClassLikeDeclarationStatus) {
         status = newStatus
     }
 

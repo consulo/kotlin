@@ -19,9 +19,9 @@ package androidx.compose.compiler.plugins.kotlin.analysis
 import androidx.compose.compiler.plugins.kotlin.AbstractComposeDiagnosticsTest
 import androidx.compose.compiler.plugins.kotlin.Classpath
 import androidx.compose.compiler.plugins.kotlin.facade.SourceFile
-import com.intellij.openapi.util.io.FileUtil
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.backend.common.output.OutputFile
+import org.jetbrains.kotlin.utils.FileUtilKt
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -204,6 +204,30 @@ class ComposableTargetCheckerTests : AbstractComposeDiagnosticsTest() {
         @Composable
         @ComposableTarget("M")
         fun M() {}
+        """
+    )
+
+    @Test
+    fun testReportFailureOnGenericAndQualifiedCalls() = check(
+        """
+        import androidx.compose.runtime.*
+
+        @Composable
+        @ComposableTarget("N")
+        fun T() {
+            <!COMPOSE_APPLIER_CALL_MISMATCH!>G<!><Int>()
+            O.<!COMPOSE_APPLIER_CALL_MISMATCH!>M<!>()
+        }
+
+        @Composable
+        @ComposableTarget("M")
+        fun <X> G() {}
+
+        object O {
+            @Composable
+            @ComposableTarget("M")
+            fun M() {}
+        }
         """
     )
 
@@ -449,6 +473,24 @@ class ComposableTargetCheckerTests : AbstractComposeDiagnosticsTest() {
           @Composable override fun Compose() {
             N()
           }
+        }
+        """
+    )
+
+    @Test
+    fun testOpenOverrideAccessorTargetsMustAgree() = check(
+        """
+        import androidx.compose.runtime.Composable
+        import androidx.compose.runtime.ComposableTarget
+
+        abstract class Base {
+          abstract val p: Int
+            @Composable @ComposableTarget("N") get
+        }
+
+        class Invalid : Base() {
+          override val p: Int
+            @Composable @ComposableTarget("M") <!COMPOSE_APPLIER_DECLARATION_MISMATCH!>get<!>() = 1
         }
         """
     )
@@ -788,7 +830,7 @@ class ComposableTargetCheckerTests : AbstractComposeDiagnosticsTest() {
 }
 
 private fun OutputFile.writeToDir(directory: File) =
-    FileUtil.writeToFile(File(directory, relativePath), asByteArray())
+    FileUtilKt.writeToFile(File(directory, relativePath), asByteArray())
 
 private fun Collection<OutputFile>.writeToDir(directory: File) = forEach { it.writeToDir(directory) }
 

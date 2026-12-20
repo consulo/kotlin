@@ -212,9 +212,7 @@ internal class SymbolLightAccessorMethod private constructor(
     override fun isConstructor(): Boolean = false
 
     private val _isDeprecated: Boolean by lazyPub {
-        isDefaultImplsCompatibilityDelegate || withPropertySymbol { propertySymbol ->
-            propertySymbol.hasDeprecatedAnnotation() || propertySymbol.accessorSymbol.hasDeprecatedAnnotation()
-        }
+        isDefaultImplsCompatibilityDelegate || withAccessorSymbol { it.isDeprecated }
     }
 
     override fun isDeprecated(): Boolean = _isDeprecated
@@ -406,10 +404,10 @@ internal class SymbolLightAccessorMethod private constructor(
                     suppressStatic: Boolean,
                     isTopLevel: Boolean,
                     staticsFromCompanion: Boolean,
-                ): Context = with(session) {
+                ): Context {
                     // The type of the property is inspected only if it is explicitly declared
                     val hasInlineClassInPropertyType = hasInlineClassInReturnType(property)
-                    Context(
+                    return Context(
                         property = property,
                         destinationLightClass = destinationLightClass,
                         suppressStatic = suppressStatic,
@@ -547,6 +545,10 @@ internal class SymbolLightAccessorMethod private constructor(
             }
         }
 
+        /**
+         * `LightClassMemberUtils.lightMemberKotlinOrigin` relies on the [LightMemberOriginForDeclaration.originalElement] given here
+         * to accessors of [KaSymbolOrigin.SOURCE] properties, as it is the `kotlinOrigin` of the accessor.
+         */
         context(context: Context)
         private fun getLightMemberOriginForAccessor(accessor: KaPropertyAccessorSymbol): LightMemberOriginForDeclaration? {
             val originalElement = property.psiSafe<KtDeclaration>() ?: return null

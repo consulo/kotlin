@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.codegen.coroutines.INVOKE_SUSPEND_METHOD_NAME
 import org.jetbrains.kotlin.codegen.coroutines.SUSPEND_FUNCTION_COMPLETION_PARAMETER_NAME
 import org.jetbrains.kotlin.codegen.coroutines.normalize
 import org.jetbrains.kotlin.codegen.inline.coroutines.FOR_INLINE_SUFFIX
+import org.jetbrains.kotlin.codegen.state.unboxInlineClass
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
@@ -28,10 +29,12 @@ import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.builders.declarations.*
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
+import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrContainerExpression
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
+import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrErrorExpressionImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
@@ -44,6 +47,7 @@ import org.jetbrains.kotlin.ir.util.*
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
+import org.jetbrains.kotlin.ir.visitors.acceptVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.name.Name
@@ -56,6 +60,40 @@ private fun IrFunction.capturesCrossinline(): Boolean {
     val parents = parents.toSet()
     return hasChild { it is IrGetValue && it.isReadOfCrossinline() && it.symbol.owner.parent in parents }
 }
+
+// Suspend calls in the function's own body, including inline lambdas, which are inlined into it.
+private fun IrFunction.hasSuspendCalls(): Boolean {
+    var result = false
+    body?.acceptVoid(object : IrVisitorVoid() {
+        override fun visitElement(element: IrElement) {
+            if (!result) element.acceptChildrenVoid(this)
+        }
+
+        // Local classes, including continuations of nested suspend lambdas, and local functions suspend on their own.
+        override fun visitClass(declaration: IrClass) {}
+
+        override fun visitFunction(declaration: IrFunction) {}
+
+        override fun visitRichFunctionReference(expression: IrRichFunctionReference) {
+            for (value in expression.boundValues) value.acceptVoid(this)
+            if (expression.origin == IrStatementOrigin.INLINE_LAMBDA) {
+                expression.invokeFunction.body?.acceptVoid(this)
+            }
+        }
+
+        override fun visitCall(expression: IrCall) {
+            if (expression.symbol.owner.isSuspend) result = true
+            else super.visitCall(expression)
+        }
+    })
+    return result
+}
+
+// Receivers, `_` and destructured parameters are not shown by the debugger.
+private fun IrValueParameter.isVisibleToDebugger(): Boolean =
+    origin != IrDeclarationOrigin.LAMBDA_EXTENSION_RECEIVER &&
+            origin != IrDeclarationOrigin.UNDERSCORE_PARAMETER &&
+            origin != IrDeclarationOrigin.DESTRUCTURED_OBJECT_PARAMETER
 
 internal abstract class SuspendLoweringUtils(protected val context: JvmBackendContext) {
     protected fun IrClass.addFunctionOverride(
@@ -174,12 +212,16 @@ internal class SuspendLambdaLowering(context: JvmBackendContext) : SuspendLoweri
                 },
             )
 
+            // A lambda without suspension points cannot leak its parameters, so keep the unused ones for the debugger.
+            val keepUnusedParameters =
+                context.config.nullOutSpilledCoroutineLocalsUsingStdlibFunction && !function.hasSuspendCalls()
+
             addField(COROUTINE_LABEL_FIELD_NAME, context.irBuiltIns.intType, JavaDescriptorVisibilities.PACKAGE_VISIBILITY)
             val varsCountByType = HashMap<Type, Int>()
 
             val parametersFields = function.parameters.map {
                 val unboxedType = it.type.unboxInlineClass()
-                val field = if (it in usedParams) addField {
+                val field = if (it in usedParams || keepUnusedParameters && it.isVisibleToDebugger()) addField {
                     val normalizedType = context.defaultTypeMapper.mapType(unboxedType).normalize()
                     val index = varsCountByType[normalizedType]?.plus(1) ?: 0
                     varsCountByType[normalizedType] = index
@@ -351,7 +393,7 @@ internal class SuspendLambdaLowering(context: JvmBackendContext) : SuspendLoweri
 
     private fun IrExpression.coerceToUnboxedIfNeeded(field: ParameterInfo): IrExpression =
         if (!field.boxedType.isInlineClassType()) this
-        else IrCallImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, field.fieldType, context.symbols.unsafeCoerceIntrinsic).apply {
+        else IrCallImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, field.fieldType, context.symbols.unsafeCoerceToUnboxedIntrinsic).apply {
             typeArguments[0] = field.boxedType
             typeArguments[1] = field.fieldType
             arguments[0] = this@coerceToUnboxedIfNeeded
@@ -359,7 +401,7 @@ internal class SuspendLambdaLowering(context: JvmBackendContext) : SuspendLoweri
 
     private fun IrExpression.coerceToBoxedIfNeeded(field: ParameterInfo): IrExpression =
         if (!field.boxedType.isInlineClassType()) this
-        else IrCallImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, field.boxedType, context.symbols.unsafeCoerceIntrinsic).apply {
+        else IrCallImpl(UNDEFINED_OFFSET, UNDEFINED_OFFSET, field.boxedType, context.symbols.unsafeCoerceFromUnboxedIntrinsic).apply {
             typeArguments[0] = field.fieldType
             typeArguments[1] = field.boxedType
             arguments[0] = this@coerceToBoxedIfNeeded
@@ -367,7 +409,7 @@ internal class SuspendLambdaLowering(context: JvmBackendContext) : SuspendLoweri
 
     private fun IrBlockBodyBuilder.callInvokeSuspend(invokeSuspend: IrSimpleFunction, lambda: IrExpression): IrExpression {
         val argument = irCall(
-            this@SuspendLambdaLowering.context.symbols.unsafeCoerceIntrinsic,
+            this@SuspendLambdaLowering.context.symbols.unsafeCoerceFromUnboxedIntrinsic,
             this@SuspendLambdaLowering.context.symbols.resultOfAnyType
         ).apply {
             typeArguments[0] = context.irBuiltIns.anyNType

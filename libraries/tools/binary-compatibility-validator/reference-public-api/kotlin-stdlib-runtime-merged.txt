@@ -93,6 +93,13 @@ public abstract interface class kotlin/Function {
 public abstract interface annotation class kotlin/IgnorableReturnValue : java/lang/annotation/Annotation {
 }
 
+public final class kotlin/InitializedPropertyAssignmentException : java/lang/RuntimeException {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun <init> (Ljava/lang/Throwable;)V
+}
+
 public abstract interface annotation class kotlin/IntroducedAt : java/lang/annotation/Annotation {
 	public abstract fun version ()Ljava/lang/String;
 }
@@ -3411,6 +3418,8 @@ public abstract interface class kotlin/enums/EnumEntries : java/util/List, kotli
 public final class kotlin/enums/EnumEntriesKt {
 	public static final fun enumEntries (Lkotlin/jvm/functions/Function0;)Lkotlin/enums/EnumEntries;
 	public static final fun enumEntries ([Ljava/lang/Enum;)Lkotlin/enums/EnumEntries;
+	public static final fun valueOf (Lkotlin/enums/EnumEntries;Ljava/lang/String;)Ljava/lang/Enum;
+	public static final fun valueOfOrNull (Lkotlin/enums/EnumEntries;Ljava/lang/String;)Ljava/lang/Enum;
 }
 
 public abstract interface annotation class kotlin/experimental/ExpectRefinement : java/lang/annotation/Annotation {
@@ -3426,6 +3435,9 @@ public abstract interface annotation class kotlin/experimental/ExperimentalObjCN
 }
 
 public abstract interface annotation class kotlin/experimental/ExperimentalObjCRefinement : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class kotlin/experimental/ExperimentalRichErrors : java/lang/annotation/Annotation {
 }
 
 public abstract interface annotation class kotlin/experimental/ExperimentalTypeInference : java/lang/annotation/Annotation {
@@ -4813,6 +4825,10 @@ public abstract interface class kotlin/properties/ReadOnlyProperty {
 public abstract interface class kotlin/properties/ReadWriteProperty : kotlin/properties/ReadOnlyProperty {
 	public abstract fun getValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;
 	public abstract fun setValue (Ljava/lang/Object;Lkotlin/reflect/KProperty;Ljava/lang/Object;)V
+}
+
+public final class kotlin/properties/internal/Uninitialized {
+	public static final fun getUninitializedSentinelObject ()Ljava/lang/Object;
 }
 
 public final class kotlin/random/PlatformRandomKt {

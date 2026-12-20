@@ -18,11 +18,15 @@ Note: The IntelliJ Kotlin plugin is in a separate repository (JetBrains/intellij
 ## Build Commands
 
 ```bash
-# Generate test sources (run after adding new test data files)
+# Generate test sources for runners that are *not* generated on demand.
 # Mostly required for Analysis API, CLI and some other test runners.
-# Most other tests (like diagnostic, box, etc) generate runners on demand.
 ./gradlew generateTests
 ```
+
+"On demand" means: in modules that generate runners into the build directory (e.g. `compiler/jvm.tests` → `build/tests-gen/`),
+runners are regenerated automatically whenever that module's tests are compiled or run.
+Running the root `./gradlew generateTests` separately is only needed for modules that keep generated runners in the repository
+(those register in the aggregate task), e.g. Analysis API.
  
 ## Common Pitfalls
 
@@ -33,9 +37,22 @@ Note: The IntelliJ Kotlin plugin is in a separate repository (JetBrains/intellij
 When adding, changing, or proofreading compiler diagnostic messages (errors and warnings),
 follow the [Diagnostic Message Style Guide](../docs/diagnostic_message_style_guide.md).
 
+## Code Rules
+
+`code-rules.md` files hold rules for the code in their directory and its subdirectories;
+the AI code review (`repo/auto-code-review`) checks changes against them.
+A rule applies to the files that match its `Applies to:` patterns (`.gitignore` syntax, relative to the directory
+of the `code-rules.md`). `@path` lines at the top of a file include the rules from another file
+(`@/path` is relative to the repository root).
+
+Before changing or creating a file, read the `code-rules.md` files in its directory and in every parent directory
+up to the repository root, including the files they include, and follow the rules that apply to the file.
+
 ## Areas
 
 **BEFORE running tests, modifying, or investigating code — identify the area and READ its docs.**
+If you're working on a YouTrack ticket, check the "Subsystems" field to identify the area.
+If you're not sure about the area, ask the user.
 
 | Area                     | Prefixes               | Location                                                  | Docs                                                                             |
 |--------------------------|------------------------|-----------------------------------------------------------|----------------------------------------------------------------------------------|
@@ -46,11 +63,11 @@ follow the [Diagnostic Message Style Guide](../docs/diagnostic_message_style_gui
 | Backend: WASM            |                        | compiler/ir/backend.wasm/                                 | [AGENTS.md](../compiler/AGENTS.md)                                               |
 | Build Tools API          |                        | compiler/build-tools/                                     | [AGENTS.md](../compiler/build-tools/AGENTS.md)                                   |
 | Build Tools Libraries    |                        | build-tools/libraries/                                    | [AGENTS.md](../build-tools/libraries/AGENTS.md)                                  |
+| Build conventions        |                        | repo/gradle-build-conventions/                            | [AGENTS.md](../repo/gradle-build-conventions/AGENTS.md)                          |
 | Compiler plugins         |                        | plugins/                                                  | —                                                                                |
 | Dependency updates       |                        | gradle/                                                   | [ReadMe.md](../ReadMe.md#updating-a-dependency)                                  |
-| FIR (K2 frontend)        | `Fir*`                 | compiler/fir/                                             | [AGENTS.md](../compiler/AGENTS.md)                                               |
+| FIR (K2 frontend)        | `Fir*`                 | compiler/fir/                                             | [AGENTS.md](../compiler/fir/AGENTS.md)                                           |
 | IR                       | `Ir*`                  | compiler/ir/                                              | [AGENTS.md](../compiler/AGENTS.md)                                               |
-| K1 (legacy frontend)     |                        | compiler/frontend/                                        | —                                                                                |
 | Kotlin Gradle Plugin     |                        | libraries/tools/kotlin-gradle-plugin/                     | [AGENTS.md](../libraries/tools/kotlin-gradle-plugin/AGENTS.md)                   |
 | Kotlin Gradle Plugin API |                        | libraries/tools/kotlin-gradle-plugin-api/                 | [AGENTS.md](../libraries/tools/kotlin-gradle-plugin-api/AGENTS.md)               |
 | KGP Integration Tests    |                        | libraries/tools/kotlin-gradle-plugin-integration-tests/   | [AGENTS.md](../libraries/tools/kotlin-gradle-plugin-integration-tests/AGENTS.md) |
@@ -58,11 +75,16 @@ follow the [Diagnostic Message Style Guide](../docs/diagnostic_message_style_gui
 | Standard library         |                        | libraries/stdlib/                                         | —                                                                                |
 | Test infrastructure      |                        | compiler/test-infrastructure/, compiler/tests-common-new/ | [testing.md](testing.md)                                                         |
 
-> **Adding new area docs:** Create `AGENTS.md` with content and `CLAUDE.md` containing only `@AGENTS.md`
+> **Adding new area docs:** Create `AGENTS.md`
 
 ## Running Individual Tests
 
 **MANDATORY: First check the [Areas](#areas) table above — some areas have specialized test tooling.**
+
+Managed test data (most of `analysis/`, `compiler/psi/psi-impl`, and the diagnostic test data of the compiler and its
+plugins) is checked and updated only with
+`analysis/test-data-manager/test-data-manager check|update --path <dir-or-file>`, never with the commands below;
+see [Working with Test Data](../analysis/AGENTS.md#working-with-test-data).
 
 Use `-q` (quiet) flag to reduce output noise. Example of commands for areas WITHOUT specialized tooling:
 
@@ -74,7 +96,7 @@ Use `-q` (quiet) flag to reduce output noise. Example of commands for areas WITH
 ./gradlew :compiler:test --tests "org.jetbrains.kotlin.codegen.BlackBoxCodegenTestGenerated.testSomeTest"
 
 # Run FIR compiler tests
-./gradlew :compiler:fir:fir2ir:test --tests "org.jetbrains.kotlin.test.runners.ir.FirLightTreeJvmIrTextTestGenerated"
+./gradlew :compiler:jvm.tests:test --tests "org.jetbrains.kotlin.test.runners.ir.FirLightTreeJvmIrTextTestGenerated"
 
 # Update test data files (when format changes)
 ./gradlew :compiler:test --tests "TestClassName" -Pkotlin.test.update.test.data=true --continue
@@ -82,7 +104,7 @@ Use `-q` (quiet) flag to reduce output noise. Example of commands for areas WITH
 
 ## Commit Guidelines
 
-**When creating a commit, you MUST read [`commit-guidelines.md`](commit-guidelines.md) first** — do not author or amend a commit without following it. It holds the mandatory rules for commit messages, formatting, subsystem tag prefixes, and MR structure.
+**When creating a commit, you MUST read [`commit-guidelines.md`](commit-guidelines.md) first** — do not author or amend a commit without following it. It holds the mandatory rules for commit messages, formatting, subsystem tag prefixes, test commit structure, and MR structure.
 
 ## JetBrains IDE MCP - MANDATORY for the project files and operations
 
@@ -133,7 +155,12 @@ If there are many options for the JetBrains IDE MCP server, ask the user what MC
 
 ### MANDATORY - Verify After Writing Code
 
-Use JetBrains MCP `get_file_problems` with errorsOnly=false to check files for warnings. FIX any warnings related to the code changes made. You may ignore unrelated warnings.
+Use JetBrains MCP `get_file_problems` with errorsOnly=false to check **source files** for warnings.
+FIX any warnings related to the code changes made. You may ignore unrelated warnings.
+
+**Exception:** do not run `get_file_problems` on test data files (e.g. `.kt` files with diagnostic markers like
+`<!ERROR_NAME!>`) — they are not valid Kotlin, so inspections only produce bogus results.
+Running the corresponding test is the verification for test data.
 
 Run the relevant tests after making changes. Slowness is never a reason to skip. Fix failures before declaring done.
 

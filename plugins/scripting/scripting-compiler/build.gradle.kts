@@ -16,6 +16,7 @@ dependencies {
     compileOnly(project(":compiler:fir:fir2ir:jvm-backend"))
     compileOnly(project(":compiler:cli"))
     compileOnly(project(":compiler:cli-jvm"))
+    compileOnly(project(":compiler:frontend.common-psi"))
     compileOnly(project(":core:reflection.common.jvm"))
     compileOnly(project(":compiler:ir.tree"))
     compileOnly(project(":compiler:backend.jvm.entrypoint"))
@@ -33,7 +34,7 @@ dependencies {
     compileOnly(project(":core:descriptors"))
     compileOnly(project(":kotlin-util-klib-metadata"))
     implementation(project(":kotlin-power-assert-compiler-plugin")) // TODO: KT-74787
-    implementation(commonDependency("org.jetbrains.kotlin:kotlin-reflect")) { isTransitive = false }
+    runtimeOnly(project(":kotlin-reflect"))
 }
 
 optInToExperimentalCompilerApi()

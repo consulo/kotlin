@@ -7,14 +7,22 @@ import lombok.Singular
 
 @Builder
 class WithPlainInitializer(
-    val name: String = <!BUILDER_WILL_IGNORE_INITIALIZING_EXPRESSION!>"default"<!>,
+    val name: String = "default",
 )
 
 @Builder
 class WithMissingDefaultInitializer(
+    val id: Int,
+) {
+    @Builder.Default
+    lateinit var <!BUILDER_PROPERTY_NOT_INCLUDED!>name<!>: String
+}
+
+@Builder
+class MixedPropertyWithMissingDefaultInitializer {
     <!BUILDER_DEFAULT_REQUIRES_INITIALIZING_EXPRESSION!>@Builder.Default<!>
-    val name: String,
-)
+    lateinit var name: String
+}
 
 @Builder
 class Farm(
@@ -30,16 +38,16 @@ class Container(
 
 @Builder
 class MixedDefaultAndSingular(
-    <!BUILDER_DEFAULT_AND_SINGULAR_MIXED!>@Builder.Default<!>
+    <!BUILDER_DEFAULT_HAS_NO_EFFECT!>@Builder.Default<!>
     @Singular
-    val items: List<String> = emptyList(),
+    val items: List<String> = <!BUILDER_WILL_IGNORE_DEFAULT_ARGUMENT!>emptyList()<!>,
 )
 
 // No diagnostics expected: builder-eligible properties used correctly.
 @Builder
 class CleanWidget(
     val id: Int,
-    @Builder.Default
+    <!BUILDER_DEFAULT_HAS_NO_EFFECT!>@Builder.Default<!>
     val name: String = "default",
     @Singular
     val tags: List<String>,
@@ -51,7 +59,7 @@ class CleanWidget(
 // a parameter has no field - which Kotlin's own annotation-target checker rejects before this checker runs.
 @Builder
 class ParametersWithoutVal(
-    plain: String = <!BUILDER_WILL_IGNORE_INITIALIZING_EXPRESSION!>"default"<!>,
+    plain: String = "default",
     <!CANNOT_SINGULARIZE_NAME!>@Singular<!> sheep: List<String>,
     <!UNSUPPORTED_SINGULAR_TYPE!>@Singular("thing")<!> things: Array<String>,
 ) {
@@ -68,10 +76,10 @@ class BodyPropertiesAreNotBuilderFields(val id: Int, extra: String) {
     <!BUILDER_FIELD_ANNOTATION_ON_BODY_PROPERTY!>@Builder.Default<!>
     val <!BUILDER_PROPERTY_NOT_INCLUDED!>defaulted<!>: Int = 1
 
-    <!BUILDER_FIELD_ANNOTATION_ON_BODY_PROPERTY!>@Singular<!>
+    <!BUILDER_FIELD_ANNOTATION_ON_BODY_PROPERTY, CANNOT_SINGULARIZE_NAME!>@Singular<!>
     val <!BUILDER_PROPERTY_NOT_INCLUDED!>sheep<!>: List<String> = emptyList()
 
-    <!BUILDER_FIELD_ANNOTATION_ON_BODY_PROPERTY!>@Singular("thing")<!>
+    <!BUILDER_FIELD_ANNOTATION_ON_BODY_PROPERTY, UNSUPPORTED_SINGULAR_TYPE!>@Singular("thing")<!>
     val <!BUILDER_PROPERTY_NOT_INCLUDED!>things<!>: Array<String> = emptyArray()
 }
 
@@ -169,7 +177,7 @@ class ConstructorSingularCannotSingularize(val id: Int) {
 
 class ConstructorParameterDefaultIgnored(val id: Int, val extra: Int) {
     @Builder
-    constructor(id: Int = <!BUILDER_WILL_IGNORE_INITIALIZING_EXPRESSION!>0<!>) : this(id, -1)
+    constructor(id: Int = 0) : this(id, -1)
 }
 
 @Builder(access = AccessLevel.PROTECTED)
@@ -288,8 +296,8 @@ fun test() {
 
 // `builder()` goes into a companion object, and a nested class of that name leaves nowhere to put it, KT-88276.
 @Builder
-class BuilderWithNestedCompanionClass(val id: Int) {
-    class <!COMPANION_OBJECT_IS_NOT_GENERATED!>Companion<!>
+class <!COMPILER_PLUGIN_REDECLARATION!>BuilderWithNestedCompanionClass<!>(val id: Int) {
+    class <!REDECLARATION!>Companion<!>
 }
 
 // A declaration the parser cannot read a name off gets the special name `<no name provided>`,

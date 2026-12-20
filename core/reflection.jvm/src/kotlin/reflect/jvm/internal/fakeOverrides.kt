@@ -6,6 +6,8 @@
 package kotlin.reflect.jvm.internal
 
 import org.jetbrains.kotlin.descriptors.runtime.structure.safeClassLoader
+import org.jetbrains.kotlin.load.java.SpecialGenericSignatures.Companion.sameAsRenamedInJvmBuiltin
+import org.jetbrains.kotlin.name.Name
 import java.lang.reflect.Method
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
@@ -70,9 +72,10 @@ internal fun computeFakeOverrideMembersForName(kClass: MemberContainer<*>, name:
         if (kClass.isKotlin) declaredMembers.mapTo(HashSet()) { it.toEquatableCallableSignature(EqualityMode.KotlinSignature) }
         else emptySet()
     val javaSignatureMode = EqualityMode.JavaSignature(isKotlinClass = kClass.isKotlin)
+    val isSpecialBuiltinName = Name.identifier(name).sameAsRenamedInJvmBuiltin
     val result: MutableMembersJavaSignatureMap = HashMap()
     for (supertype in kClass.supertypes) {
-        val supertypeKClass = supertype.classifier as? MemberContainer<*>
+        val supertypeKClass = supertype.memberContainer
             ?: error(
                 "Non-denotable supertypes are not possible. " +
                         "Supertype '$supertype' appears non-denotable in class '$kClass'"
@@ -82,8 +85,24 @@ internal fun computeFakeOverrideMembersForName(kClass: MemberContainer<*>, name:
             val member = supertypeMember.createFakeOverride(kClass, substitutor)
             val kotlinSignature = member.toEquatableCallableSignature(EqualityMode.KotlinSignature)
             if (kotlinSignature in declaredKotlinSignatures) continue
+            // A function inherited in a Java class is not visible as a function if it overrides an accessor of a property inherited
+            // from another supertype. See `LazyJavaClassMemberScope.computeNonDeclaredFunctions`.
+            if (!kClass.isKotlin && member is ReflectKFunction && !member.isStatic && !kClass.isVisibleAsFunctionInCurrentClass(member)) {
+                continue
+            }
             // Inherited signatures are always compared by the Java signatures. Even for Kotlin classes.
-            val javaSignature = kotlinSignature.withEqualityMode(javaSignatureMode)
+            val javaSignature = kotlinSignature.withEqualityMode(javaSignatureMode).let {
+                if (isSpecialBuiltinName && member.isBuiltinWithDifferentJvmNameOverriddenByKotlinName(kClass)) it.withJvmName(name)
+                else it
+            }
+            val existingMember = result[javaSignature]
+            result[javaSignature] = if (existingMember == null) member else createIntersectionOverride(existingMember, member)
+        }
+    }
+    if (!kClass.isKotlin) {
+        for (member in kClass.computeSpecialBuiltinsFromSupertypes(name, declaredMembers) +
+                kClass.computePropertiesOverridesFromSupertypes(name)) {
+            val javaSignature = member.toEquatableCallableSignature(javaSignatureMode)
             val existingMember = result[javaSignature]
             result[javaSignature] = if (existingMember == null) member else createIntersectionOverride(existingMember, member)
         }
@@ -100,6 +119,26 @@ internal fun computeFakeOverrideMembersForName(kClass: MemberContainer<*>, name:
     return result
 }
 
+private fun ReflectKCallable<*>.isBuiltinWithDifferentJvmNameOverriddenByKotlinName(kClass: MemberContainer<*>): Boolean {
+    if (this !is ReflectKFunction || signature.substringBefore('(') == name) return false
+    val overriddenBuiltin = getOverriddenBuiltinWithDifferentJvmName() ?: return false
+    // Builtin functions with different JVM names are overridden by Kotlin names in Kotlin mapped builtin subclasses,
+    // and by Java names in the rest of the classes.
+    return kClass.isKotlin || kClass.hasRealKotlinSuperClassWithOverrideOf(overriddenBuiltin)
+}
+
+internal fun MemberContainer<*>.getFunctionsFromSupertypes(name: String): List<ReflectKFunction> = buildList {
+    for (supertype in supertypes) {
+        val supertypeKClass = supertype.memberContainer ?: continue
+        val substitutor = KTypeSubstitutor.create(supertype)
+        for (supertypeMember in getSupertypeMembersByName(supertype, supertypeKClass, name)) {
+            if (supertypeMember is ReflectKFunction && !supertypeMember.isStatic) {
+                add(supertypeMember.createFakeOverride(this@getFunctionsFromSupertypes, substitutor) as ReflectKFunction)
+            }
+        }
+    }
+}
+
 internal fun ReflectKCallable<*>.createFakeOverride(subclass: MemberContainer<*>, substitutor: KTypeSubstitutor): ReflectKCallable<*> =
     shallowCopy(
         subclass,
@@ -114,26 +153,32 @@ internal fun ReflectKCallable<*>.createFakeOverride(subclass: MemberContainer<*>
 
 private fun createIntersectionOverride(a: ReflectKCallable<*>, b: ReflectKCallable<*>): ReflectKCallable<*> {
     val result = minOf(a, b, CovariantOverrideComparator)
-    if (a !is ReflectKFunction || b !is ReflectKFunction) return result
     val other = if (result === a) b else a
-    return result.shallowCopy(
-        result.container,
-        result.overriddenStorage.copy(
-            modality = computeIntersectionOverrideModality(a, b),
-            overridden = result.overriddenStorage.overridden + other.overriddenStorage.overridden,
-            intersectedFakeOverrides =
-                result.overriddenStorage.intersectedFakeOverrides.ifEmpty { listOf(result) } +
-                        other.overriddenStorage.intersectedFakeOverrides.ifEmpty { listOf(other) },
-            forceIsExternal = a.isExternal || b.isExternal,
-            forceIsOperator = a.isOperator || b.isOperator,
-            forceIsInfix = a.isInfix || b.isInfix,
-            forceIsInline = a.isInline || b.isInline,
-        ),
+    val overriddenStorage = result.overriddenStorage.copy(
+        modality = computeIntersectionOverrideModality(a, b),
+        overridden = result.overriddenStorage.overridden + other.overriddenStorage.overridden,
+        intersectedFakeOverrides =
+            result.overriddenStorage.intersectedFakeOverrides.ifEmpty { listOf(result) } +
+                    other.overriddenStorage.intersectedFakeOverrides.ifEmpty { listOf(other) },
     )
+    return when {
+        a is ReflectKFunction && b is ReflectKFunction -> result.shallowCopy(
+            result.container,
+            overriddenStorage.copy(
+                forceIsExternal = a.isExternal || b.isExternal,
+                forceIsOperator = a.isOperator || b.isOperator,
+                forceIsInfix = a.isInfix || b.isInfix,
+                forceIsInline = a.isInline || b.isInline,
+            ),
+        )
+        a is ReflectKProperty<*> && b is ReflectKProperty<*> && !a.isJavaField && !b.isJavaField ->
+            result.shallowCopy(result.container, overriddenStorage)
+        else -> result
+    }
 }
 
 // See `OverridingUtil.determineModalityForFakeOverride`.
-private fun computeIntersectionOverrideModality(a: ReflectKFunction, b: ReflectKFunction): Modality {
+private fun computeIntersectionOverrideModality(a: ReflectKCallable<*>, b: ReflectKCallable<*>): Modality {
     val aModality = a.modality
     val bModality = b.modality
     if (aModality == bModality) return aModality
@@ -141,10 +186,10 @@ private fun computeIntersectionOverrideModality(a: ReflectKFunction, b: ReflectK
 
     // One of the members is open, and the other is abstract. The result is open if there's an open declaration in the hierarchy which is
     // not overridden by any abstract declaration. Otherwise, it's abstract.
-    val declarations = LinkedHashSet<ReflectKFunction>()
+    val declarations = LinkedHashSet<ReflectKCallable<*>>()
     a.collectOverriddenDeclarations(declarations, transitively = false)
     b.collectOverriddenDeclarations(declarations, transitively = false)
-    val overriddenByOtherDeclarations = HashSet<ReflectKFunction>()
+    val overriddenByOtherDeclarations = HashSet<ReflectKCallable<*>>()
     for (declaration in declarations) {
         for (overridden in declaration.overridden) {
             overridden.collectOverriddenDeclarations(overriddenByOtherDeclarations, transitively = true)
@@ -156,7 +201,7 @@ private fun computeIntersectionOverrideModality(a: ReflectKFunction, b: ReflectK
         Modality.ABSTRACT
 }
 
-private fun ReflectKFunction.collectOverriddenDeclarations(result: MutableSet<ReflectKFunction>, transitively: Boolean) {
+private fun ReflectKCallable<*>.collectOverriddenDeclarations(result: MutableSet<ReflectKCallable<*>>, transitively: Boolean) {
     if (!overriddenStorage.isFakeOverride) {
         if (!result.add(this) || !transitively) return
     }
@@ -165,35 +210,45 @@ private fun ReflectKFunction.collectOverriddenDeclarations(result: MutableSet<Re
     }
 }
 
-internal fun computeOverriddenFunctions(callable: ReflectKFunction): Collection<ReflectKFunction> {
+internal fun <T : ReflectKCallable<*>> computeOverriddenCallables(callable: ReflectKCallable<*>): Collection<T> {
     if (callable.overriddenStorage.isFakeOverride) {
-        return callable.overriddenStorage.overridden.map { it as ReflectKFunction }
+        @Suppress("UNCHECKED_CAST")
+        return callable.overriddenStorage.overridden as Collection<T>
     }
 
     val container = callable.container as? MemberContainer<*> ?: return emptyList()
     val thisKotlinSignature = callable.toEquatableCallableSignature(EqualityMode.KotlinSignature)
-    return computeOverriddenFunctions(container, thisKotlinSignature, substituted = false)
+    return computeOverriddenCallables(container, thisKotlinSignature, substituted = false)
 }
 
-internal fun computeOverriddenFunctions(
+internal fun <T : ReflectKCallable<*>> computeOverriddenCallables(
     container: MemberContainer<*>,
     signature: EquatableCallableSignature<EqualityMode.KotlinSignature>,
     substituted: Boolean,
-): Collection<ReflectKFunction> {
-    val result = mutableListOf<ReflectKFunction>()
+): Collection<T> {
+    val result = mutableListOf<T>()
     for (supertype in container.supertypes) {
-        val supertypeKClass = supertype.classifier as? MemberContainer<*> ?: continue
+        val supertypeKClass = supertype.memberContainer ?: continue
         val substitutor = KTypeSubstitutor.create(supertype)
         for (supertypeMember in getSupertypeMembersByName(supertype, supertypeKClass, signature.name)) {
-            if (supertypeMember !is ReflectKFunction) continue
-            val fakeOverride = supertypeMember.createFakeOverride(container, substitutor) as ReflectKFunction
+            val isSameKind = when (signature.kind) {
+                SignatureKind.FUNCTION -> supertypeMember is ReflectKFunction
+                SignatureKind.PROPERTY, SignatureKind.FIELD_IN_JAVA_CLASS -> supertypeMember is ReflectKProperty<*>
+            }
+            if (!isSameKind) continue
+            val fakeOverride = supertypeMember.createFakeOverride(container, substitutor)
             if (signature == fakeOverride.toEquatableCallableSignature(EqualityMode.KotlinSignature)) {
-                result.add(if (substituted) fakeOverride else supertypeMember)
+                @Suppress("UNCHECKED_CAST")
+                result.add((if (substituted) fakeOverride else supertypeMember) as T)
             }
         }
     }
     return result
 }
+
+internal val KType.memberContainer: MemberContainer<*>?
+    get() = (this as? AbstractKType)?.mutableCollectionClass as? MemberContainer<*>
+        ?: classifier as? MemberContainer<*>
 
 private fun getSupertypeMembersByName(
     supertype: KType,
@@ -260,6 +315,9 @@ internal fun <T : EqualityMode> ReflectKCallable<*>.toEquatableCallableSignature
             }
             method?.genericParameterTypes?.toList()?.alignWithKotlinParameters(isSuspend, hasReceiverInJvmSignature) ?: javaParameterTypes
         },
+        lazy(PUBLICATION) {
+            this is ReflectKFunction && getOverriddenBuiltinFunctionWithErasedValueParametersInJava() != null
+        },
         isSuspend,
         isStatic,
         equalityMode,
@@ -283,9 +341,6 @@ private fun ReflectKFunction.findOriginalJavaMethod(name: String, desc: String):
 // both of which are absent in `kotlinParameterTypes`, so we drop them to keep Java and Kotlin parameter lists aligned.
 private fun <T> List<T>.alignWithKotlinParameters(isSuspend: Boolean, hasReceiver: Boolean): List<T> =
     subList(if (hasReceiver) 1 else 0, if (isSuspend) size - 1 else size)
-
-internal val Class<*>.isKotlinClassOrPackage: Boolean
-    get() = getAnnotation(Metadata::class.java) != null
 
 internal fun List<KTypeParameter>.substitutedWith(arguments: List<KTypeParameter>): KTypeSubstitutor? {
     if (size != arguments.size) return null
@@ -327,6 +382,8 @@ internal class EquatableCallableSignature<T : EqualityMode>(
     val kotlinParameterTypes: List<KType>,
     val javaErasedParameterTypes: List<Class<*>>,
     private val computeJavaGenericParameterTypes: () -> List<Type>,
+    // E.g. Kotlin's `Collection.contains(E)` is `Collection.contains(Object)` in Java.
+    private val overridesBuiltinWithErasedValueParameters: Lazy<Boolean>,
     val isSuspend: Boolean,
     val isStatic: Boolean,
     val equalityMode: T,
@@ -359,16 +416,14 @@ internal class EquatableCallableSignature<T : EqualityMode>(
 
     fun <T : EqualityMode> withEqualityMode(equalityMode: T): EquatableCallableSignature<T> =
         EquatableCallableSignature(
-            kind,
-            name,
-            jvmNameIfFunction,
-            typeParameters,
-            kotlinParameterTypes,
-            javaErasedParameterTypes,
-            computeJavaGenericParameterTypes,
-            isSuspend,
-            isStatic,
-            equalityMode
+            kind, name, jvmNameIfFunction, typeParameters, kotlinParameterTypes, javaErasedParameterTypes, computeJavaGenericParameterTypes,
+            overridesBuiltinWithErasedValueParameters, isSuspend, isStatic, equalityMode,
+        )
+
+    fun withJvmName(jvmName: String): EquatableCallableSignature<T> =
+        EquatableCallableSignature(
+            kind, name, jvmName, typeParameters, kotlinParameterTypes, javaErasedParameterTypes, computeJavaGenericParameterTypes,
+            overridesBuiltinWithErasedValueParameters, isSuspend, isStatic, equalityMode,
         )
 
     override fun hashCode(): Int =
@@ -419,7 +474,11 @@ internal class EquatableCallableSignature<T : EqualityMode>(
     }
 
     private fun areEqualErasedJavaParameterTypes(i: Int, other: EquatableCallableSignature<*>): Boolean =
-        if (javaGenericParameterTypes[i].isClassTypeParameter || other.javaGenericParameterTypes[i].isClassTypeParameter) {
+        if (javaGenericParameterTypes[i].isClassTypeParameter || other.javaGenericParameterTypes[i].isClassTypeParameter ||
+            // E.g. the original JDK method of `ArrayList<Int>.remove(Int)` is `remove(Object)`, but it's override-equivalent to a method
+            // `remove(Integer)` inherited from another supertype.
+            overridesBuiltinWithErasedValueParameters.value || other.overridesBuiltinWithErasedValueParameters.value
+        ) {
             // The erasure of a class type parameter is its bound, which is useless after the substitution in a subclass,
             // so we compare the substituted Kotlin types instead.
             // Since we don't have type substitutors for Java types, here we abuse KTypes for this purpose

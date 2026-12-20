@@ -117,7 +117,9 @@ private class LLFirSuperTypeTargetResolver(
                     }
                 },
                 superTypeUpdater = { superTypeRefs ->
-                    val expandedTypeRefs = superTypeRefs.map { supertypeComputationSession.expandTypealiasInPlace(it, target.llFirSession) }
+                    val expandedTypeRefs = superTypeRefs.map {
+                        supertypeComputationSession.expandTypealiasInPlace(it, target.llFirSession, isClassSupertype = true)
+                    }
                     target.replaceSuperTypeRefs(expandedTypeRefs)
                     resolveTargetSession.platformSupertypeUpdater?.updateSupertypesIfNeeded(target, resolveTargetScopeSession)
                 },
@@ -127,7 +129,11 @@ private class LLFirSuperTypeTargetResolver(
                 superTypeRefsForTransformation = { target.expandedTypeRef },
                 resolver = { supertypeResolver.resolveTypeAliasSupertype(target, it, resolveRecursively = false) },
                 superTypeUpdater = { superTypeRefs ->
-                    val expandedTypeRef = supertypeComputationSession.expandTypealiasInPlace(superTypeRefs.single(), target.llFirSession)
+                    val expandedTypeRef = supertypeComputationSession.expandTypealiasInPlace(
+                        superTypeRefs.single(),
+                        target.llFirSession,
+                        isClassSupertype = false,
+                    )
                     target.replaceExpandedTypeRef(expandedTypeRef)
                 },
             )
@@ -229,6 +235,11 @@ private class LLFirSuperTypeTargetResolver(
             // to declarations via its type arguments which need to be collected and have a containing file.
             // For example, a `Function1` could point to a type alias.
             type.typeArguments.forEach { it.type?.let(::crawlSupertype) }
+        }
+
+        if (type is ConeUnionType) {
+            // A type alias may expand to a union type, whose components may point to further type aliases
+            type.components.forEach(::crawlSupertype)
         }
     }
 

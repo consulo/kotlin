@@ -34,6 +34,7 @@ import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.*
 import org.jetbrains.kotlin.fir.symbols.lazyResolveToPhase
 import org.jetbrains.kotlin.fir.types.*
+import org.jetbrains.kotlin.fir.types.isSubtypeOf
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -55,7 +56,6 @@ import org.jetbrains.kotlin.utils.addToStdlib.runIf
 class CallAndReferenceGenerator(
     private val c: Fir2IrComponents,
     private val visitor: Fir2IrVisitor,
-    private val conversionScope: Fir2IrConversionScope,
 ) : Fir2IrComponents by c {
 
     private fun FirTypeRef.toIrType(): IrType = toIrType(conversionScope.defaultConversionTypeOrigin())
@@ -604,7 +604,7 @@ class CallAndReferenceGenerator(
                             // that's why we unwrap the intersection override and use the type of the value class property.
                             // See compiler/testData/codegen/box/inlineClasses/kt70461.kt
                             val finalIrType =
-                                if (firSymbol.isPotentialInlineClassProperty(session) &&
+                                if (firSymbol.isInlineClassProperty &&
                                     property.isIntersectionOverride &&
                                     property.dispatchReceiverType is ConeIntersectionType
                                 ) {
@@ -895,7 +895,7 @@ class CallAndReferenceGenerator(
         val thisClass = thisReceiver.calleeReference.boundSymbol as? FirClassSymbol<*> ?: return receiver
         val propertySymbol = variableAssignment.calleeReference?.toResolvedPropertySymbol() ?: return receiver
         val propertyDispatchReceiverType = propertySymbol.dispatchReceiverType ?: return receiver
-        return when (thisClass.defaultType().isSubtypeOf(propertyDispatchReceiverType, session)) {
+        return when (thisClass.defaultType().isSubtypeOf(propertyDispatchReceiverType)) {
             true -> thisReceiver
             false -> receiver
         }

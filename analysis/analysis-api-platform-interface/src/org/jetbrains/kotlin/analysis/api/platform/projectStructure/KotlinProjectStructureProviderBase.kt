@@ -36,11 +36,22 @@ public abstract class KotlinProjectStructureProviderBase : KotlinProjectStructur
 
         if (file is KtFile && file.isDangling) {
             val contextModule = computeContextModule(file)
-            val resolutionMode = file.danglingFileResolutionMode ?: computeDefaultDanglingFileResolutionMode(file)
+            val resolutionMode = computeDanglingFileResolutionMode(file)
             return KaDanglingFileModuleImpl(listOf(file), contextModule, resolutionMode)
         }
 
         return null
+    }
+
+    @OptIn(KaExperimentalApi::class, KaImplementationDetail::class)
+    private fun computeDanglingFileResolutionMode(file: KtFile): KaDanglingFileResolutionMode {
+        val copyOrigin = file.copyOrigin
+        if (copyOrigin is KtFile && copyOrigin.isTransparentCopyOrigin) {
+            // 'IGNORE_SELF' takes declarations of the copy origin from the context module, which doesn't contain a transparent copy origin
+            return KaDanglingFileResolutionMode.PREFER_SELF
+        }
+
+        return file.danglingFileResolutionMode ?: computeDefaultDanglingFileResolutionMode(file)
     }
 
     @OptIn(KaExperimentalApi::class, KaImplementationDetail::class)
@@ -69,7 +80,8 @@ public abstract class KotlinProjectStructureProviderBase : KotlinProjectStructur
         if (contextElement != null) {
             val contextModule = getModule(contextElement, useSiteModule = null)
             if (contextModule is KaDanglingFileModule && file !is KtCodeFragment) {
-                // Only code fragments can have dangling file modules in contexts
+                // Only code fragments can have dangling file modules in contexts. Nested dangling files are not supported otherwise
+                // (see KT-86321).
                 return contextModule.baseContextModule
             }
             return contextModule

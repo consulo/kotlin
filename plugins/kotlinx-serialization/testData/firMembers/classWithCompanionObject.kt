@@ -1,4 +1,6 @@
+// RUN_PIPELINE_TILL: CODEGEN
 // WITH_STDLIB
+// DUMP_IR
 
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
@@ -19,4 +21,5 @@ fun box(): String {
     return "OK"
 }
 
-
+/* GENERATED_FIR_TAGS: classDeclaration, equalityExpression, functionDeclaration, ifExpression, integerLiteral,
+localProperty, multilineStringLiteral, primaryConstructor, propertyDeclaration, stringLiteral */

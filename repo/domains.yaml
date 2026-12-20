@@ -10,6 +10,7 @@ CompilerInfrastructure:
     - "compiler/cli/bin"
     - "compiler/arguments.common"
     - "compiler/cli/cli-arguments-generator"
+    - "compiler/cli/cli-arguments"
     - "compiler/cli/cli-base"
     - "compiler/cli/cli-js"
     - "compiler/cli/cli-jvm"
@@ -37,6 +38,8 @@ CompilerInfrastructure:
     - "compiler/util-io"
     - "compiler/build.gradle.kts"
     - "jps"
+  exclude:
+    - "core/language.syntax"
   mustRunAllTestsOnChangesIn:
     - CoreLibs
 
@@ -55,7 +58,7 @@ Frontend:
     - "compiler/resolution.common.js"
     - "compiler/serialization.common"
     - "compiler/tests-java8"
-    - "compiler/tests-spec"
+    - "core/language.syntax"
   mustRunAllTestsOnChangesIn:
     - CoreLibs
     - CompilerInfrastructure
@@ -182,6 +185,7 @@ BuildToolsApi:
     - "compiler/daemon"
     - "compiler/compiler-runner"
     - "compiler/compiler-runner-unshaded"
+    - "libraries/tools/kotlin-ic-event-report"
   mustRunAllTestsOnChangesIn:
     - CompilerInfrastructure
 
@@ -226,6 +230,7 @@ Gradle:
   include:
     - "build-common"
     - "libraries/tools/*gradle*"
+    - "libraries/tools/kotlin-import-models"
     - "compiler/build-tools/kotlin-build-statistics"
 
 Maven:
@@ -279,6 +284,7 @@ ignore:
   - "ReadMe.md"
   - "**/ReadMe.md"
   - "**/README.md"
+  - "**/Readme.md"
   - "**/readme.md"
   - "!**/resources/**"
   - "!license"
@@ -292,7 +298,6 @@ ignore:
   - ".claude"
   - ".ai"
   - "AGENTS.md"
-  - "CLAUDE.md"
 
   # Ignore docs
   - "docs"

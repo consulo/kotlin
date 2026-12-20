@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.analysis.api.fir.utils
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
@@ -27,7 +28,8 @@ object LibraryUtils {
      *   resulting in potential hash mismatch (e.g., if used in scope membership check).
      *
      * By default, given [jar], the root, will be included. Pass [includeRoot = false] if not needed.
-     *   Note that, thought, [JvmPackagePartProvider#addRoots] is checking if the root file is in the scope when loading Kotlin modules.
+     *   Note that, thought, `KotlinStandaloneModuleMappingFileProvider` is checking if the root file is in the scope when loading Kotlin
+     *   modules.
      *   Thus, if this util is used to populate files for the scope of the Kotlin module as a library, the root should be added too.
      */
     fun getAllVirtualFilesFromJar(
@@ -35,7 +37,11 @@ object LibraryUtils {
         jarFileSystem: CoreJarFileSystem = CoreJarFileSystem(),
         includeRoot: Boolean = true,
     ): Collection<VirtualFile> {
-        return jarFileSystem.refreshAndFindFileByPath(jar.toString() + JAR_SEPARATOR)
+        // `CoreJarFileSystem` caches its handlers by the path string, so the path has to be in the same form as everywhere else
+        // (e.g. `StandaloneProjectFactory.getVirtualFilesForLibraryRoots`); otherwise, on Windows, the same JAR gets two handlers
+        // with distinct virtual files
+        val jarPath = FileUtil.toSystemIndependentName(jar.toAbsolutePath().toString())
+        return jarFileSystem.refreshAndFindFileByPath(jarPath + JAR_SEPARATOR)
             ?.let { getAllVirtualFilesFromRoot(it, includeRoot) } ?: emptySet()
     }
 

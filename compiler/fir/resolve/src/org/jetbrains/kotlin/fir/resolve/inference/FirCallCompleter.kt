@@ -45,6 +45,7 @@ import org.jetbrains.kotlin.fir.resolve.typeFromCallee
 import org.jetbrains.kotlin.fir.scopes.impl.contractOwner
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.SyntheticCallableId
+import org.jetbrains.kotlin.fir.symbols.id.symbolIdFactory
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.*
@@ -308,8 +309,6 @@ class FirCallCompleter(
     /**
      * For synthetic functions (when, try, !!, but **not** elvis), we need to add an equality constraint for the expected type
      * so that some type variables aren't inferred to `Nothing` that appears in one of the branches.
-     *
-     * @See org.jetbrains.kotlin.types.expressions.ControlStructureTypingUtils.createKnownTypeParameterSubstitutorForSpecialCall
      */
     private fun Candidate.isSyntheticFunctionCallThatShouldUseEqualityConstraint(expectedType: ConeKotlinType): Boolean {
         // If we're inside an assignment's RHS, we mustn't add an equality constraint because it might prevent smartcasts.
@@ -423,7 +422,7 @@ class FirCallCompleter(
             isMarkedNullable = functionalType.isMarkedNullable,
             functionalType.attributes
         )
-        csBuilder.addSubtypeConstraint(expectedType, functionalType, ConeArgumentConstraintPosition(atom.anonymousFunction))
+        csBuilder.addSubtypeConstraint(expectedType, functionalType, ConeArgumentConstraintPosition(atom.expression))
         atom.replaceExpectedType(expectedType, returnVariable.defaultType)
         atom.replaceTypeVariableForLambdaReturnType(returnVariable)
     }
@@ -473,14 +472,16 @@ class FirCallCompleter(
                 needItParam -> {
                     val name = StandardNames.IMPLICIT_LAMBDA_PARAMETER_NAME
                     val itType = parameters.single()
+                    val itSource = lambdaAtom.anonymousFunction.source?.fakeElement(ItLambdaParameter)
+
                     buildValueParameter {
                         resolvePhase = FirResolvePhase.BODY_RESOLVE
-                        source = lambdaAtom.anonymousFunction.source?.fakeElement(ItLambdaParameter)
+                        source = itSource
                         containingDeclarationSymbol = lambda.symbol
                         moduleData = session.moduleData
                         origin = FirDeclarationOrigin.Source
                         this.name = name
-                        symbol = FirValueParameterSymbol()
+                        symbol = FirValueParameterSymbol(session.symbolIdFactory.sourceBasedOrUnique(itSource))
                         returnTypeRef =
                             itType.approximateLambdaInputType(symbol, withPCLASession, candidate).toFirResolvedTypeRef(
                                 lambdaAtom.anonymousFunction.source?.fakeElement(ImplicitReturnTypeOfLambdaValueParameter)
@@ -642,7 +643,7 @@ class FirCallCompleter(
                             moduleData = session.moduleData
                             origin = FirDeclarationOrigin.Source
                             name = SpecialNames.UNDERSCORE_FOR_UNUSED_VAR
-                            symbol = FirValueParameterSymbol()
+                            symbol = FirValueParameterSymbol(session.symbolIdFactory.sourceBasedOrUnique(sourceElement))
                             returnTypeRef = contextParameterType
                                 .approximateLambdaInputType(symbol, withPCLASession, candidate)
                                 .toFirResolvedTypeRef(sourceElement)

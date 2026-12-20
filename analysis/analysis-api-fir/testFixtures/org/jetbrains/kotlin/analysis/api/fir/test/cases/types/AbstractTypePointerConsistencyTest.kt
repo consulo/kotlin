@@ -6,9 +6,9 @@
 package org.jetbrains.kotlin.analysis.api.fir.test.cases.types
 
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
-import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaDebugRenderer
 import org.jetbrains.kotlin.analysis.api.types.KaTypePointer
+import org.jetbrains.kotlin.analysis.api.types.directSupertypes
 import org.jetbrains.kotlin.analysis.api.types.restore
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.analysis.test.framework.base.AbstractAnalysisApiBasedTest
@@ -18,6 +18,8 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtTypeReference
+import org.jetbrains.kotlin.test.directives.model.DirectivesContainer
+import org.jetbrains.kotlin.test.directives.model.SimpleDirectivesContainer
 import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.assertions
 
@@ -36,20 +38,32 @@ abstract class AbstractTypePointerConsistencyTest : AbstractAnalysisApiBasedTest
         lateinit var typePointer: KaTypePointer<*>
 
         analyzeForTest(mainFile) {
-            val type = when (targetExpression) {
+            val selectedType = when (targetExpression) {
                 is KtTypeReference -> targetExpression.type
                 is KtExpression -> targetExpression.expressionType ?: error("$targetExpression does not have a type")
                 else -> error("Unsupported expression type: $targetExpression")
             }
 
-            beforeString = renderer.renderType(useSiteSession, type)
+            var type = if (Directives.DIRECT_SUPERTYPE in mainModule.testModule.directives) {
+                selectedType.directSupertypes.single()
+            } else {
+                selectedType
+            }
+
+            type = if (Directives.POINTER_TO_ABBREVIATION in mainModule.testModule.directives) {
+                type.abbreviation ?: error("$type does not have an abbreviation")
+            } else {
+                type
+            }
+
+            beforeString = renderer.renderType(type)
             typePointer = type.createPointer()
         }
 
         val afterString = analyzeForTest(restoreAt) {
             val restoredType = typePointer.restore()
             if (restoredType != null) {
-                renderer.renderType(useSiteSession, restoredType)
+                renderer.renderType(restoredType)
             } else {
                 "Type pointer restoration failed"
             }
@@ -71,5 +85,13 @@ abstract class AbstractTypePointerConsistencyTest : AbstractAnalysisApiBasedTest
         }
 
         testServices.assertions.assertEqualsToTestOutputFile(actualText)
+    }
+
+    override val additionalDirectives: List<DirectivesContainer>
+        get() = super.additionalDirectives + listOf(Directives)
+
+    object Directives : SimpleDirectivesContainer() {
+        val DIRECT_SUPERTYPE by directive("Checks the single direct supertype of the selected type instead of the type itself")
+        val POINTER_TO_ABBREVIATION by directive("Create the pointer from the abbreviation of the target type instead of the type itself")
     }
 }

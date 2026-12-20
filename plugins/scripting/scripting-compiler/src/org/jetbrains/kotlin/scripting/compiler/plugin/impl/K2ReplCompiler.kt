@@ -45,7 +45,7 @@ import kotlin.script.experimental.util.add
 
 class K2ReplCompiler(
     private val state: ReplCompilerState,
-    private val convertToFir: SourceCode.(FirSession, BaseDiagnosticsCollector) -> FirFile = SourceCode::convertToFirViaLightTree,
+    private val convertToFir: SourceCode.(FirSession, BaseDiagnosticsCollector) -> FirFile = SourceCode::convertScriptToFir,
 ) : ReplCompiler<CompiledSnippet> {
 
     override val lastCompiledSnippet: LinkedSnippet<CompiledSnippet>?
@@ -238,12 +238,12 @@ private fun compileImpl(
     }
     val frontendOutput = AllModulesFrontendOutput(outputs)
 
-    val [irInput, generationState] = generateCodeIfNoErrors(
+    val [irInput, backendOutput] = generateCodeIfNoErrors(
         compilerConfiguration, targetId, frontendOutput, compilerEnvironment, messageCollector, renderDiagnosticName
     ).valueOr { return it }
 
     return makeCompiledScript(
-        generationState,
+        backendOutput,
         snippet,
         { source ->
             sourcesToFir[source]?.declarations?.firstIsInstanceOrNull<FirReplSnippet>()?.snippetClass?.symbol?.classId?.asSingleFqName()

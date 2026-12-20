@@ -9,7 +9,7 @@ import org.jetbrains.kotlin.backend.common.serialization.FileEntryDeserializer
 import org.jetbrains.kotlin.backend.common.serialization.IrDeclarationDeserializer
 import org.jetbrains.kotlin.backend.common.serialization.IrDeserializationSettings
 import org.jetbrains.kotlin.backend.common.serialization.IrDeserializationSettings.DeserializeFunctionBodies
-import org.jetbrains.kotlin.backend.common.serialization.IrFileDeserializerImpl
+import org.jetbrains.kotlin.backend.common.serialization.IrFileDeserializer
 import org.jetbrains.kotlin.backend.common.serialization.IrInterningService
 import org.jetbrains.kotlin.backend.common.serialization.IrKlibBytesSource
 import org.jetbrains.kotlin.backend.common.serialization.IrLibraryFileFromBytes
@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.backend.common.serialization.IrSymbolDeserializer
 import org.jetbrains.kotlin.backend.common.serialization.codedInputStream
 import org.jetbrains.kotlin.backend.common.serialization.createFile
 import org.jetbrains.kotlin.backend.common.serialization.encodings.BinarySymbolData
+import org.jetbrains.kotlin.backend.common.serialization.getSignatureIdsOfTopLevelDeclarations
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrDeclaration.DeclaratorCase
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -115,7 +116,7 @@ internal class JKlibIrOnlyDeclarationDeserializer(
             buildMap {
                 for (fileIndex in 0 until ir.irFileCount) {
                     val file = FileDeserializer(ir, fileIndex)
-                    for (index in file.fileProto.declarationIdList) {
+                    for (index in file.fileProto.getSignatureIdsOfTopLevelDeclarations()) {
                         put(file.symbolDeserializer.deserializeIdSignature(index), TopLevelDeclaration(file, index))
                     }
                 }
@@ -142,7 +143,6 @@ internal class JKlibIrOnlyDeclarationDeserializer(
             symbolTable,
             reader,
             irFile.symbol,
-            enqueueLocalTopLevelDeclaration = {},
             irInterner,
             deserializePublicSymbolWithOwnerInUnknownFile = { signature, symbolKind ->
                 resolvePublicSymbol(signature, symbolKind) ?: referenceUnbound(signature, symbolKind)
@@ -153,6 +153,7 @@ internal class JKlibIrOnlyDeclarationDeserializer(
             IrDeclarationDeserializer(
                 unitType = irBuiltIns.unitType,
                 nothingType = irBuiltIns.nothingType,
+                anyClass = irBuiltIns.anyClass,
                 symbolTable = symbolTable,
                 irFactory = irBuiltIns.irFactory,
                 libraryFile = reader,
@@ -176,7 +177,7 @@ internal class JKlibIrOnlyDeclarationDeserializer(
         }
 
         private val fileDeserializer by lazy {
-            IrFileDeserializerImpl(irFile, reader, fileProto, symbolDeserializer, declarationDeserializer)
+            IrFileDeserializer(irFile, reader, fileProto, symbolDeserializer, declarationDeserializer)
         }
 
         /** Deserializes the annotations of [irFile] the first time it is called, like the IR linker does. */

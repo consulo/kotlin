@@ -27,12 +27,12 @@ import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
 import org.jetbrains.kotlin.backend.common.serialization.mangle.MangleMode
 import org.jetbrains.kotlin.backend.common.serialization.mangle.ir.IrMangleComputer
-import org.jetbrains.kotlin.backend.jvm.JvmLoweredDeclarationOrigin
+import org.jetbrains.kotlin.backend.jvm.JvmSymbols
+import org.jetbrains.kotlin.backend.jvm.ir.isInlineClassType
 import org.jetbrains.kotlin.builtins.PrimitiveType
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.descriptors.ValueClassBackendAgnosticApi
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.declarations.utils.klibSourceFile
 import org.jetbrains.kotlin.fir.lazy.Fir2IrLazyClass
@@ -163,13 +163,10 @@ abstract class AbstractComposeLowering(
 
     // NOTE(lmr): This implementation mimics the kotlin-provided unboxInlineClass method, except
     // this one makes sure to bind the symbol if it is unbound, so is a bit safer to use.
-    @OptIn(ValueClassBackendAgnosticApi::class)
     fun IrType.unboxType(): IrType? {
         val klass = classOrNull?.owner ?: return null
-        val representation = klass.inlineClassRepresentation(
-            treatCompatibleFullValueClassesAsInline = !context.platform.isJvm()
-        ) ?: return null
-        if (!isInlineClassType()) return null
+        val representation = klass.inlineClassRepresentation ?: return null
+        require(isInlineClassType())
 
         // TODO: Apply type substitutions
         val underlyingType = representation.underlyingType.unboxInlineClass()
@@ -185,7 +182,7 @@ abstract class AbstractComposeLowering(
         val klass = classSymbol.owner
         if (type.isInlineClassType()) {
             if (context.platform.isJvm()) {
-                return coerceInlineClasses(
+                return unsafeCoerceToUnboxed(
                     this,
                     type,
                     type.unboxInlineClass()
@@ -375,6 +372,21 @@ abstract class AbstractComposeLowering(
     protected fun irAnd(lhs: IrExpression, rhs: IrExpression): IrCallImpl {
         return binaryOperatorCall(lhs, rhs, OperatorNameConventions.AND)
     }
+
+    protected fun irPlus(lhs: IrExpression, rhs: IrExpression): IrCallImpl {
+        val int = context.irBuiltIns.intType
+        return binaryOperatorCall(lhs, rhs, OperatorNameConventions.PLUS, lhsType = int, rhsType = int)
+    }
+
+    protected fun irReinterpretCast(argument: IrExpression, type: IrType): IrExpression =
+        IrTypeOperatorCallImpl(
+            argument.startOffset,
+            argument.endOffset,
+            type,
+            IrTypeOperator.REINTERPRET_CAST,
+            type,
+            argument
+        )
 
     protected fun irShl(lhs: IrExpression, rhs: IrExpression): IrCallImpl {
         val int = context.irBuiltIns.intType
@@ -1025,8 +1037,9 @@ abstract class AbstractComposeLowering(
 
             is IrBlock -> {
                 // Check the slice in case the block was generated as expression
-                // (e.g. inlined intrinsic remember call)
-                this.isStaticExpression
+                // (e.g. inlined intrinsic remember call), or a singleton class of a composable SAM
+                // conversion marked by memoization
+                this.isStaticExpression || this.isStaticFunctionExpression
             }
             else -> false
         }
@@ -1141,15 +1154,13 @@ abstract class AbstractComposeLowering(
 
             origin == null -> {
                 if (fqName == ComposeFqNames.remember) {
-                    // if it is a call to remember with 0 input arguments, then we can
-                    // consider the value static if the result type of the lambda is stable
+                    // If it is a call to remember with 0 input arguments, then we can consider the
+                    // result static; the result will be the same instance for the lifetime of its
+                    // group.
                     val syntheticRememberParams = 1 + // composer param
                             1 // changed param
                     val expectedArgumentsCount = 1 + syntheticRememberParams // 1 for lambda
-                    if (
-                        arguments.size == expectedArgumentsCount &&
-                        stabilityInferencer.stabilityOf(type, fileContainingDependent).knownStable()
-                    ) {
+                    if (arguments.size == expectedArgumentsCount) {
                         return true
                     }
                 } else if (
@@ -1223,12 +1234,18 @@ abstract class AbstractComposeLowering(
         } else name
     }
 
-    fun coerceInlineClasses(argument: IrExpression, from: IrType, to: IrType) =
+    fun unsafeCoerceToUnboxed(argument: IrExpression, from: IrType, to: IrType) =
+        unsafeCoerce(argument, from, to, unsafeCoerceToUnboxedIntrinsic!!)
+
+    fun unsafeCoerceFromUnboxed(argument: IrExpression, from: IrType, to: IrType) =
+        unsafeCoerce(argument, from, to, unsafeCoerceFromUnboxedIntrinsic!!)
+
+    private fun unsafeCoerce(argument: IrExpression, from: IrType, to: IrType, intrinsic: IrSimpleFunctionSymbol) =
         IrCallImpl.fromSymbolOwner(
             UNDEFINED_OFFSET,
             UNDEFINED_OFFSET,
             to,
-            unsafeCoerceIntrinsic!!
+            intrinsic
         ).apply {
             typeArguments[0] = from
             typeArguments[1] = to
@@ -1236,14 +1253,22 @@ abstract class AbstractComposeLowering(
         }
 
     fun IrExpression.coerceToUnboxed() =
-        coerceInlineClasses(this, this.type, this.type.unboxInlineClass())
+        unsafeCoerceToUnboxed(this, this.type, this.type.unboxInlineClass())
 
-    // Construct a reference to the JVM specific <unsafe-coerce> intrinsic.
-    // This code should be kept in sync with the declaration in JvmSymbols.kt.
-    private val unsafeCoerceIntrinsic: IrSimpleFunctionSymbol? by lazy {
+    // Construct references to the JVM specific <unsafe-coerce-to-unboxed> and <unsafe-coerce-from-unboxed> intrinsics.
+    // This code should be kept in sync with the declarations in JvmSymbols.kt.
+    private val unsafeCoerceToUnboxedIntrinsic: IrSimpleFunctionSymbol? by lazy {
+        createUnsafeCoerceIntrinsic(JvmSymbols.UNSAFE_COERCE_TO_UNBOXED_NAME)
+    }
+
+    private val unsafeCoerceFromUnboxedIntrinsic: IrSimpleFunctionSymbol? by lazy {
+        createUnsafeCoerceIntrinsic(JvmSymbols.UNSAFE_COERCE_FROM_UNBOXED_NAME)
+    }
+
+    private fun createUnsafeCoerceIntrinsic(intrinsicName: Name): IrSimpleFunctionSymbol? =
         if (context.platform.isJvm()) {
             context.irFactory.buildFun {
-                name = Name.special("<unsafe-coerce>")
+                name = intrinsicName
                 origin = IrDeclarationOrigin.IR_BUILTINS_STUB
             }.apply {
                 parent = createEmptyExternalPackageFragment(
@@ -1258,7 +1283,6 @@ abstract class AbstractComposeLowering(
         } else {
             null
         }
-    }
 
     fun IrSimpleFunction.sourceKey(): Int {
         val info = this.durableFunctionKey
@@ -1760,7 +1784,9 @@ abstract class AbstractComposeLowering(
         if (body == null || this !is IrSimpleFunction)
             return false
 
-        if (isLocal && parentClassOrNull?.origin != JvmLoweredDeclarationOrigin.LAMBDA_IMPL) {
+        // Local functions and members of local classes don't restart, except the method of a
+        // composable SAM conversion class
+        if (isLocal && !isComposableFunInterfaceImplementation) {
             return false
         }
 
@@ -1804,8 +1830,6 @@ abstract class AbstractComposeLowering(
         this is IrSimpleFunction &&
                 (isVirtualFunctionWithDefaultParam == true ||
                         overriddenSymbols.any { it.owner.isVirtualFunctionWithDefaultParam() })
-
-    fun IrType.isInlineClassType(): Boolean = isInlineClassType(isJvm = context.platform.isJvm())
 }
 
 private val unsafeSymbolsRegex = "[ <>]".toRegex()
@@ -1899,16 +1923,6 @@ fun IrSimpleFunction.lambdaInvokeWithComposerParam(context: IrPluginContext): Ir
 
 fun IrFunction.isExternalFunction(): Boolean =
     origin == IrDeclarationOrigin.IR_EXTERNAL_DECLARATION_STUB || origin == IrDeclarationOrigin.FAKE_OVERRIDE && getPackageFragment() is IrExternalPackageFragment
-
-@OptIn(ValueClassBackendAgnosticApi::class)
-fun IrType.isInlineClassType(isJvm: Boolean): Boolean {
-    // Workaround for KT-69856
-    return if (this is IrSimpleType && classifier.owner is IrScript) {
-        false
-    } else {
-        erasedUpperBound.isInlineClass(treatCompatibleFullValueClassesAsInline = !isJvm)
-    }
-}
 
 fun IrFunction.isLambdaInvoke(): Boolean =
     name == OperatorNameConventions.INVOKE &&

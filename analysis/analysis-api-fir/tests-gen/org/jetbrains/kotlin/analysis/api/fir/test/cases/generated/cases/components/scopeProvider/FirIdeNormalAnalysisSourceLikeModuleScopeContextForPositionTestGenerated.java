@@ -87,9 +87,33 @@ public class FirIdeNormalAnalysisSourceLikeModuleScopeContextForPositionTestGene
   }
 
   @Test
+  @TestMetadata("companionBlockFunction.kt")
+  public void testCompanionBlockFunction() {
+    run("companionBlockFunction.kt");
+  }
+
+  @Test
   @TestMetadata("companionBlockInAnonymousObject.kt")
   public void testCompanionBlockInAnonymousObject() {
     run("companionBlockInAnonymousObject.kt");
+  }
+
+  @Test
+  @TestMetadata("companionExtensionImprovedTypeParameterCapturing.kt")
+  public void testCompanionExtensionImprovedTypeParameterCapturing() {
+    run("companionExtensionImprovedTypeParameterCapturing.kt");
+  }
+
+  @Test
+  @TestMetadata("companionExtensionOfEnum.kt")
+  public void testCompanionExtensionOfEnum() {
+    run("companionExtensionOfEnum.kt");
+  }
+
+  @Test
+  @TestMetadata("companionObjectOfGenericClassWithInner.kt")
+  public void testCompanionObjectOfGenericClassWithInner() {
+    run("companionObjectOfGenericClassWithInner.kt");
   }
 
   @Test
@@ -174,6 +198,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleScopeContextForPositionTestGene
   @TestMetadata("localTypeScope.kt")
   public void testLocalTypeScope() {
     run("localTypeScope.kt");
+  }
+
+  @Test
+  @TestMetadata("nestedClassOfGenericClassWithInner.kt")
+  public void testNestedClassOfGenericClassWithInner() {
+    run("nestedClassOfGenericClassWithInner.kt");
   }
 
   @Test

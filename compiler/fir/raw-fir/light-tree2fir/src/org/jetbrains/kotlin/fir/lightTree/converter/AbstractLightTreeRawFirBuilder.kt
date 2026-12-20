@@ -11,13 +11,25 @@ import com.intellij.psi.TokenType
 import com.intellij.psi.tree.IElementType
 import com.intellij.util.diff.FlyweightCapableTreeStructure
 import org.jetbrains.kotlin.*
-import org.jetbrains.kotlin.ElementTypeUtils.isExpression
+import org.jetbrains.kotlin.diagnostics.isExpression
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.builder.Context
-import org.jetbrains.kotlin.kmp.utils.kmpId
 import org.jetbrains.kotlin.lexer.KtTokens.*
+import org.jetbrains.kotlin.psi.KtImplementationDetail
+import org.jetbrains.kotlin.syntax.KotlinSyntaxNodeTypeIds
+import org.jetbrains.kotlin.syntax.syntaxId
+import org.jetbrains.kotlin.syntax.SyntaxId
 import org.jetbrains.kotlin.util.getChildren
 
+/**
+ * Builds raw FIR from [LighterASTNode] elements.
+ *
+ * Light tree builders are used in compiler mode, where the light tree AST is the default representation. In Analysis API mode, light tree
+ * builders are not used and raw FIR is instead built from PSI.
+ *
+ * In compiler mode, all symbol IDs are unique. Consequently, light tree builders create their symbols with the default constructors,
+ * which create unique symbol IDs (see [FirBasedSymbol][org.jetbrains.kotlin.fir.symbols.FirBasedSymbol]).
+ */
 abstract class AbstractLightTreeRawFirBuilder(
     baseSession: FirSession,
     val tree: FlyweightCapableTreeStructure<LighterASTNode>,
@@ -34,10 +46,16 @@ abstract class AbstractLightTreeRawFirBuilder(
         return (this as KtLightSourceElement).lighterASTNode
     }
 
+    override fun KtSourceElement.isChildInParentheses(): Boolean {
+        require(this is KtLightSourceElement)
+        return treeStructure.getParent(lighterASTNode)?.tokenType == KtNodeTypes.PARENTHESIZED
+    }
+
     override val LighterASTNode.elementType: IElementType
         get() = this.tokenType
 
-    override fun IElementType.typeToTokenId(): Int = kmpId()
+    @OptIn(KtImplementationDetail::class)
+    override fun IElementType.typeToTokenId(): SyntaxId = syntaxId()
 
     override val LighterASTNode.asText: String
         get() = this.toString()
@@ -73,7 +91,7 @@ abstract class AbstractLightTreeRawFirBuilder(
         }
 
     override val LighterASTNode.indexExpressions: List<LighterASTNode>?
-        get() = getLastChildExpression()?.getChildrenAsArray()?.filterNotNull()?.filter { it.isExpression() }
+        get() = getChildNodeByTokenId(KotlinSyntaxNodeTypeIds.INDICES)?.getChildrenAsArray()?.filterNotNull()?.filter { it.isExpression() }
 
     override fun LighterASTNode.getParent(): LighterASTNode? {
         return tree.getParent(this)

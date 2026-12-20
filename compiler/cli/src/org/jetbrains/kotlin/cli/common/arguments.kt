@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.cli.CliDiagnostics.COMPILER_ARGUMENTS_ERROR
 import org.jetbrains.kotlin.cli.CliDiagnostics.COMPILER_ARGUMENTS_WARNING
 import org.jetbrains.kotlin.cli.CliDiagnostics.DEPRECATED_CLI_ARG
 import org.jetbrains.kotlin.cli.CliDiagnostics.REMOVED_CLI_ARG
+import org.jetbrains.kotlin.cli.FrontendConfigurationKeys
 import org.jetbrains.kotlin.cli.common.FragmentArgs.FRAGMENTS_ARG_NAME
 import org.jetbrains.kotlin.cli.common.FragmentArgs.FRAGMENT_DEPENDENCIES_ARG_NAME
 import org.jetbrains.kotlin.cli.common.FragmentArgs.FRAGMENT_FRIEND_DEPENDENCIES_ARG_NAME
@@ -22,7 +23,9 @@ import org.jetbrains.kotlin.cli.reportInfo
 import org.jetbrains.kotlin.cli.reportLog
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.diagnostics.KtSourcelessDiagnosticFactory
+import org.jetbrains.kotlin.fir.pipeline.kmpParseTreeKind
 import org.jetbrains.kotlin.metadata.deserialization.BinaryVersion
+import org.jetbrains.kotlin.syntax.LightTreeParseTreeKind
 import org.jetbrains.kotlin.types.AbstractTypeChecker
 import org.jetbrains.kotlin.types.FlexibleTypeImpl
 import org.jetbrains.kotlin.utils.DFS
@@ -86,7 +89,7 @@ fun CompilerConfiguration.setupCommonArguments(
     checkRedundantArguments(arguments)
 
     put(CommonConfigurationKeys.USE_FIR, languageVersionSettings.languageVersion.usesK2)
-    put(CommonConfigurationKeys.PARSER_MODE, ParserMode.LightTree)
+    put(FrontendConfigurationKeys.PARSE_TREE_KIND, if (arguments.useKmpParser) kmpParseTreeKind else LightTreeParseTreeKind)
 
     buildHmppModuleStructure(arguments)?.let { put(CommonConfigurationKeys.HMPP_MODULE_STRUCTURE, it) }
 
@@ -288,7 +291,7 @@ private fun CompilerConfiguration.buildHmppModuleStructure(arguments: CommonComp
     }
 
 
-    val sourcesByFragmentName: Map<String, Set<String>> = rawFragments.associateWith { mutableSetOf<String>() }.apply {
+    val sourcesByFragmentName: Map<String, Set<File>> = rawFragments.associateWith { mutableSetOf<File>() }.apply {
         rawFragmentSources.forEach { rawFragmentSourceArg ->
             val split = rawFragmentSourceArg.split(":", limit = 2)
             if (split.size < 2) {
@@ -307,7 +310,7 @@ private fun CompilerConfiguration.buildHmppModuleStructure(arguments: CommonComp
                             "but fragment `$fragmentName` of source file $fragmentSource is not specified in $FRAGMENTS_ARG_NAME"
                 )
                 return@forEach
-            }.add(fragmentSource)
+            }.add(File(fragmentSource))
         }
     }
 
@@ -341,7 +344,7 @@ private fun CompilerConfiguration.buildHmppModuleStructure(arguments: CommonComp
 
     for (source in arguments.freeArgs) {
         if (source.endsWith(JavaFileType.DOT_DEFAULT_EXTENSION)) continue
-        if (modules.none { source in it.sources }) {
+        if (modules.none { File(source) in it.sources }) {
             reportError("Source '$source' does not belong to any module")
             wasError = true
         }

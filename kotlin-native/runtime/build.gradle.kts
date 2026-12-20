@@ -689,7 +689,6 @@ val stdlibBuildTask = tasks.register("stdlibBuildTask", KonanCompileTask::class)
 
             // See libraries/stdlib/build.gradle.kts:
             "-Xreturn-value-checker=full",
-            "-Xcompanion-blocks",
 
             "-Xfragment-refines=nativeMain:nativeWasm,nativeMain:nativeWasmWasi,nativeMain:common,nativeWasmWasi:nativeWasm,nativeWasm:common,nativeWasm:commonNonJvm,commonNonJvm:common",
             "-Xmanifest-native-targets=${platformManager.targetValues.filterNot { it.name in removedTargetNames }.joinToString(separator = ",") { it.visibleName }}",
@@ -754,7 +753,7 @@ cacheableTargetNames.forEach { targetName ->
             val cacheFlavor = cacheFlavor(targetName, withOptimizations)
             this.cacheDirectory.set(layout.buildDirectory.dir("cache/$targetName/$cacheFlavor"))
             this.cacheName.set(KOTLIN_NATIVE_STDLIB_NAME)
-            this.kt89897workaround.set(true)
+            this.useLlvmLibtoolDarwin.set(true)
             dependsOn(
                     project.extensions.getByType<NativeDependenciesExtension>()
                             .targetDependency(platformManager.targetByName(targetName)))

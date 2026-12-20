@@ -35,7 +35,6 @@ import java.util.concurrent.ConcurrentHashMap
 class Fir2IrClassifierStorage(
     private val c: Fir2IrComponents,
     commonMemberStorage: Fir2IrCommonMemberStorage,
-    private val conversionScope: Fir2IrConversionScope,
 ) : Fir2IrComponents by c {
     private val classCache: MutableMap<FirRegularClass, IrClassSymbol> = commonMemberStorage.classCache
     private val notFoundClassCache: ConcurrentHashMap<ConeClassLikeLookupTag, IrClass> = commonMemberStorage.notFoundClassCache
@@ -51,8 +50,6 @@ class Fir2IrClassifierStorage(
     private val codeFragmentCache: MutableMap<FirCodeFragment, IrClass> = mutableMapOf()
 
     private val earlierSnippetsCache: MutableMap<FirReplSnippetSymbol, IrClass> = mutableMapOf()
-
-    private val fieldsForContextReceivers: MutableMap<IrClass, List<IrField>> = mutableMapOf()
 
     private val localStorage: Fir2IrLocalClassStorage = Fir2IrLocalClassStorage(
         // Using existing cache is necessary here to be able to serialize local classes from common code in expression codegen
@@ -73,9 +70,6 @@ class Fir2IrClassifierStorage(
         classCache.values.forEach { block(it) }
         typeAliasCache.values.forEach { block(it) }
         enumEntryCache.values.forEach { block(it) }
-        fieldsForContextReceivers.values.forEach { fields ->
-            fields.forEach { block(it.symbol) }
-        }
     }
 
     private var processMembersOfClassesOnTheFlyImmediately = false

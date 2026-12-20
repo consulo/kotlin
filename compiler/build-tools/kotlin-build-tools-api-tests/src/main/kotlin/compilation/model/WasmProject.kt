@@ -7,7 +7,8 @@ package org.jetbrains.kotlin.buildtools.tests.compilation.model
 
 import org.jetbrains.kotlin.buildtools.api.ExecutionPolicy
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
-import org.jetbrains.kotlin.buildtools.api.wasm.WasmHistoryBasedIncrementalCompilationConfiguration
+import org.jetbrains.kotlin.buildtools.api.UnsupportedToolchainException
+import org.jetbrains.kotlin.buildtools.api.BaseIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain.Companion.wasm
 import org.jetbrains.kotlin.buildtools.api.wasm.operations.WasmKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.tests.CompilerExecutionStrategyConfiguration
@@ -20,7 +21,8 @@ class WasmProject(
     kotlinToolchain: KotlinToolchains,
     defaultStrategyConfig: ExecutionPolicy,
     projectDirectory: Path,
-) : AbstractProject<WasmKlibCompilationOperation, WasmKlibCompilationOperation.Builder, WasmHistoryBasedIncrementalCompilationConfiguration.Builder>(
+    val icMode: KlibIcMode = KlibIcMode.HISTORY,
+) : AbstractProject<WasmKlibCompilationOperation, WasmKlibCompilationOperation.Builder, BaseIncrementalCompilationConfiguration.Builder>(
     kotlinToolchain,
     defaultStrategyConfig,
     projectDirectory,
@@ -51,6 +53,8 @@ class WasmProject(
                 currentKotlinWasmStdlibKlibLocation
             ),
             registeredModules = registeredModules,
+            icMode = icMode,
+            snapshotConfig = snapshotConfig,
         )
         registeredModules.add(module)
         initModule(module, moduleName)
@@ -58,23 +62,30 @@ class WasmProject(
     }
 }
 
-fun BaseCompilationTest.wasmProject(kotlinToolchain: KotlinToolchains, strategyConfig: ExecutionPolicy, action: WasmProject.() -> Unit) {
+fun BaseCompilationTest.wasmProject(
+    kotlinToolchain: KotlinToolchains,
+    strategyConfig: ExecutionPolicy,
+    icMode: KlibIcMode = KlibIcMode.HISTORY,
+    action: WasmProject.() -> Unit,
+) {
     kotlinToolchain.assumeWasmIsSupported()
-    WasmProject(kotlinToolchain, strategyConfig, workingDirectory).use { project ->
+    WasmProject(kotlinToolchain, strategyConfig, workingDirectory, icMode).use { project ->
         project.action()
     }
 }
 
-fun BaseCompilationTest.wasmProject(executionStrategy: CompilerExecutionStrategyConfiguration, action: WasmProject.() -> Unit) {
-    wasmProject(executionStrategy.first, executionStrategy.second, action)
+fun BaseCompilationTest.wasmProject(
+    executionStrategy: CompilerExecutionStrategyConfiguration,
+    icMode: KlibIcMode = KlibIcMode.HISTORY,
+    action: WasmProject.() -> Unit,
+) {
+    wasmProject(executionStrategy.first, executionStrategy.second, icMode, action)
 }
 
 fun KotlinToolchains.assumeWasmIsSupported() {
     try {
         wasm
-    } catch (e: Throwable) {
-        if (e.message?.startsWith("Unsupported") == true) {
-            assumeTrue(false) { "Kotlin/Wasm is not supported on this version" }
-        } else throw e
+    } catch (_: UnsupportedToolchainException) {
+        assumeTrue(false) { "Kotlin/Wasm is not supported on this version" }
     }
 }

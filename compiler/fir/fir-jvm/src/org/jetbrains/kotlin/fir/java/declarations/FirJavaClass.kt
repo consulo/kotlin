@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.fir.builder.FirAnnotationContainerBuilder
 import org.jetbrains.kotlin.fir.builder.FirBuilderDsl
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedClassLikeDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.java.JavaTypeParameterStack
 import org.jetbrains.kotlin.fir.java.MutableJavaTypeParameterStack
@@ -49,7 +49,7 @@ class FirJavaClass @FirImplementationDetail internal constructor(
     override val name: Name,
     override val origin: FirDeclarationOrigin.Java,
     private val annotationList: FirJavaAnnotationList,
-    internal val originalStatus: FirResolvedDeclarationStatusImpl,
+    internal val originalStatus: FirResolvedClassLikeDeclarationStatusImpl,
     override val classKind: ClassKind,
     val declarationList: FirJavaDeclarationList,
     override val scopeProvider: FirScopeProvider,
@@ -99,9 +99,6 @@ class FirJavaClass @FirImplementationDetail internal constructor(
     override val hasLazyNestedClassifiers: Boolean get() = true
     override val controlFlowGraphReference: FirControlFlowGraphReference? get() = null
     override val staticControlFlowGraphReference: FirControlFlowGraphReference? get() = null
-
-    override val contextParameters: List<FirValueParameter>
-        get() = emptyList()
 
     init {
         @OptIn(FirImplementationDetail::class)
@@ -185,6 +182,15 @@ class FirJavaClass @FirImplementationDetail internal constructor(
      * TODO: the lazy deprecationsProvider is a workaround for KT-55387, some non-lazy solution should probably be used instead
      */
     override val typeParameters: List<FirTypeParameterRef> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        enhanceTypeParameterBounds()
+        nonEnhancedTypeParameters
+    }
+
+    /**
+     * Enhances the bounds of [nonEnhancedTypeParameters].
+     * On return, the bounds are final unless the current thread is already enhancing them in the second round.
+     */
+    internal fun enhanceTypeParameterBounds() {
         val enhancement = FirSignatureEnhancement(
             this,
             moduleData.session,
@@ -193,13 +199,12 @@ class FirJavaClass @FirImplementationDetail internal constructor(
         )
 
         enhancement.enhanceTypeParameterBounds(this, nonEnhancedTypeParameters, typeParameterBoundsResolveLock::withLock)
-        nonEnhancedTypeParameters
     }
 
     // TODO: the lazy deprecationsProvider is a workaround for KT-55387, some non-lazy solution should probably be used instead
-    override val status: FirDeclarationStatus by lazy {
+    override val status: FirClassLikeDeclarationStatus by lazy {
         applyStatusTransformerExtensions(this, originalStatus) {
-            transformStatus(it, this@FirJavaClass, containingClassSymbol, isLocal = false)
+            transformClassStatus(it, this@FirJavaClass, containingClassSymbol, isLocal = false)
         }
     }
 
@@ -238,10 +243,6 @@ class FirJavaClass @FirImplementationDetail internal constructor(
         return this
     }
 
-    override fun <D> transformContextParameters(transformer: FirTransformer<D>, data: D): FirRegularClass {
-        return this
-    }
-
     override fun <D> transformStatus(transformer: FirTransformer<D>, data: D): FirJavaClass {
         return this
     }
@@ -262,7 +263,7 @@ class FirJavaClass @FirImplementationDetail internal constructor(
         return this
     }
 
-    override fun replaceStatus(newStatus: FirDeclarationStatus) {
+    override fun replaceStatus(newStatus: FirClassLikeDeclarationStatus) {
         shouldNotBeCalled(::replaceStatus, ::status)
     }
 
@@ -304,7 +305,7 @@ class FirJavaClassBuilder : FirRegularClassBuilder(), FirAnnotationContainerBuil
             name,
             javaOrigin,
             annotationList,
-            status as FirResolvedDeclarationStatusImpl,
+            status as FirResolvedClassLikeDeclarationStatusImpl,
             classKind,
             declarationList,
             scopeProvider,

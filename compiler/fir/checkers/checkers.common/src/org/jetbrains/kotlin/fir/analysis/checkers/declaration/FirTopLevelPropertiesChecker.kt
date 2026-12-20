@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.fir.analysis.cfa.PropertyInitializationCheckProcesso
 import org.jetbrains.kotlin.fir.analysis.cfa.requiresInitialization
 import org.jetbrains.kotlin.fir.analysis.cfa.util.PropertyInitializationInfoData
 import org.jetbrains.kotlin.fir.analysis.cfa.util.VariableInitializationInfo
-import org.jetbrains.kotlin.fir.analysis.checkers.FirModifierList
+import org.jetbrains.kotlin.syntax.SourceModifierList
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.contains
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -36,11 +36,11 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirVariableSymbol
 import org.jetbrains.kotlin.fir.types.FirErrorTypeRef
 import org.jetbrains.kotlin.fir.types.FirTypeRef
-import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
+import org.jetbrains.kotlin.syntax.KotlinSyntaxTokenIds
 
 // See old FE's [DeclarationsChecker]
 object FirTopLevelPropertiesChecker : FirFileChecker(MppCheckerKind.Common) {
@@ -123,12 +123,12 @@ context(reporter: DiagnosticReporter, context: CheckerContext)
 internal fun checkPropertyInitializer(
     containingClass: FirClass?,
     propertySymbol: FirPropertySymbol,
-    modifierList: FirModifierList?,
+    modifierList: SourceModifierList?,
     isDefinitelyAssigned: Boolean,
     reachable: Boolean = true,
 ) {
     val inInterfaceAndNonStatic = containingClass?.isInterface == true && !propertySymbol.isStatic
-    val hasAbstractModifier = KtTokens.ABSTRACT_KEYWORD in modifierList
+    val hasAbstractModifier = KotlinSyntaxTokenIds.ABSTRACT_MODIFIER in modifierList
     val isAbstract = propertySymbol.isAbstract || hasAbstractModifier
     if (isAbstract) {
         val returnTypeRef = propertySymbol.resolvedReturnTypeRef
@@ -215,26 +215,15 @@ internal fun checkPropertyInitializer(
                     reporter.reportOn(propertySource, FirErrors.EXTENSION_PROPERTY_MUST_HAVE_ACCESSORS_OR_BE_ABSTRACT)
                     initializationError = true
                 } else if (!isCorrectlyInitialized && reachable) {
-                    val isOpenValDeferredInitDeprecationWarning =
-                        LanguageFeature.ProhibitOpenValDeferredInitialization.isDisabled() &&
-                                propertySymbol.getEffectiveModality(containingClass) == Modality.OPEN &&
-                                propertySymbol.isVal &&
-                                isDefinitelyAssigned
-                    // KT-61228
-                    val isFalsePositiveDeferredInitDeprecationWarning = isOpenValDeferredInitDeprecationWarning &&
-                            propertySymbol.getEffectiveModality(containingClass) == Modality.FINAL
-                    if (!isFalsePositiveDeferredInitDeprecationWarning) {
-                        val source = propertySymbol.backingFieldSymbol.takeIf { propertySymbol.hasExplicitBackingField }?.source
-                            ?: propertySource
-                        reportMustBeInitialized(
-                            propertySymbol,
-                            isDefinitelyAssigned,
-                            containingClass,
-                            source,
-                            isOpenValDeferredInitDeprecationWarning
-                        )
-                        initializationError = true
-                    }
+                    val source = propertySymbol.backingFieldSymbol.takeIf { propertySymbol.hasExplicitBackingField }?.source
+                        ?: propertySource
+                    reportMustBeInitialized(
+                        propertySymbol,
+                        isDefinitelyAssigned,
+                        containingClass,
+                        source,
+                    )
+                    initializationError = true
                 }
             }
 
@@ -277,7 +266,6 @@ private fun reportMustBeInitialized(
     isDefinitelyAssigned: Boolean,
     containingClass: FirClass?,
     propertySource: KtSourceElement,
-    isOpenValDeferredInitDeprecationWarning: Boolean,
 ) {
     check(!propertySymbol.isAbstract) { "reportMustBeInitialized isn't called for abstract properties" }
     val suggestMakingItFinal = containingClass != null &&
@@ -286,14 +274,6 @@ private fun reportMustBeInitialized(
             isDefinitelyAssigned
     val suggestMakingItAbstract = containingClass != null && !propertySymbol.isStatic && !propertySymbol.hasAnyAccessorImplementation
             && !propertySymbol.hasExplicitBackingField
-    if (isOpenValDeferredInitDeprecationWarning && !suggestMakingItFinal && suggestMakingItAbstract) {
-        error("Not reachable case. Every \"open val + deferred init\" case that could be made `abstract`, also could be made `final`")
-    }
-    val isMissedMustBeInitializedDeprecationWarning =
-        LanguageFeature.ProhibitMissedMustBeInitializedWhenThereIsNoPrimaryConstructor.isDisabled() &&
-                containingClass != null &&
-                containingClass.primaryConstructorIfAny(context.session) == null &&
-                isDefinitelyAssigned
     val factory = when {
         propertySymbol.hasExplicitBackingField -> FirErrors.EXPLICIT_FIELD_MUST_BE_INITIALIZED
         suggestMakingItFinal && suggestMakingItAbstract -> FirErrors.MUST_BE_INITIALIZED_OR_FINAL_OR_ABSTRACT
@@ -301,23 +281,8 @@ private fun reportMustBeInitialized(
         suggestMakingItAbstract -> FirErrors.MUST_BE_INITIALIZED_OR_BE_ABSTRACT
         else -> FirErrors.MUST_BE_INITIALIZED
     }
-    reporter.reportOn(
-        propertySource,
-        when (isMissedMustBeInitializedDeprecationWarning || isOpenValDeferredInitDeprecationWarning) {
-            true -> factory.deprecationWarning
-            false -> factory
-        }
-    )
+    reporter.reportOn(propertySource, factory)
 }
-
-private val KtDiagnosticFactory0.deprecationWarning
-    get() = when (this) {
-        FirErrors.MUST_BE_INITIALIZED -> FirErrors.MUST_BE_INITIALIZED_WARNING
-        FirErrors.MUST_BE_INITIALIZED_OR_BE_ABSTRACT -> FirErrors.MUST_BE_INITIALIZED_OR_BE_ABSTRACT_WARNING
-        FirErrors.MUST_BE_INITIALIZED_OR_BE_FINAL -> FirErrors.MUST_BE_INITIALIZED_OR_BE_FINAL_WARNING
-        FirErrors.MUST_BE_INITIALIZED_OR_FINAL_OR_ABSTRACT -> FirErrors.MUST_BE_INITIALIZED_OR_FINAL_OR_ABSTRACT_WARNING
-        else -> error("Only MUST_BE_INITIALIZED is supported")
-    }
 
 private val FirPropertyAccessorSymbol?.hasImplementation: Boolean
     get() = (this?.isDefault != true && this?.hasBody == true)

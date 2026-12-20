@@ -88,11 +88,6 @@ private fun FirRegularClass.classModifiers(): Set<ClassModifier> = buildSet {
     }
 }
 
-fun FirRegularClass.uninstantiableClassModifier(): ClassModifier? =
-    classModifiers().firstOrNull { it in UNINSTANTIABLE_CLASS_MODIFIERS }
-
-private val UNINSTANTIABLE_CLASS_MODIFIERS = setOf(ClassModifier.INNER, ClassModifier.ABSTRACT, ClassModifier.SEALED)
-
 /**
  * Whether an annotation written on an element of [this] shape lands on one of [targets].
  *
@@ -297,7 +292,6 @@ fun checkLombokAnnotations(
                         reporter.reportOn(
                             argumentExpression.source,
                             LombokFirDiagnostics.DO_NOT_USE_GETTERS_IRRELEVANT,
-                            context
                         )
                     }
                     ACCESS -> {
@@ -325,7 +319,6 @@ fun checkLombokAnnotations(
                 annotation.source,
                 LombokFirDiagnostics.ANNOTATION_IS_NOT_SUPPORTED,
                 classId.shortClassName,
-                context,
             )
         }
     }
@@ -436,7 +429,6 @@ fun checkCallSuper(
             LombokFirDiagnostics.CALL_SUPER_NOT_CALLED,
             functionNames.joinToString("/"),
             annotationName,
-            context,
         )
     }
 }

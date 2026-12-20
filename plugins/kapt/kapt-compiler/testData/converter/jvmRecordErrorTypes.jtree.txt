@@ -46,60 +46,60 @@ package test;
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class R {
-    @org.jetbrains.annotations.NotNull()
-    private final Unresolved x = null;
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.List<Unresolved2> y = null;
 
     public R(@org.jetbrains.annotations.NotNull()
     Unresolved x, @org.jetbrains.annotations.NotNull()
-    java.util.List<? extends Unresolved2> y) {
+    java.util.List<Unresolved2> y) {
     }
 
     @org.jetbrains.annotations.NotNull()
     public final Unresolved x() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final Unresolved x = null;
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<Unresolved2> y() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.List<Unresolved2> y = null;
 
     public R() {
     }
 
     @org.jetbrains.annotations.NotNull()
     public final Unresolved component1() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<Unresolved2> component2() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final test.R copy(@org.jetbrains.annotations.NotNull()
     Unresolved x, @org.jetbrains.annotations.NotNull()
-    java.util.List<? extends Unresolved2> y) {
-        return null;
+    java.util.List<Unresolved2> y) {
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }

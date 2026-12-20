@@ -447,6 +447,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleSymbolByPsiTestGenerated extend
   }
 
   @Test
+  @TestMetadata("lambdaWithReceiver.kt")
+  public void testLambdaWithReceiver() {
+    run("lambdaWithReceiver.kt");
+  }
+
+  @Test
   @TestMetadata("localDeclarations.kt")
   public void testLocalDeclarations() {
     run("localDeclarations.kt");
@@ -504,6 +510,24 @@ public class FirIdeNormalAnalysisSourceLikeModuleSymbolByPsiTestGenerated extend
   @TestMetadata("outerAndInnerTypeAlias.kt")
   public void testOuterAndInnerTypeAlias() {
     run("outerAndInnerTypeAlias.kt");
+  }
+
+  @Test
+  @TestMetadata("overloadsWithDifferentTypeParameterBounds.kt")
+  public void testOverloadsWithDifferentTypeParameterBounds() {
+    run("overloadsWithDifferentTypeParameterBounds.kt");
+  }
+
+  @Test
+  @TestMetadata("overloadsWithMultipleVarargParameters.kt")
+  public void testOverloadsWithMultipleVarargParameters() {
+    run("overloadsWithMultipleVarargParameters.kt");
+  }
+
+  @Test
+  @TestMetadata("overloadsWithVarargAndArrayParameters.kt")
+  public void testOverloadsWithVarargAndArrayParameters() {
+    run("overloadsWithVarargAndArrayParameters.kt");
   }
 
   @Test

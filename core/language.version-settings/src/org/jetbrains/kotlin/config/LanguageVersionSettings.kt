@@ -580,6 +580,7 @@ enum class LanguageFeature(
     ForbidNonTopLevelEagerInitialization(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KT-89476"),
     ReportSubclassCantCallCompanionProtectedNonStaticWithGenerics(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KTLC-412"),
     AvoidStarProjectingSupertypeOfRecursiveCapturedTypes(sinceVersion = KOTLIN_2_6, "KT-88674"),
+    ImprovedTypeParameterCapturing(sinceVersion = KOTLIN_2_6, "KT-82059"),
     ConsiderUseSiteRecursiveBoundsOnCapturedTypes(sinceVersion = KOTLIN_2_6, "KT-90176"),
     ExplicitInlineValueClassesSyntaxRequiredOnAllPlatforms(KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KT-89772") {
         context(context: CrossFeatureChecksResultsCollector)
@@ -590,8 +591,17 @@ enum class LanguageFeature(
     ConcurrentMapPurelyImplemented(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KTLC-416"),
     ForbidUselessTypeArgumentsIn26(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KTLC-390"),
     EnforceMissingNamedArgumentsOnJavaAnnotation(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KTLC-418"),
+    ReportUpperBoundViolatedWithSamTypealiasedConstructors(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KTLC-435"),
+    ProperlyUnwrapTypealiasedSamConstructorsWhenBuildingFreshVariables(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, "KTLC-436"),
     JsIntegerDivisionCheck(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KT-17719"),
+    ReportDeprecationsOnDeserializedEnumEntries(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KTLC-437"),
+    ReportDeprecationsOnSamConstructorCalls(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KTLC-433"),
+    ReportMissingErrorsOnForLoopOperatorCalls(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KTLC-432"),
     ProhibitVarInJsModuleFile(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KT-88343"),
+    ProhibitJsQualifierOnMembersAndNonExternals(sinceVersion = KOTLIN_2_6, enabledInProgressiveMode = true, issue = "KT-90277"),
+
+    // 2.7
+    ProhibitJvmStaticInAnnotations(sinceVersion = KOTLIN_2_7, enabledInProgressiveMode = true, issue = "KTLC-440"),
 
     // End of 2.* language features --------------------------------------------------
 
@@ -647,7 +657,12 @@ enum class LanguageFeature(
     JavaSamConversionEqualsHashCode(sinceVersion = null, forcesPreReleaseBinaries = true, issue = "KT-19318", enabledInLatestLVTests = false),
     AllowAnyAsAnActualTypeForExpectInterface(sinceVersion = null, issue = "KT-79308", enabledInLatestLVTests = false),
 
-    CompanionBlocks(sinceVersion = null, issue = "KT-11968", forcesPreReleaseBinaries = true, forcesPreReleaseBinariesBefore = KOTLIN_2_5, enabledInLatestLVTests = true),
+    CompanionBlocks(sinceVersion = null, issue = "KT-11968", forcesPreReleaseBinaries = true, forcesPreReleaseBinariesBefore = KOTLIN_2_5, enabledInLatestLVTests = true) {
+        context(context: CrossFeatureChecksResultsCollector)
+        override fun crossFeatureChecks() {
+            checkEnabledNotEarlierThan(ImprovedTypeParameterCapturing)
+        }
+    },
     CompanionExtensions(sinceVersion = null, issue = "KT-11968", forcesPreReleaseBinaries = true, forcesPreReleaseBinariesBefore = KOTLIN_2_6, enabledInLatestLVTests = true) {
         context(context: CrossFeatureChecksResultsCollector)
         override fun crossFeatureChecks() {

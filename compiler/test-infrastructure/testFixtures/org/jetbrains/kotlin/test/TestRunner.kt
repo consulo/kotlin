@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.cli.common.disposeRootInWriteAction
 import org.jetbrains.kotlin.test.directives.model.RegisteredDirectives
 import org.jetbrains.kotlin.test.directives.model.RegisteredDirectivesImpl
 import org.jetbrains.kotlin.test.model.AnalysisHandler
+import org.jetbrains.kotlin.test.model.FrontendFacade
 import org.jetbrains.kotlin.test.model.ResultingArtifact
 import org.jetbrains.kotlin.test.model.TestArtifactKind
 import org.jetbrains.kotlin.test.model.TestModule
@@ -142,9 +143,12 @@ sealed class TestRunner<Step : TestStep<*, *>, Configuration : TestConfiguration
         val hasFailures: Boolean get() = allFailedExceptions.isNotEmpty()
 
         /**
-         * @return true if there were any failures from any steps, even if they were suppressed by [FailuresInterceptor]s
+         * Whether a two-stage test must stop after this stage. A failed comparison of diagnostics does not stop it, as
+         * the artifacts of the stage are intact: if suppressed, it would otherwise let the test pass without its next stage.
          */
-        fun reportFailures(checkForUnmuting: Boolean): Boolean {
+        val hasFailuresStoppingNextStage: Boolean get() = allFailedExceptions.any { it !is WrappedException.FromMetaInfoHandler }
+
+        fun reportFailures(checkForUnmuting: Boolean) {
             val filteredFailedAssertions = when {
                 hasFailures -> filterFailedExceptions(allFailedExceptions)
                 checkForUnmuting -> {
@@ -161,7 +165,6 @@ sealed class TestRunner<Step : TestStep<*, *>, Configuration : TestConfiguration
                 throw it
             }
             testConfiguration.testServices.assertions.failAll(filteredFailedAssertions)
-            return hasFailures
         }
 
         /*
@@ -209,6 +212,12 @@ class NonGroupingTestRunner(
     }
 
     private val allRanHandlers = mutableSetOf<Pair<AnalysisHandler<*>, TestPhase?>>()
+
+    /**
+     * Whether the frontend didn't analyze some modules: a failure stopped the pipeline before the last module, or a frontend facade
+     * produced no artifact. The meta-infos of such modules are missing.
+     */
+    private var someModulesWereNotAnalyzed = false
 
     fun runTest(@TestDataFile testDataFileName: String, beforeDispose: (NonGroupingStageTestConfiguration) -> Unit = {}) {
         try {
@@ -273,9 +282,18 @@ class NonGroupingTestRunner(
             if (pipelineIsInvalid) return
         }
 
-        for (module in moduleStructure.modules) {
+        for ([index, module] in moduleStructure.modules.withIndex()) {
             val shouldProcessNextModules = processModule(module, services.artifactsProvider)
-            if (!shouldProcessNextModules) break
+            if (!shouldProcessNextModules) {
+                if (index < moduleStructure.modules.lastIndex) someModulesWereNotAnalyzed = true
+                break
+            }
+        }
+
+        // The dumps of a managed test are compared after all modules, from the same analysis as its meta-infos
+        services.managedTestData?.let { managedTestData ->
+            managedTestData.someModulesWereNotAnalyzed = someModulesWereNotAnalyzed
+            managedTestData.testCrashed = testCrashed()
         }
 
         for ([handler, stepPhase] in allRanHandlers) {
@@ -289,8 +307,9 @@ class NonGroupingTestRunner(
         }
 
         if (testConfiguration.metaInfoHandlerEnabled) {
+            val metaInfosMayBeIncomplete = someModulesWereNotAnalyzed || testCrashed()
             failuresInterceptor.withAssertionCatching(WrappedException::FromMetaInfoHandler) {
-                services.globalMetadataInfoHandler.compareAllMetaDataInfos()
+                services.globalMetadataInfoHandler.compareAllMetaDataInfos(metaInfosMayBeIncomplete)
             }
         }
 
@@ -300,6 +319,18 @@ class NonGroupingTestRunner(
             }
         }
     }
+
+    /**
+     * Whether a failure so far may leave the output of the test (meta-infos, dumps) incomplete: a failure of the test infrastructure (e.g., a
+     * misplaced handlers step) may skip the handlers which report it, a crash may skip the rest of the analysis. Failures the test expects
+     * (e.g., in a phase after the one it runs till) don't count. A module which wasn't analyzed ([someModulesWereNotAnalyzed]) reports
+     * nothing either, even if the test expects the failure which stopped the pipeline.
+     */
+    private fun testCrashed(): Boolean =
+        failuresInterceptor.allFailedExceptions.any { failure ->
+            failure.isTestInfrastructureFailure ||
+                    failure.isCrash && testConfiguration.failureSuppressors.none { it.isExpectedFailure(failure) }
+        }
 
     /*
      * Returns false if next modules should be not processed
@@ -318,7 +349,13 @@ class NonGroupingTestRunner(
                 resolveStepInput(step, latestArtifact, module, artifactsProvider)
             },
             runStep = { step, inputArtifact, thereWereCriticalExceptionsOnPreviousSteps ->
-                step.hackyProcessModule(module, inputArtifact, thereWereCriticalExceptionsOnPreviousSteps)
+                step.hackyProcessModule(module, inputArtifact, thereWereCriticalExceptionsOnPreviousSteps).also { result ->
+                    // E.g., `FirCliFacade` under `CHECK_COMPILER_OUTPUT`, if the compiler stops before the analysis
+                    val isFrontend = step is TestStep.FacadeStep<*, *> && step.facade is FrontendFacade<*>
+                    if (isFrontend && result is TestStep.StepResult.NoArtifactFromFacade) {
+                        someModulesWereNotAnalyzed = true
+                    }
+                }
             },
             onArtifactResult = {
                 artifactsProvider.registerArtifact(module, it)
@@ -465,3 +502,18 @@ class GroupingTestRunner(
         return this.process(artifact as I, thereWereExceptionsOnPreviousSteps)
     }
 }
+
+/**
+ * Whether the failure leaves the reported meta-infos (diagnostics) incomplete: a failed facade produces no artifact for its handlers, and
+ * a crashed handler may be the one which reports them. Assertion failures and failures of handlers which fail by design don't count.
+ */
+private val WrappedException.isCrash: Boolean
+    get() {
+        val failedHandler = when (this) {
+            is WrappedException.FromFacade, is WrappedException.FromGroupingFacade -> return true
+            is WrappedException.FromHandler -> handler
+            is WrappedException.FromGroupingHandler -> handler
+            else -> return false
+        }
+        return cause !is AssertionError && !failedHandler.failsByDesign
+    }

@@ -5,10 +5,6 @@
 
 package org.jetbrains.kotlin.jps.build
 
-import com.intellij.openapi.util.io.FileUtil
-import com.intellij.openapi.util.io.FileUtil.toSystemIndependentName
-import com.intellij.openapi.util.io.FileUtilRt
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.util.io.URLUtil
@@ -50,15 +46,18 @@ import org.jetbrains.kotlin.jps.model.kotlinCompilerArguments
 import org.jetbrains.kotlin.jps.targets.KotlinModuleBuildTarget
 import org.jetbrains.kotlin.load.kotlin.PackagePartClassUtils
 import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.test.MockLibraryUtilExt
+import org.jetbrains.kotlin.test.MockLibraryUtil
 import org.jetbrains.kotlin.test.TestDataAssertions
 import org.jetbrains.kotlin.test.kotlinPathsForDistDirectoryForTests
 import org.jetbrains.kotlin.test.testFramework.KtUsefulTestCase
 import org.jetbrains.kotlin.test.testFramework.KtUsefulTestCase.assertSameElements
 import org.jetbrains.kotlin.test.testFramework.KtUsefulTestCase.assertSameLinesWithFile
 import org.jetbrains.kotlin.test.util.KtTestUtil
+import org.jetbrains.kotlin.utils.FileUtilKt
+import org.jetbrains.kotlin.utils.FileUtilKt.toSystemIndependentName
 import org.jetbrains.kotlin.utils.PathUtil
 import org.jetbrains.kotlin.utils.Printer
+import org.jetbrains.kotlin.utils.StringUtilsKt
 import org.jetbrains.org.objectweb.asm.ClassReader
 import org.jetbrains.org.objectweb.asm.ClassVisitor
 import org.jetbrains.org.objectweb.asm.MethodVisitor
@@ -86,7 +85,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
 
         private fun getMethodsOfClass(classFile: File): Set<String> {
             val result = TreeSet<String>()
-            ClassReader(FileUtil.loadFileBytes(classFile)).accept(object : ClassVisitor(Opcodes.API_VERSION) {
+            ClassReader(classFile.readBytes()).accept(object : ClassVisitor(Opcodes.API_VERSION) {
                 override fun visitMethod(access: Int, name: String, desc: String, signature: String?, exceptions: Array<String>?): MethodVisitor? {
                     result.add(name)
                     return null
@@ -523,7 +522,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
     fun testCircularDependencyWithReferenceToOldVersionLib() {
         initProject(JVM_MOCK_RUNTIME)
 
-        val libraryJar = MockLibraryUtilExt.compileJvmLibraryToJar(workDir.absolutePath + File.separator + "oldModuleLib/src", "module-lib")
+        val libraryJar = MockLibraryUtil.compileJvmLibraryToJar(workDir.absolutePath + File.separator + "oldModuleLib/src", "module-lib")
 
         addDependency(JpsJavaDependencyScope.COMPILE, listOf(findModule("module1"), findModule("module2")), false, "module-lib", libraryJar)
 
@@ -535,7 +534,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
     fun testDependencyToOldKotlinLib() {
         initProject()
 
-        val libraryJar = MockLibraryUtilExt.compileJvmLibraryToJar(workDir.absolutePath + File.separator + "oldModuleLib/src", "module-lib")
+        val libraryJar = MockLibraryUtil.compileJvmLibraryToJar(workDir.absolutePath + File.separator + "oldModuleLib/src", "module-lib")
 
         addDependency(JpsJavaDependencyScope.COMPILE, listOf(findModule("module")), false, "module-lib", libraryJar)
 
@@ -736,7 +735,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
         assertTrue(legacyModesWarning in warnings, "Deprecation of legacy modes is expected: $warnings")
         val warning = warnings.filterNot { it == legacyModesWarning }.single()
 
-        val expectedText = StringUtil.convertLineSeparators(Usage.render(K2JVMCompiler(), K2JVMCompilerArguments()))
+        val expectedText = StringUtilsKt.convertLineSeparators(Usage.render(K2JVMCompiler(), K2JVMCompilerArguments()))
         assertEquals(expectedText, warning)
     }
 
@@ -1116,7 +1115,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
             facet.compilerArguments = K2JVMCompilerArguments()
 
             val libraryName = "module1-1.0-SNAPSHOT"
-            val libraryJar = MockLibraryUtilExt.compileJvmLibraryToJar(workDir.resolve("module1AsLib").absolutePath, libraryName)
+            val libraryJar = MockLibraryUtil.compileJvmLibraryToJar(workDir.resolve("module1AsLib").absolutePath, libraryName)
             val module1Lib = this.workDir.resolve("module1").resolve("build").resolve("libs").resolve("$libraryName.jar")
             Files.createDirectories(module1Lib.parentFile.toPath())
             Files.copy(libraryJar.toPath(), module1Lib.toPath(), StandardCopyOption.REPLACE_EXISTING)
@@ -1204,7 +1203,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
     }
 
     protected fun packagePartClass(moduleName: String, fileName: String, packageClassFqName: String): String {
-        val path = FileUtilRt.toSystemIndependentName(File(workDir, fileName).absolutePath)
+        val path = FileUtilKt.toSystemIndependentName(File(workDir, fileName).absolutePath)
         val fakeVirtualFile = object : LightVirtualFile(path.substringAfterLast('/')) {
             override fun getPath(): String {
                 // strip extra "/" from the beginning
@@ -1227,7 +1226,7 @@ open class KotlinJpsBuildTest : KotlinJpsBuildTestBase() {
         if (tests) {
             testsOut.walk().filterTo(outputFiles) { it.isFile }
         }
-        return outputFiles.map { FileUtilRt.toSystemIndependentName(it.relativeTo(workDir).path) }
+        return outputFiles.map { FileUtilKt.toSystemIndependentName(it.relativeTo(workDir).path) }
     }
 
     private val JpsModule.prodOut: File

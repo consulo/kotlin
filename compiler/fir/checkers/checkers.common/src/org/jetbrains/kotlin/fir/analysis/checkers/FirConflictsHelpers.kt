@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.declaration.isEffectivelyFinal
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOverloadabilityHelper.ContextParameterShadowing.*
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl.Companion.DEFAULT_STATUS_FOR_STATUSLESS_DECLARATIONS
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedCallableDeclarationStatusImpl.Companion.DEFAULT_STATUS_FOR_STATUSLESS_DECLARATIONS
 import org.jetbrains.kotlin.fir.declarations.impl.modifiersRepresentation
 import org.jetbrains.kotlin.fir.declarations.utils.isReplSnippetDeclaration
 import org.jetbrains.kotlin.fir.declarations.utils.isStatic
@@ -34,18 +34,17 @@ import org.jetbrains.kotlin.fir.scopes.processClassifiersByName
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.*
-import org.jetbrains.kotlin.fir.symbols.impl.hasContextParameters
 import org.jetbrains.kotlin.fir.symbols.lazyResolveToPhase
 import org.jetbrains.kotlin.fir.types.*
-import org.jetbrains.kotlin.fir.util.ListMultimap
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.resolve.ReturnValueStatus
+import org.jetbrains.kotlin.utils.ListMultiMap
 import org.jetbrains.kotlin.utils.SmartSet
 
-private fun FirResolvedDeclarationStatus.isAllowedForMainFunction(): Boolean {
+private fun FirResolvedCallableDeclarationStatus.isAllowedForMainFunction(): Boolean {
     val defaultStatusForMain = DEFAULT_STATUS_FOR_STATUSLESS_DECLARATIONS
     if (visibility != defaultStatusForMain.visibility && modality != defaultStatusForMain.modality && effectiveVisibility != defaultStatusForMain.effectiveVisibility) return false
     val cleanedStatus = this.copy(
@@ -593,12 +592,12 @@ private fun FirDeclarationOverloadabilityHelper.getConflictStateWithContextParam
     }
 }
 
-context(context: CheckerContext, reporter: DiagnosticReporter)
 /** Checks for redeclarations of value and type parameters, and local variables. */
+context(context: CheckerContext, reporter: DiagnosticReporter)
 fun checkForLocalRedeclarations(elements: List<FirElement>) {
     if (elements.size <= 1) return
 
-    val multimap = ListMultimap<Name, FirBasedSymbol<*>>()
+    val multimap = ListMultiMap<Name, FirBasedSymbol<*>>()
 
     for (element in elements) {
         val [symbol, name] = when (element) {

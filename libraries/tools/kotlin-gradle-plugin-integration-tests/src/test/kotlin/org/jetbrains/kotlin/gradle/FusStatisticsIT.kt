@@ -24,18 +24,18 @@ import org.jetbrains.kotlin.gradle.dsl.toolchain.wasiadapter.WasiAdapterToolchai
 import org.jetbrains.kotlin.gradle.ecosystem.KotlinEcosystemExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.export.SwiftExportVisibility
 import org.jetbrains.kotlin.gradle.plugin.PropertiesProvider
+import org.jetbrains.kotlin.gradle.targets.wasm.wasiadapter.toolchain.UsesWasiAdapterToolchainService
 import org.jetbrains.kotlin.gradle.targets.wasm.wasiadapter.toolchain.WasiAdapterToolchainMode
 import org.jetbrains.kotlin.gradle.report.BuildReportType
 import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
 import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsTestsLocation
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin
-import org.jetbrains.kotlin.gradle.tasks.nodejs.UsesNodeJsToolchainService
-import org.jetbrains.kotlin.gradle.tasks.wasiadapter.UsesWasiAdapterToolchainService
+import org.jetbrains.kotlin.gradle.targets.web.nodejs.toolchain.UsesNodeJsToolchainService
 import org.jetbrains.kotlin.gradle.testbase.*
 import org.jetbrains.kotlin.gradle.testbase.BuildOptions.IsolatedProjectsMode
-import org.jetbrains.kotlin.gradle.uklibs.applyMultiplatform
-import org.jetbrains.kotlin.gradle.uklibs.include
-import org.jetbrains.kotlin.gradle.uklibs.includeBuild
+import org.jetbrains.kotlin.gradle.testbase.applyMultiplatform
+import org.jetbrains.kotlin.gradle.testbase.include
+import org.jetbrains.kotlin.gradle.testbase.includeBuild
 import org.jetbrains.kotlin.gradle.util.filterBackwardCompatibilityKotlinFusFiles
 import org.jetbrains.kotlin.gradle.util.filterKotlinFusFiles
 import org.jetbrains.kotlin.gradle.util.replaceText
@@ -44,6 +44,7 @@ import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.statistics.metrics.StringAnonymizationPolicy
 import org.jetbrains.kotlin.statistics.metrics.StringListMetrics
 import org.jetbrains.kotlin.test.TestMetadata
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -54,6 +55,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @DisplayName("FUS statistic")
+@MustRunOnChangesInGradle
 class FusStatisticsIT : KGPBaseTest() {
     private val expectedMetrics = arrayOf(
         "OS_TYPE",
@@ -331,35 +333,6 @@ class FusStatisticsIT : KGPBaseTest() {
                 assertFilesCombinedContains(
                     fusFiles,
                     "KSP_GRADLE_PLUGIN_VERSION=2.3.12"
-                )
-            }
-        }
-    }
-
-    @TestMetadata("incrementalMultiproject")
-    @JvmGradlePluginTests
-    @DisplayName("fus metric for jvm feature flags")
-    @GradleTest
-    fun testFusStatisticsForJvmMultiprojectWithFeatureFlags(gradleVersion: GradleVersion) {
-        project(
-            "incrementalMultiproject", gradleVersion,
-        ) {
-            //Collect metrics from BuildMetricsService also
-            validateFusFiles(
-                "compileKotlin",
-                buildAction = BuildActions.build,
-                buildOptions = defaultBuildOptions
-                    .copy(
-                        buildReport = listOf(BuildReportType.FILE),
-                        useFirJvmRunner = true,
-                    ).disableIsolatedProjects(),
-            ) { fusFiles ->
-                assertFilesCombinedContains(
-                    fusFiles,
-                    "CONFIGURATION_IMPLEMENTATION_COUNT=2",
-                    "NUMBER_OF_SUBPROJECTS=2",
-                    "COMPILATIONS_COUNT=2",
-                    "KOTLIN_INCREMENTAL_FIR_RUNNER_ENABLED=true"
                 )
             }
         }
@@ -921,148 +894,7 @@ class FusStatisticsIT : KGPBaseTest() {
 
     // Swift Export enabled only on macOS.
     @OsCondition(supportedOn = [OS.MAC], enabledOnCI = [OS.MAC])
-    @DisplayName("Swift Export - new Swift Export DSL is not configured")
-    @GradleTest
-    @SwiftExportGradlePluginTests
-    fun testNewSwiftExportDslNotConfigured(gradleVersion: GradleVersion) {
-        project("empty", gradleVersion) {
-            plugins {
-                kotlin("multiplatform")
-            }
-            buildScriptInjection {
-                project.applyMultiplatform {
-                    iosArm64()
-                }
-            }
-
-            validateFusDirectory("help") { fusDirectory ->
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_CONFIGURED")
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_MODULE_OPTIONS_OVERRIDES")
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_ACTIVATED")
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_OVERRIDES")
-            }
-        }
-    }
-
-    // Swift Export enabled only on macOS.
-    @OsCondition(supportedOn = [OS.MAC], enabledOnCI = [OS.MAC])
-    @DisplayName("Swift Export - new Swift Export DSL configured")
-    @GradleTest
-    @SwiftExportGradlePluginTests
-    @OptIn(ExperimentalSwiftExportDsl::class)
-    fun testNewSwiftExportDslConfigured(gradleVersion: GradleVersion) {
-        project("empty", gradleVersion) {
-            plugins {
-                kotlin("multiplatform")
-            }
-            buildScriptInjection {
-                project.applyMultiplatform {
-                    iosArm64()
-                }
-                export.swift {
-                }
-            }
-
-            validateFusDirectory("help") { fusDirectory ->
-                fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_CONFIGURED", listOf("true")
-                )
-
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_MODULE_OPTIONS_OVERRIDES")
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_ACTIVATED")
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_OVERRIDES")
-            }
-        }
-    }
-
-    // Swift Export enabled only on macOS.
-    @OsCondition(supportedOn = [OS.MAC], enabledOnCI = [OS.MAC])
-    @DisplayName("Swift Export - overridden module options are reported")
-    @GradleTest
-    @SwiftExportGradlePluginTests
-    @OptIn(ExperimentalSwiftExportDsl::class)
-    fun testSwiftExportDslModuleOptionsOverridesIsReported(gradleVersion: GradleVersion) {
-        project("empty", gradleVersion) {
-            plugins {
-                kotlin("multiplatform")
-            }
-            buildScriptInjection {
-                project.applyMultiplatform {
-                    iosArm64()
-                }
-                export.swift {
-                    moduleName.set("Shared")
-                    rootPackage.set("com.example")
-                }
-            }
-
-            validateFusDirectory("help") { fusDirectory ->
-                fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_CONFIGURED", listOf("true")
-                )
-                fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_MODULE_OPTIONS_OVERRIDES", listOf("moduleName", "rootPackage")
-                )
-
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_ACTIVATED")
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_OVERRIDES")
-            }
-        }
-    }
-
-    // Swift Export enabled only on macOS.
-    @OsCondition(supportedOn = [OS.MAC], enabledOnCI = [OS.MAC])
-    @DisplayName("Swift Export - Xcode integration activation is reported")
-    @GradleTest
-    @SwiftExportGradlePluginTests
-    @OptIn(ExperimentalSwiftExportDsl::class)
-    fun testSwiftExportDslXcodeIntegrationActivationIsReported(gradleVersion: GradleVersion) {
-        project("empty", gradleVersion) {
-            plugins {
-                kotlin("multiplatform")
-            }
-            settingsBuildScriptInjection {
-                settings.rootProject.name = "shared"
-            }
-            buildScriptInjection {
-                project.applyMultiplatform {
-                    iosArm64()
-                }
-                export.swift {
-                    moduleName.set("Shared")
-                    xcodeIntegration()
-                }
-            }
-
-            val subproject = project("empty", gradleVersion) {
-                buildScriptInjection {
-                    project.applyMultiplatform {
-                        iosArm64()
-                    }
-                }
-            }
-
-            include(subproject, "sub")
-
-            validateFusDirectory("help") { fusDirectory ->
-                fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_CONFIGURED", listOf("true")
-                )
-                fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_MODULE_OPTIONS_OVERRIDES", listOf("moduleName")
-                )
-                fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_XCODE_INTEGRATION_ACTIVATED", listOf("true")
-                )
-
-                fusDirectory.assertFusReportDoesNotContain("SWIFT_EXPORT_DSL_XCODE_INTEGRATION_OVERRIDES")
-            }
-        }
-    }
-
-    // Swift Export enabled only on macOS.
-    @OsCondition(supportedOn = [OS.MAC], enabledOnCI = [OS.MAC])
-    @DisplayName("Swift Export - overridden Xcode integration options are reported")
+    @DisplayName("Swift Export - every export DSL metric value reaches the FUS report")
     @GradleTest
     @SwiftExportGradlePluginTests
     @OptIn(ExperimentalSwiftExportDsl::class)
@@ -1080,6 +912,7 @@ class FusStatisticsIT : KGPBaseTest() {
                 }
                 export.swift {
                     moduleName.set("Shared")
+                    rootPackage.set("com.example")
                     xcodeIntegration {
                         settings.put("key", "value")
                         configure(project.dependencies.project(mapOf("path" to ":sub"))) {
@@ -1109,7 +942,7 @@ class FusStatisticsIT : KGPBaseTest() {
                     "SWIFT_EXPORT_DSL_CONFIGURED", listOf("true")
                 )
                 fusDirectory.assertFusReportContainsMetricWithValues(
-                    "SWIFT_EXPORT_DSL_MODULE_OPTIONS_OVERRIDES", listOf("moduleName")
+                    "SWIFT_EXPORT_DSL_MODULE_OPTIONS_OVERRIDES", listOf("moduleName", "rootPackage")
                 )
                 fusDirectory.assertFusReportContainsMetricWithValues(
                     "SWIFT_EXPORT_DSL_XCODE_INTEGRATION_ACTIVATED", listOf("true")
@@ -1394,6 +1227,41 @@ class FusStatisticsIT : KGPBaseTest() {
             validateFusDirectory(
                 "help",
                 buildAction = BuildActions.build,
+            )
+        }
+    }
+
+    @DisplayName("KT-91219: FUS should not break project configuration for included build with JS browser test runners")
+    @GradleTest
+    @JsGradlePluginTests
+    @OptIn(ExperimentalJsTestDsl::class)
+    fun testProjectConfigurationWithJsBrowserTestRunners(gradleVersion: GradleVersion) {
+        project(
+            "empty",
+            gradleVersion,
+            // KT-75899 Support Gradle Project Isolation in KGP JS & Wasm
+            buildOptions = defaultBuildOptions.disableIsolatedProjectsBecauseOfJsAndWasmKT75899(),
+        ) {
+            val included = project("empty", gradleVersion) {
+                plugins {
+                    kotlin("multiplatform")
+                }
+                buildScriptInjection {
+                    project.applyMultiplatform {
+                        js().browser {
+                            test.apply {
+                                chromium()
+                            }
+                        }
+                    }
+                }
+            }
+            includeBuild(included)
+
+            validateFusDirectory(
+                "help",
+                buildAction = BuildActions.build,
+                buildAssertions = { assertConfigurationCacheStored() },
             )
         }
     }

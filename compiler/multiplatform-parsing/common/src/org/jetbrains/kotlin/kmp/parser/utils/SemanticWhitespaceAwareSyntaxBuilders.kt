@@ -10,7 +10,7 @@ import com.intellij.platform.syntax.element.SyntaxTokenTypes
 import com.intellij.platform.syntax.parser.SyntaxTreeBuilder
 import com.intellij.platform.syntax.syntaxElementTypeSetOf
 import com.intellij.platform.syntax.util.parser.SyntaxTreeBuilderAdapter
-import org.jetbrains.kotlin.kmp.lexer.KtTokens
+import org.jetbrains.kotlin.kmp.KotlinSyntaxElementTypes
 import org.jetbrains.kotlin.kmp.utils.Stack
 
 internal interface SemanticWhitespaceAwareSyntaxBuilder : SyntaxTreeBuilder {
@@ -23,22 +23,46 @@ internal interface SemanticWhitespaceAwareSyntaxBuilder : SyntaxTreeBuilder {
     fun enableJoiningComplexTokens()
     fun disableJoiningComplexTokens()
 
+    /**
+     * Returns whether the modifier list at the current offset is remembered. The parser remembers the modifier lists that had
+     * a context parameter list and were followed by a class, interface or object in both of their parses. A rollback doesn't
+     * make the builder forget a list, so that the next parse of it starts with its context parameter lists as errors,
+     * see `KotlinParsing.doParseModifierList`.
+     */
+    fun atRememberedClassModifierList(): Boolean
+    fun rememberClassModifierList(startOffset: Int)
+    fun forgetClassModifierList(startOffset: Int)
+
     override fun isWhitespaceOrComment(elementType: SyntaxElementType): Boolean
 }
 
 internal class SemanticWhitespaceAwareSyntaxBuilderImpl(val delegate: SyntaxTreeBuilder) : SyntaxTreeBuilderAdapter(delegate),
     SemanticWhitespaceAwareSyntaxBuilder {
     companion object {
-        private val complexTokens = syntaxElementTypeSetOf(KtTokens.SAFE_ACCESS, KtTokens.ERROR_SAFE_ACCESS, KtTokens.ELVIS, KtTokens.EXCLEXCL)
+        private val complexTokens = syntaxElementTypeSetOf(KotlinSyntaxElementTypes.SAFE_ACCESS, KotlinSyntaxElementTypes.ERROR_SAFE_ACCESS, KotlinSyntaxElementTypes.ELVIS, KotlinSyntaxElementTypes.EXCLEXCL)
         private val newlineBeforeCurrentTokenIgnoredSet =
-            syntaxElementTypeSetOf(KtTokens.BLOCK_COMMENT, KtTokens.DOC_COMMENT, KtTokens.EOL_COMMENT, KtTokens.SHEBANG_COMMENT)
+            syntaxElementTypeSetOf(KotlinSyntaxElementTypes.BLOCK_COMMENT, KotlinSyntaxElementTypes.DOC_COMMENT, KotlinSyntaxElementTypes.EOL_COMMENT, KotlinSyntaxElementTypes.SHEBANG_COMMENT)
     }
 
     private val joinComplexTokensStack = Stack<Boolean>().apply { push(true) }
     private val newlinesEnabledStack = Stack<Boolean>().apply { push(true) }
+    private var rememberedClassModifierLists: MutableSet<Int>? = null
 
     override fun isWhitespaceOrComment(elementType: SyntaxElementType): Boolean {
         return delegate.isWhitespaceOrComment(elementType)
+    }
+
+    override fun atRememberedClassModifierList(): Boolean {
+        return rememberedClassModifierLists?.contains(currentOffset) == true
+    }
+
+    override fun rememberClassModifierList(startOffset: Int) {
+        val startOffsets = rememberedClassModifierLists ?: mutableSetOf<Int>().also { rememberedClassModifierLists = it }
+        startOffsets.add(startOffset)
+    }
+
+    override fun forgetClassModifierList(startOffset: Int) {
+        rememberedClassModifierLists?.remove(startOffset)
     }
 
     override fun newlineBeforeCurrentToken(): Boolean {
@@ -110,16 +134,16 @@ internal class SemanticWhitespaceAwareSyntaxBuilderImpl(val delegate: SyntaxTree
         }
 
     private fun getJoinedTokenType(rawTokenType: SyntaxElementType?, rawLookupSteps: Int): SyntaxElementType? {
-        if (rawTokenType === KtTokens.QUEST) {
+        if (rawTokenType === KotlinSyntaxElementTypes.QUEST) {
             val nextRawToken = rawLookup(rawLookupSteps)
-            if (nextRawToken === KtTokens.DOT) return KtTokens.SAFE_ACCESS
-            if (nextRawToken === KtTokens.COLON) return KtTokens.ELVIS
-        } else if (rawTokenType === KtTokens.OR) {
+            if (nextRawToken === KotlinSyntaxElementTypes.DOT) return KotlinSyntaxElementTypes.SAFE_ACCESS
+            if (nextRawToken === KotlinSyntaxElementTypes.COLON) return KotlinSyntaxElementTypes.ELVIS
+        } else if (rawTokenType === KotlinSyntaxElementTypes.OR) {
             val nextRawToken = rawLookup(rawLookupSteps)
-            if (nextRawToken === KtTokens.DOT) return KtTokens.ERROR_SAFE_ACCESS
-        } else if (rawTokenType === KtTokens.EXCL) {
+            if (nextRawToken === KotlinSyntaxElementTypes.DOT) return KotlinSyntaxElementTypes.ERROR_SAFE_ACCESS
+        } else if (rawTokenType === KotlinSyntaxElementTypes.EXCL) {
             val nextRawToken = rawLookup(rawLookupSteps)
-            if (nextRawToken === KtTokens.EXCL) return KtTokens.EXCLEXCL
+            if (nextRawToken === KotlinSyntaxElementTypes.EXCL) return KotlinSyntaxElementTypes.EXCLEXCL
         }
         return rawTokenType
     }
@@ -145,9 +169,9 @@ internal class SemanticWhitespaceAwareSyntaxBuilderImpl(val delegate: SyntaxTree
             if (!joinComplexTokens()) return super.tokenText
             val tokenType = tokenType
             if (complexTokens.contains(tokenType)) {
-                if (tokenType === KtTokens.ELVIS) return "?:"
-                if (tokenType === KtTokens.SAFE_ACCESS) return "?."
-                if (tokenType === KtTokens.ERROR_SAFE_ACCESS) return "|."
+                if (tokenType === KotlinSyntaxElementTypes.ELVIS) return "?:"
+                if (tokenType === KotlinSyntaxElementTypes.SAFE_ACCESS) return "?."
+                if (tokenType === KotlinSyntaxElementTypes.ERROR_SAFE_ACCESS) return "|."
             }
             return super.tokenText
         }

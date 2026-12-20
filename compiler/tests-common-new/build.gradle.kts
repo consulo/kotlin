@@ -16,6 +16,7 @@ dependencies {
     testFixturesApi(project(":compiler:cli"))
     testFixturesApi(project(":compiler:ir.backend.native"))
 
+    testFixturesImplementation(project(":core:language.targets.common"))
     testFixturesImplementation(project(":core:language.targets.jvm"))
     testFixturesImplementation(project(":compiler:config.jvm"))
     testFixturesImplementation(project(":compiler:frontend.common-psi"))
@@ -23,6 +24,7 @@ dependencies {
     testFixturesImplementation(project(":compiler:ir.serialization.native"))
     testFixturesImplementation(project(":compiler:backend.jvm.entrypoint"))
     testFixturesImplementation(project(":compiler:backend.jvm.lower"))
+    testFixturesImplementation(testFixtures(project(":analysis:test-data-manager")))
     testFixturesImplementation(project(":kotlin-util-klib-abi"))
     testFixturesImplementation(project(":kotlin-util-klib-metadata"))
     testFixturesImplementation(project(":wasm:wasm.frontend"))

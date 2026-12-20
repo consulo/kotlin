@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.buildtools.api.internal.wrappers.KotlinWrapperPre2_5
 import org.jetbrains.kotlin.buildtools.api.internal.wrappers.KotlinWrapperPre2_5_20
 import org.jetbrains.kotlin.buildtools.api.js.JsPlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.konan.NativePlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain
 import java.net.URLClassLoader
 import java.nio.file.Path
@@ -32,6 +33,7 @@ import kotlin.contracts.contract
  * - [JvmPlatformToolchain] for Kotlin/JVM compilation
  * - [WasmPlatformToolchain] for Kotlin/Wasm compilation
  * - [JsPlatformToolchain] for Kotlin/JS compilation
+ * - [NativePlatformToolchain] for Kotlin/Native compilation
  * - [AbiValidationToolchain] for ABI validation
  * - [CriToolchain] for Compiler Reference Index operations
  *
@@ -71,6 +73,7 @@ public interface KotlinToolchains {
      *
      * The implementation may return the same instance of a `Toolchain` for subsequent calls.
      *
+     * @throws UnsupportedToolchainException if the loaded implementation does not provide a toolchain of the given [type]
      * @see JvmPlatformToolchain
      */
     public fun <T : Toolchain> getToolchain(type: Class<T>): T
@@ -228,6 +231,7 @@ public interface KotlinToolchains {
  *
  * The implementation may return the same instance of a `Toolchain` for subsequent calls.
  *
+ * @throws UnsupportedToolchainException if the loaded implementation does not provide a toolchain of the given type [T]
  * @see JvmPlatformToolchain
  */
 @ExperimentalBuildToolsApi

@@ -65,6 +65,18 @@ public class JsSymbolLightClassesByFqNameForLibraryTestGenerated extends Abstrac
   }
 
   @Test
+  @TestMetadata("AnnotationClassWithEmptyTarget.kt")
+  public void testAnnotationClassWithEmptyTarget() {
+    run("AnnotationClassWithEmptyTarget.kt");
+  }
+
+  @Test
+  @TestMetadata("AnnotationClassWithOmittedTarget.kt")
+  public void testAnnotationClassWithOmittedTarget() {
+    run("AnnotationClassWithOmittedTarget.kt");
+  }
+
+  @Test
   @TestMetadata("AnnotationJavaRepeatable.kt")
   public void testAnnotationJavaRepeatable() {
     run("AnnotationJavaRepeatable.kt");
@@ -92,6 +104,12 @@ public class JsSymbolLightClassesByFqNameForLibraryTestGenerated extends Abstrac
   @TestMetadata("AnnotationRepeatable.kt")
   public void testAnnotationRepeatable() {
     run("AnnotationRepeatable.kt");
+  }
+
+  @Test
+  @TestMetadata("AnnotationWithOmittedVarargArgument.kt")
+  public void testAnnotationWithOmittedVarargArgument() {
+    run("AnnotationWithOmittedVarargArgument.kt");
   }
 
   @Test
@@ -224,6 +242,12 @@ public class JsSymbolLightClassesByFqNameForLibraryTestGenerated extends Abstrac
   @TestMetadata("Deprecated.kt")
   public void testDeprecated() {
     run("Deprecated.kt");
+  }
+
+  @Test
+  @TestMetadata("DeprecatedConstructorWithDefaultValues.kt")
+  public void testDeprecatedConstructorWithDefaultValues() {
+    run("DeprecatedConstructorWithDefaultValues.kt");
   }
 
   @Test

@@ -10,11 +10,13 @@ import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.analysis.api.KaIdeApi
 import org.jetbrains.kotlin.analysis.api.KaImplementationDetail
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.fir.KaFirSessionBoundOwner
 import org.jetbrains.kotlin.analysis.api.impl.base.util.withKaModuleEntry
 import org.jetbrains.kotlin.analysis.api.internals.KaInternals
-import org.jetbrains.kotlin.analysis.api.lifetime.withValidityAssertion
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.kaModule
+import org.jetbrains.kotlin.analysis.api.session.canBeAnalysed
+import org.jetbrains.kotlin.analysis.api.session.useSiteModule
 import org.jetbrains.kotlin.utils.exceptions.KotlinIllegalArgumentExceptionWithAttachments
 import org.jetbrains.kotlin.utils.exceptions.buildAttachment
 import org.jetbrains.kotlin.utils.exceptions.withPsiEntry
@@ -51,9 +53,10 @@ class KaFirIllegalPsiException private constructor(
 
     @KaImplementationDetail
     companion object {
-        fun create(session: KaSession, psi: PsiElement): KaFirIllegalPsiException = with(session) {
+        context(session: KaSession)
+        fun create(psi: PsiElement): KaFirIllegalPsiException {
             val psiModule = psi.kaModule
-            KaFirIllegalPsiException(useSiteModule, psiModule, psi)
+            return KaFirIllegalPsiException(useSiteModule, psiModule, psi)
         }
 
         /**
@@ -78,59 +81,20 @@ class KaFirIllegalPsiException private constructor(
 private val allowIllegalPsiAccess = ThreadLocal.withInitial { false }
 
 /**
- * **Important**: this function has to be guarded by [withValidityAssertion]
+ * **Important**: this function has to be guarded by [entryPointImplementation][org.jetbrains.kotlin.analysis.api.fir.entryPointImplementation]
  */
-context(component: KaFirSessionComponent)
+context(owner: KaFirSessionBoundOwner)
 internal fun PsiElement.checkValidity() {
-    val session: KaSession = component.analysisSession
+    val session: KaSession = owner.analysisSession
     val canBeAnalyzed = if (session is KaInternals) {
         session.analysisScopeProvider.canBeAnalysedImpl(this)
     } else {
         // This `else` branch is a temporal workaround for the swift-export which creates its own KaSession implementation
         // It has to be removed after the swift-export dropped this API violation
-        with(session) {
-            canBeAnalysed()
-        }
+        canBeAnalysed(session = session)
     }
 
     if (!canBeAnalyzed && Registry.`is`("kotlin.analysis.validate.psi.input", true) && !allowIllegalPsiAccess.get()) {
-        throw KaFirIllegalPsiException.create(session, this)
+        throw KaFirIllegalPsiException.create(this, session = session)
     }
-}
-
-@JvmName("withPsiValidityAssertionAsReceiver")
-context(component: KaFirSessionComponent)
-internal inline fun <R> PsiElement?.withPsiValidityAssertion(builder: () -> R): R = component.withValidityAssertion {
-    this?.checkValidity()
-    builder()
-}
-
-context(component: KaFirSessionComponent)
-internal inline fun <R> withPsiValidityAssertion(
-    element: PsiElement?,
-    builder: () -> R,
-): R = element.withPsiValidityAssertion(builder)
-
-context(component: KaFirSessionComponent)
-internal inline fun <R> withPsiValidityAssertion(
-    vararg elements: PsiElement?,
-    builder: () -> R,
-): R = component.withValidityAssertion {
-    for (element in elements) {
-        element?.checkValidity()
-    }
-
-    builder()
-}
-
-context(component: KaFirSessionComponent)
-internal inline fun <R> withPsiValidityAssertion(
-    elements: Iterable<PsiElement?>,
-    builder: () -> R,
-): R = component.withValidityAssertion {
-    for (element in elements) {
-        element?.checkValidity()
-    }
-
-    builder()
 }

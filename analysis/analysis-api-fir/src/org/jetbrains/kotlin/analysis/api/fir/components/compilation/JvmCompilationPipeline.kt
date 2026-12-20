@@ -10,8 +10,8 @@ import org.jetbrains.kotlin.analysis.api.compilation.KaCompilationResult
 import org.jetbrains.kotlin.analysis.api.compilation.KaCompilationTarget
 import org.jetbrains.kotlin.analysis.api.compilation.KaCompilerFacilityModuleActualizer
 import org.jetbrains.kotlin.analysis.api.compile.KaCodeFragmentCapturedValue
+import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.compilation.KaFirCompilationOptions
-import org.jetbrains.kotlin.analysis.api.fir.components.KaFirSessionComponent
 import org.jetbrains.kotlin.analysis.api.fir.components.project
 import org.jetbrains.kotlin.analysis.api.fir.utils.KaFirCompiledFileForOutputFile
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KotlinCompilerPluginsProvider
@@ -54,9 +54,10 @@ import org.jetbrains.kotlin.ir.descriptors.IrBasedVariableDescriptor
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.util.classId
+import org.jetbrains.kotlin.load.kotlin.VirtualFileFinder
 import org.jetbrains.kotlin.utils.addIfNotNull
 
-context(component: KaFirSessionComponent)
+context(analysisSession: KaFirSession)
 internal fun runJvmIrCodeGen(
     chunk: CompilationChunk,
     fir2IrResult: Fir2IrActualizedResult,
@@ -85,8 +86,7 @@ internal fun runJvmIrCodeGen(
     )
 
     val generationState = GenerationState(
-        project,
-        fir2IrResult.irModuleFragment.descriptor,
+        VirtualFileFinder.getInstance(project),
         configuration,
         classBuilderFactory,
         jvmBackendClassResolver = FirJvmBackendClassResolver(fir2IrResult.components),
@@ -104,14 +104,14 @@ internal fun runJvmIrCodeGen(
         FirJvmBackendExtension(fir2IrResult.components, null),
         fir2IrResult.pluginContext,
     )
-    codegenFactory.generateModule(generationState, backendInput)
+    val backendOutput = codegenFactory.generateModule(generationState, backendInput)
 
     fun isMatchingRelativeClassPath(path: String): Boolean {
         val className = path.takeIf { it.endsWith(".class", ignoreCase = true) }?.dropLast(".class".length) ?: return false
         return className in matchingClassNames || matchingClassNames.any { className.startsWith("$it$") }
     }
 
-    val compiledFiles = generationState.factory.asList()
+    val compiledFiles = backendOutput.classFileFactory.asList()
         .filter { isMatchingRelativeClassPath(it.relativePath) }
         .map(::KaFirCompiledFileForOutputFile)
 
@@ -119,7 +119,7 @@ internal fun runJvmIrCodeGen(
         if (codeFragmentMappings != null) {
             addAll(codeFragmentMappings.capturedValues)
         }
-        for ([_, _, descriptor] in generationState.newFragmentCaptureParameters) {
+        for ([_, _, descriptor] in backendOutput.newFragmentCaptureParameters) {
             if (descriptor is IrBasedDeclarationDescriptor<*>) {
                 addIfNotNull(computeAdditionalCodeFragmentMapping(descriptor))
             }
@@ -134,7 +134,7 @@ internal fun runJvmIrCodeGen(
     )
 }
 
-context(component: KaFirSessionComponent)
+context(analysisSession: KaFirSession)
 internal fun getIrGenerationExtensions(module: KaModule): List<IrGenerationExtension> {
     val projectExtensions = project.extensionArea
         .getExtensionPoint<IrGenerationExtension>(IrGenerationExtension.name)
@@ -146,7 +146,7 @@ internal fun getIrGenerationExtensions(module: KaModule): List<IrGenerationExten
     }
 
     val moduleExtensions = KotlinCompilerPluginsProvider.getInstance(project)
-        ?.getRegisteredExtensions(unwrappedModule, IrGenerationExtension)
+        ?.getRegisteredExtensions(unwrappedModule, IrGenerationExtension::class.java)
         .orEmpty()
 
     return moduleExtensions + projectExtensions

@@ -4,17 +4,13 @@
 
 package translators
 
-import org.jetbrains.dokka.DokkaConfiguration
-import org.jetbrains.dokka.DokkaConfiguration.Visibility
 import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.links.PointingToDeclaration
 import org.jetbrains.dokka.model.*
-import org.jetbrains.dokka.model.Nullable
 import org.jetbrains.dokka.model.doc.*
-import utils.OnlyJavaPsi
-import utils.OnlyJavaSymbols
+import org.jetbrains.kotlin.documentation.KdVisibility
 import kotlin.test.*
 
 class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
@@ -388,7 +384,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
 //        }
 //    }
 
-    @OnlyJavaPsi("synthetic: #4250 AA generate an extra synthetic property `a: String` with the getter String getA()")
+    @Ignore("synthetic: #4250 AA generate an extra synthetic property `a: String` with the getter String getA()")
     @Test
     fun `should preserve regular functions that are named like getters, but are not getters`() {
         testInline(
@@ -446,7 +442,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 val setter = property.setter
                 assertNotNull(setter)
                 assertEquals(1, setter.parameters.size)
-                assertEquals(PrimitiveJavaType("int"), setter.parameters[0].type)
+                assertEquals(GenericTypeConstructor(DRI("kotlin", "Int"), emptyList()), setter.parameters[0].type)
 
                 val regularSetterFunctions = testClass.functions.filter { it.name == "setA" }
                 assertEquals(4, regularSetterFunctions.size)
@@ -560,18 +556,17 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
     }
 
 
-    @OnlyJavaPsi("synthetic: #4250 AA's synthetic Java property is treated as Public (incorrectly)")
+    @Ignore("synthetic: #4250 AA's synthetic Java property is treated as Public (incorrectly)")
     @Test
     fun `should not associate accessors with field because field is public api`() {
         val configuration = dokkaConfiguration {
             sourceSets {
                 sourceSet {
                     sourceRoots = listOf("src/")
-                    documentedVisibilities = setOf(
-                        DokkaConfiguration.Visibility.PUBLIC,
-                        DokkaConfiguration.Visibility.PROTECTED
-                    )
                 }
+            }
+            filters {
+                visibilities = setOf(KdVisibility.PUBLIC, KdVisibility.PROTECTED)
             }
         }
         testInline(
@@ -590,7 +585,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 val testedClass = module.packages.single().classlikes.single { it.name == "A" }
 
                 val property = testedClass.properties.single { it.name == "a" }
-                assertEquals(JavaVisibility.Protected, property.visibility.values.single())
+                assertEquals(KdVisibility.PROTECTED, property.visibility.values.single())
                 assertNull(property.getter)
                 assertNull(property.setter)
 
@@ -717,13 +712,16 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
             configuration
         ) {
             documentablesMergingStage = { module ->
-                val expectedType = GenericTypeConstructor(
+                // Java types are platform types: `JavaEnum!` and `Array<(out) JavaEnum!>!`
+                val enumType = GenericTypeConstructor(
                     dri = DRI(packageName = "test", classNames = "JavaEnum", target = PointingToDeclaration),
                     projections = emptyList()
                 )
-                val expectedArrayType = GenericTypeConstructor(
-                    dri = DRI("kotlin", "Array", target = PointingToDeclaration),
-                    projections = listOf(Invariance(expectedType))
+                val expectedType = FlexibleType(enumType, Nullable(enumType))
+                val arrayDri = DRI("kotlin", "Array", target = PointingToDeclaration)
+                val expectedArrayType = FlexibleType(
+                    lowerBound = GenericTypeConstructor(arrayDri, listOf(Invariance(expectedType))),
+                    upperBound = Nullable(GenericTypeConstructor(arrayDri, listOf(Covariance(expectedType)))),
                 )
 
                 val classWithEnumUsage = module.packages.single().classlikes.single { it.name == "ContainingEnumType" }
@@ -812,7 +810,6 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
         }
     }
 
-    @OnlyJavaPsi("type-mapping: in the inherited `valueOf`, kotlin.String instead of java.lang.String in parameters")
     @Test
     fun `should have documentation for synthetic Enum valueOf functions`() {
         testInline(
@@ -889,7 +886,8 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 assertEquals(expectedValueOfType, valueOfFunction.type)
 
                 val valueOfParamDRI = (valueOfFunction.parameters.single().type as GenericTypeConstructor).dri
-                assertEquals(DRI(packageName = "java.lang", classNames = "String"), valueOfParamDRI)
+                // Symbols analysis maps the java.lang.String parameter of the synthetic valueOf to kotlin.String
+                assertEquals(DRI(packageName = "kotlin", classNames = "String"), valueOfParamDRI)
             }
         }
     }
@@ -913,7 +911,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                     testedClass.constructors.first().parameters.isEmpty(),
                     "Expect default constructor doesn't have params"
                 )
-                assertEquals(JavaVisibility.Public, testedClass.constructors.first().visibility())
+                assertEquals(KdVisibility.PUBLIC, testedClass.constructors.first().visibility())
             }
         }
     }
@@ -924,8 +922,10 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
             sourceSets {
                 sourceSet {
                     sourceRoots = listOf("src/main/java")
-                    documentedVisibilities = setOf(Visibility.PUBLIC, Visibility.PACKAGE)
                 }
+            }
+            filters {
+                visibilities = setOf(KdVisibility.PUBLIC, KdVisibility.PACKAGE_PRIVATE)
             }
         }
 
@@ -942,7 +942,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 val testedClass = module.findClasslike(packageName = "test", "A") as DClass
 
                 assertEquals(1, testedClass.constructors.size, "Expect 1 default constructor")
-                assertEquals(JavaVisibility.Default, testedClass.constructors.first().visibility())
+                assertEquals(KdVisibility.PACKAGE_PRIVATE, testedClass.constructors.first().visibility())
             }
         }
     }
@@ -953,8 +953,10 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
             sourceSets {
                 sourceSet {
                     sourceRoots = listOf("src/main/java")
-                    documentedVisibilities = setOf(Visibility.PUBLIC, Visibility.PRIVATE)
                 }
+            }
+            filters {
+                visibilities = setOf(KdVisibility.PUBLIC, KdVisibility.PRIVATE)
             }
         }
 
@@ -973,7 +975,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 val testedClass = parentClass.classlikes.single { it.name == "PrivateNested" } as DClass
 
                 assertEquals(1, testedClass.constructors.size, "Expect 1 default constructor")
-                assertEquals(JavaVisibility.Private, testedClass.constructors.first().visibility())
+                assertEquals(KdVisibility.PRIVATE, testedClass.constructors.first().visibility())
             }
         }
     }
@@ -984,8 +986,10 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
             sourceSets {
                 sourceSet {
                     sourceRoots = listOf("src/main/java")
-                    documentedVisibilities = setOf(Visibility.PUBLIC, Visibility.PRIVATE)
                 }
+            }
+            filters {
+                visibilities = setOf(KdVisibility.PUBLIC, KdVisibility.PRIVATE)
             }
         }
 
@@ -1003,7 +1007,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 val testedClass = module.findClasslike(packageName = "test", "A") as DClass
 
                 assertEquals(1, testedClass.constructors.size, "Expect 1 declared constructor")
-                assertEquals(JavaVisibility.Private, testedClass.constructors.first().visibility())
+                assertEquals(KdVisibility.PRIVATE, testedClass.constructors.first().visibility())
             }
         }
     }

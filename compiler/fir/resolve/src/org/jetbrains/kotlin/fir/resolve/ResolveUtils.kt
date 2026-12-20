@@ -46,6 +46,7 @@ import org.jetbrains.kotlin.fir.types.*
 import org.jetbrains.kotlin.fir.types.builder.buildErrorTypeRef
 import org.jetbrains.kotlin.fir.types.builder.buildResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.builder.buildTypeProjectionWithVariance
+import org.jetbrains.kotlin.fir.types.isSubtypeOf
 import org.jetbrains.kotlin.fir.utils.exceptions.withFirEntry
 import org.jetbrains.kotlin.fir.visitors.FirTransformer
 import org.jetbrains.kotlin.name.ClassId
@@ -410,8 +411,11 @@ fun FirResolvedQualifier.markNotUsedAsExpression() {
 }
 
 fun FirResolvedQualifier.isUsedAsExpressionReceiverIn(candidate: Candidate): Boolean {
-    return candidate.dispatchReceiverExpression()?.unwrapSmartcastExpression() == this && (candidate.symbol as? FirCallableSymbol)?.isStatic != true ||
-            candidate.chosenExtensionReceiverExpression()?.unwrapSmartcastExpression() == this
+    if ((candidate.symbol as? FirCallableSymbol)?.isStatic == true) return false
+
+    val unwrappedDispatchReceiver = candidate.dispatchReceiverExpression()?.unwrapSmartcastExpression()
+    val unwrappedExtensionReceiver = candidate.chosenExtensionReceiverExpression()?.unwrapSmartcastExpression()
+    return unwrappedDispatchReceiver == this || unwrappedExtensionReceiver == this
 }
 
 internal fun FirRegularClassSymbol.toImplicitResolvedQualifierReceiver(
@@ -541,7 +545,27 @@ fun BodyResolveComponents.transformExpressionUsingSmartcastInfo(
     val allUpperTypes = if (originalType !is ConeStubType) smartcastStatement.upperTypes + originalType else smartcastStatement.upperTypes
 
     val intersectedUpperType = when {
-        allUpperTypes.any { it !is ConeDynamicType } -> ConeTypeIntersector.intersectTypes(session.typeContext, allUpperTypes)
+        allUpperTypes.any { it !is ConeDynamicType } -> {
+            val lowerTypes by lazy(NONE) {
+                smartcastStatement.lowerTypes.mapNotNull {
+                    when (it) {
+                        is Cone -> it.type
+                        is Symbol -> (it.symbol as? FirClassLikeSymbol)?.defaultType()
+                        is BooleanLiteral -> null
+                    }
+                }
+            }
+
+            val lowerAndUpperStabilityMatch = smartcastStatement.lowerTypesStability == smartcastStatement.upperTypesStability
+
+            ConeTypeIntersector.intersectTypes(session.typeContext, allUpperTypes.map {
+                if (it is ConeUnionType && lowerAndUpperStabilityMatch && lowerTypes.isNotEmpty()) {
+                    it.subtract(lowerTypes)
+                } else {
+                    it
+                }
+            })
+        }
         else -> null
     }.takeUnless {
         it == originalType && it !is ConeDynamicType
@@ -604,6 +628,19 @@ fun BodyResolveComponents.transformExpressionUsingSmartcastInfo(
     }
 }
 
+context(holder: SessionHolder)
+fun ConeUnionType.subtract(lowerTypes: List<ConeKotlinType>): ConeKotlinType {
+    return ConeTypeUnionizer.unionize(
+        ([nonErrorComponent()] + errorComponents()).filterNot { type ->
+            // We take the upper bound so that `Nothing! | E1 | E2 - E1 != E2`.
+            val upperBoundIfFlexible = type.upperBoundIfFlexible()
+            lowerTypes.any { upperBoundIfFlexible.isSubtypeOf(it) }
+        },
+        attributes,
+        holder.session.typeContext,
+    )
+}
+
 fun BodyResolveComponents.transformExpressionUsingSmartcastInfo(expression: FirExpression): FirExpression {
     val smartcastStatement = dataFlowAnalyzer.getTypeUsingSmartcastInfo(expression) ?: return expression
     return transformExpressionUsingSmartcastInfo(expression, smartcastStatement)
@@ -627,9 +664,9 @@ fun FirCheckedSafeCallSubject.propagateTypeFromOriginalReceiver(
     val safeReceiverType = when (kind) {
         NullSafe -> receiverType.makeConeTypeDefinitelyNotNullOrNotNull(session.typeContext)
         ErrorSafe -> if (receiverType is ConeUnionType) {
-            // Mostly an optimization, though it also behaves differently if primaryType is Nothing
+            // Mostly an optimization, though it also behaves differently if the union has only error components
             // until we teach ConeTypeIntersector to handle unions.
-            receiverType.primaryType
+            receiverType.nonErrorComponent(session)
         } else {
             ConeTypeIntersector.intersectTypes(session.typeContext, [receiverType, StandardTypes.NullableNonError])
         }
@@ -651,8 +688,10 @@ fun FirSafeCallExpression.propagateTypeFromQualifiedAccessAfterNullCheck(
             when (kind) {
                 NullSafe -> type.withNullability(nullable = true, session.typeContext)
                 ErrorSafe -> {
-                    val richErrors = receiver.resolvedType.unionSuperTypeOrNull(session)?.richErrorTypes ?: [StandardTypes.RichError]
-                    ConeTypeUnifier.unify(type, richErrors, attributes = ConeAttributes.Empty, session.typeContext)
+                    val richErrorsFromReceiver =
+                        receiver.resolvedType.unionSuperTypeOrNull(session)?.errorComponents(session) ?: [StandardTypes.RichError]
+                    val filteredErrors = richErrorsFromReceiver.filterNot { it.isSubtypeOf(type, session) }
+                    ConeTypeUnionizer.unionize([type] + filteredErrors, attributes = ConeAttributes.Empty, session.typeContext)
                 }
             }
         }
@@ -665,26 +704,6 @@ fun FirSafeCallExpression.propagateTypeFromQualifiedAccessAfterNullCheck(
 
     replaceConeTypeOrNull(resultingType)
     session.lookupTracker?.recordTypeResolveAsLookup(resultingType, source, file.source)
-}
-
-internal fun ConeKotlinType.unionSuperTypeOrNull(session: FirSession): ConeUnionType? {
-    if (this is ConeUnionType) return this
-
-    session.typeContext.newTypeCheckerState(
-        errorTypesEqualToAnything = false,
-        stubTypesEqualToAnything = true,
-        dnnTypesEqualToFlexible = false
-    ).anySupertype(
-        this.lowerBoundIfFlexible(),
-        predicate = {
-            if (it is ConeUnionType) return it
-            false
-        },
-        // Optimization: if we encounter a class-like type, we can stop looking.
-        supertypesPolicy = { if (it is ConeClassLikeType) None else LowerIfFlexible }
-    )
-
-    return null
 }
 
 fun FirAnnotation.getCorrespondingClassSymbolOrNull(session: FirSession): FirRegularClassSymbol? {
@@ -796,6 +815,7 @@ fun createConeDiagnosticForCandidateWithError(
         CandidateApplicability.K2_VISIBILITY_ERROR -> {
             val session = candidate.callInfo.session
 
+            // TODO (KT-92010): typealias-to-sam case is missed
             (symbol as? FirConstructorSymbol)?.typeAliasConstructorInfo?.typeAliasSymbol?.let {
                 if (!session.visibilityChecker.isVisible(it.fir, candidate)) {
                     return ConeVisibilityError(it)
@@ -969,15 +989,15 @@ fun FirScope.toResolvedSymbolOrigin(): FirResolvedSymbolOrigin? = when (this) {
  * A notable counterexample is `T & NonError` where `T : X | MyError` which is the type of the safe receiver in `t|.someCall()`.
  */
 context(holder: SessionHolder)
-fun ConeKotlinType.isUnsafeUnion(): Boolean {
+fun ConeKotlinType.isUnsafeUnion(superType: ConeKotlinType = StandardTypes.NullableNonError): Boolean {
     return unionSuperTypeOrNull(holder.session) != null &&
-            !isSubtypeOf(StandardTypes.NullableNonError, holder.session)
+            !isSubtypeOf(superType)
 }
 
 /**
  * True when [canBeNull] or [isUnsafeUnion].
  */
 context(_: SessionHolder)
-fun ConeKotlinType.isUnsafeAsDispatchReceiver(): Boolean {
-    return canBeNull() || isUnsafeUnion()
+fun ConeKotlinType.isUnsafeAsDispatchReceiver(superType: ConeKotlinType = StandardTypes.NullableNonError): Boolean {
+    return canBeNull() || isUnsafeUnion(superType)
 }

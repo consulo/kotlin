@@ -4,10 +4,9 @@
  */
 package org.jetbrains.kotlin.generators.util
 
-import com.intellij.openapi.util.io.FileUtil
 import org.intellij.lang.annotations.Language
+import org.jetbrains.kotlin.utils.FileUtilKt
 import java.io.File
-import java.lang.StringBuilder
 
 object TestGeneratorUtil {
     @Language("RegExp") const val KT_OR_KTS = """^(.+)\.(kt|kts)$"""
@@ -20,8 +19,6 @@ object TestGeneratorUtil {
 
     @Language("RegExp") const val KT_WITHOUT_UNDERSCORE_PREFIX = """^([^_](.+))\.kt$"""
     @Language("RegExp") const val WITHOUT_UNDERSCORE_PREFIX = """^([^_](.+))$"""
-
-    @Language("RegExp") const val KT_OR_KTS_WITH_FIR_PREFIX = """^(.+)\.fir\.kts?$"""
 
     // about the .can-freeze-ide test data extension:
     // in some cases, IDE analysis of problematic code can freeze older IDEA versions,
@@ -68,5 +65,5 @@ fun Class<*>.isDefaultImportedClass(): Boolean {
 }
 
 internal fun File.getFilePath(): String {
-    return FileUtil.toSystemIndependentName(path)
+    return FileUtilKt.toSystemIndependentName(path)
 }

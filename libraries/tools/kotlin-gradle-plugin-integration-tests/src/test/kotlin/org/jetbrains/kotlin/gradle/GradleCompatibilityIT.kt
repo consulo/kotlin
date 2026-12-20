@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.internals.MINIMALLY_SUPPORTED_GRADLE_VERSION
 import org.jetbrains.kotlin.gradle.testbase.GradleTest
 import org.jetbrains.kotlin.gradle.testbase.GradleTestVersions
+import org.jetbrains.kotlin.gradle.testbase.GradleVersion
 import org.jetbrains.kotlin.gradle.testbase.GradleWithJdkTest
 import org.jetbrains.kotlin.gradle.testbase.JdkVersions
 import org.jetbrains.kotlin.gradle.testbase.JvmGradlePluginTests
@@ -53,6 +54,7 @@ class GradleCompatibilityIT : KGPBaseTest() {
         project("kotlinProject", gradleVersion) {
             build("help") {
                 val expectedVariant = when (gradleVersion) {
+                    GradleVersion.version(TestVersions.Gradle.G_9_9) -> "gradle99"
                     GradleVersion.version(TestVersions.Gradle.G_9_8) -> "gradle96"
                     GradleVersion.version(TestVersions.Gradle.G_9_7) -> "gradle96"
                     GradleVersion.version(TestVersions.Gradle.G_9_6) -> "gradle96"

@@ -26,11 +26,12 @@ import org.jetbrains.kotlin.gradle.testbase.BuildOptions.ConfigurationCacheValue
 import org.jetbrains.kotlin.gradle.testbase.BuildOptions.IsolatedProjectsMode
 import org.jetbrains.kotlin.gradle.testbase.TestVersions.ThirdPartyDependencies.GRADLE_DEVELOCITY_PLUGIN_VERSION
 import org.jetbrains.kotlin.gradle.testbase.TestVersions.ThirdPartyDependencies.GRADLE_ENTERPRISE_PLUGIN_VERSION
-import org.jetbrains.kotlin.gradle.uklibs.applyMultiplatform
+import org.jetbrains.kotlin.gradle.testbase.applyMultiplatform
 import org.jetbrains.kotlin.gradle.util.BuildOperationRecordImpl
 import org.jetbrains.kotlin.gradle.util.readJsonReport
 import org.jetbrains.kotlin.gradle.utils.normalizedAbsolutePath
 import org.jetbrains.kotlin.test.TestMetadata
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.junit.jupiter.api.DisplayName
 import java.io.ObjectInputStream
 import java.nio.file.Files
@@ -41,6 +42,7 @@ import kotlin.streams.asSequence
 import kotlin.test.*
 
 @DisplayName("Build reports")
+@MustRunOnChangesInGradle
 class BuildReportsIT : KGPBaseTest() {
     override val defaultBuildOptions: BuildOptions
         get() = super.defaultBuildOptions.copy(
@@ -645,8 +647,9 @@ class BuildReportsIT : KGPBaseTest() {
             buildGradle.appendText(
                 """
                     tasks.named("compileKotlin") {
+                        def lookupsTab = file("${lookupsTab.relativeTo(projectPath).invariantSeparatorsPathString}")
                         doLast {
-                            new File("${lookupsTab.toUri().path}").write("Invalid contents")
+                            lookupsTab.write("Invalid contents")
                         }
                     }
                 """.trimIndent()
@@ -730,8 +733,9 @@ class BuildReportsIT : KGPBaseTest() {
                 //language=groovy
                 """
                 |tasks.named("compileKotlin") {
+                |    def lookupsTab = file("${lookupsTab.relativeTo(projectPath).invariantSeparatorsPathString}")
                 |    doLast {
-                |       new File("${lookupsTab.toUri().path}").write("Invalid contents")
+                |       lookupsTab.write("Invalid contents")
                 |   }
                 |}
                 """.trimMargin()

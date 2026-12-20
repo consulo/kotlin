@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.fir.declarations.FirAnonymousFunction
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.expressions.FirAnonymousFunctionExpression
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirNamedArgumentExpression
 import org.jetbrains.kotlin.fir.expressions.FirSmartCastExpression
@@ -21,6 +22,7 @@ import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.*
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeTypeVariable
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.resolve.ForbiddenNamedArgumentsTarget
 import org.jetbrains.kotlin.resolve.calls.inference.isError
 import org.jetbrains.kotlin.resolve.calls.inference.model.ConstraintSystemError
@@ -147,8 +149,7 @@ object ResolvedWithSynthetic : ResolutionDiagnostic(K2_SYNTHETIC_RESOLVED)
 class InapplicableWrongReceiver : ResolutionDiagnostic(INAPPLICABLE_WRONG_RECEIVER)
 
 class InapplicableCompanionExtensionReceiver(
-    val expectedType: ConeKotlinType,
-    val actualType: ConeKotlinType,
+    val actualClassId: ClassId,
 ) : ResolutionDiagnostic(INAPPLICABLE_WRONG_RECEIVER)
 
 object ReceiverIsNotAClass : ResolutionDiagnostic(INAPPLICABLE_WRONG_RECEIVER)
@@ -169,7 +170,7 @@ object InvokeOnHiddenCompanionObject : ResolutionDiagnostic(HIDDEN)
 
 class InapplicableUnsafeReceiver(val actualType: ConeKotlinType) : ResolutionDiagnostic(UNSAFE_CALL)
 
-@OnlyForDefaultLanguageFeatureDisabled(LanguageFeature.DisableCompatibilityModeForNewInference, LanguageFeature.EnumEntries)
+@OnlyForDefaultLanguageFeatureDisabled(LanguageFeature.EnumEntries)
 object LowerPriorityToPreserveCompatibilityDiagnostic : ResolutionDiagnostic(RESOLVED_NEED_PRESERVE_COMPATIBILITY)
 
 object LowerPriorityForDynamic : ResolutionDiagnostic(RESOLVED_LOW_PRIORITY)
@@ -188,15 +189,17 @@ class ArgumentTypeMismatch(
     val isMismatchDueToNullability: Boolean,
     // We use argument checking mechanism for return statements of lambdas, too.
     // Thus, to report proper RETURN_TYPE_MISMATCH we preserve a reference to the lambda
-    val anonymousFunctionIfReturnExpression: FirAnonymousFunction? = null,
+    val anonymousFunctionIfReturnExpression: FirAnonymousFunctionExpression? = null,
     val systemHadContradiction: Boolean = false,
 ) : ResolutionDiagnostic(if (isMismatchDueToNullability) UNSAFE_CALL else INAPPLICABLE)
 
 class UnitReturnTypeLambdaContradictsExpectedType(
-    val lambda: FirAnonymousFunction,
+    val lambdaExpression: FirAnonymousFunctionExpression,
     val wholeLambdaExpectedType: ConeKotlinType,
     val sourceForFunctionExpression: KtSourceElement?
-) : ResolutionDiagnostic(INAPPLICABLE)
+) : ResolutionDiagnostic(INAPPLICABLE) {
+    val lambda: FirAnonymousFunction get() = lambdaExpression.anonymousFunction
+}
 
 class NullForNotNullType(
     val argument: FirExpression, val expectedType: ConeKotlinType
@@ -222,8 +225,6 @@ class ReceiverShadowedByContextParameter(
     val isDispatchOfMemberExtension: Boolean,
     val compatibleContextParameters: List<FirValueParameterSymbol>
 ) : ResolutionDiagnostic(RESOLVED_WITH_ERROR)
-
-class MultipleContextReceiversApplicableForExtensionReceivers : ResolutionDiagnostic(INAPPLICABLE)
 
 object NoReceiverAllowed : ResolutionDiagnostic(INAPPLICABLE)
 

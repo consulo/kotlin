@@ -15,7 +15,6 @@ import org.junit.jupiter.api.DisplayName
 import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.*
-import kotlin.test.assertEquals
 
 @JsGradlePluginTests
 class IncrementalCompilationJsMultiProjectIT : BaseIncrementalCompilationMultiProjectIT() {
@@ -419,10 +418,6 @@ open class IncrementalCompilationJvmMultiProjectIT : BaseIncrementalCompilationM
     }
 }
 
-class IncrementalCompilationJvmMultiProjectFirRunnerIT : IncrementalCompilationJvmMultiProjectIT() {
-    override val defaultBuildOptions = super.defaultBuildOptions.copy(useFirJvmRunner = true)
-}
-
 abstract class BaseIncrementalCompilationMultiProjectIT : IncrementalCompilationBaseIT() {
 
     protected abstract val compileKotlinTaskName: String
@@ -729,19 +724,11 @@ abstract class BaseIncrementalCompilationMultiProjectIT : IncrementalCompilation
             }
 
             buildAndFail("assemble") {
-                if (gradleVersion >= GradleVersion.version(TestVersions.Gradle.G_9_3)) {
-                    // With '--warning-mode=all' KGP doesn't log compiler errors, Gradle renders them as problems instead
-                    assertEquals(
-                        "Unresolved reference 'bar'.",
-                        output.lines()
-                            .dropWhile { !it.endsWith("Problem found: Kotlin compiler: UNRESOLVED_IMPORT (id: kotlin:compiler:error:UNRESOLVED_IMPORT)") }
-                            .drop(2)
-                            .firstOrNull()
-                            ?.trim(),
-                    )
-                } else {
-                    assertOutputContains("AA.kt:3:8 Unresolved reference 'bar'.")
-                }
+                assertProblemsReportContainsDiagnostic(
+                    compilerProblemName("UNRESOLVED_IMPORT", gradleVersion),
+                    "Unresolved reference 'bar'.",
+                    gradleVersion,
+                )
             }
         }
     }
@@ -992,8 +979,9 @@ abstract class BaseIncrementalCompilationMultiProjectIT : IncrementalCompilation
             """
                 
             $compileKotlinTaskName {
+                def lookupFile = file("${lookupFile.relativeTo(gradleProject.projectPath).invariantSeparatorsPathString}")
                 doLast {
-                    new File("${lookupFile.toFile().invariantSeparatorsPath}").write("Invalid contents")
+                    lookupFile.write("Invalid contents")
                 }
             }
             """.trimIndent()

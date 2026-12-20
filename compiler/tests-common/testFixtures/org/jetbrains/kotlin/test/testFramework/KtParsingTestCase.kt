@@ -18,7 +18,6 @@ package org.jetbrains.kotlin.test.testFramework
 import com.intellij.mock.MockProject
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.CharsetToolkit
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -27,11 +26,11 @@ import com.intellij.testFramework.TestDataFile
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.kotlin.CoreEnvironmentDeprecation
 import org.jetbrains.kotlin.cli.create
-import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.test.testFramework.KtUsefulTestCase.assertSameLinesWithFile
 import org.jetbrains.kotlin.test.util.KtTestUtil
+import org.jetbrains.kotlin.utils.FileUtilKt
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import java.io.File
@@ -51,10 +50,7 @@ abstract class KtParsingTestCase protected constructor(@NonNls dataPath: String,
     fun setUp() {
         val configuration = CompilerConfiguration.create()
         @OptIn(CoreEnvironmentDeprecation::class)
-        myEnvironment = KotlinCoreEnvironment.createForParallelTests(
-            testRootDisposable, configuration,
-            EnvironmentConfigFiles.JVM_CONFIG_FILES
-        )
+        myEnvironment = KotlinCoreEnvironment.create(testRootDisposable, configuration)
     }
 
     @AfterEach
@@ -76,7 +72,7 @@ abstract class KtParsingTestCase protected constructor(@NonNls dataPath: String,
 
     @Throws(IOException::class)
     protected fun loadFile(file: File): String {
-        return FileUtil.loadFile(file, CharsetToolkit.UTF8, true).trim { it <= ' ' }
+        return FileUtilKt.loadFile(file, CharsetToolkit.UTF8, true).trim { it <= ' ' }
     }
 
     companion object {

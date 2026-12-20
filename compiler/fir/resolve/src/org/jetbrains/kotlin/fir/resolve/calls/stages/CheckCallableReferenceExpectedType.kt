@@ -68,11 +68,6 @@ internal object CheckCallableReferenceExpectedType : ResolutionStage() {
         )
 
         if (callableReferenceAdaptation != null) {
-            if (enableCompatibilityModeForNewInference()) {
-                @OptIn(OnlyForDefaultLanguageFeatureDisabled::class) // DisableCompatibilityModeForNewInference
-                sink.reportDiagnostic(LowerPriorityToPreserveCompatibilityDiagnostic)
-            }
-
             if (isExpectedTypeReflectionType) {
                 sink.reportDiagnostic(AdaptedCallableReferenceIsUsedWithReflection)
             }
@@ -90,7 +85,11 @@ internal object CheckCallableReferenceExpectedType : ResolutionStage() {
         // with an exception about a non-existing type variable.
         if (expectedType != null && candidate.symbol !is FirErrorCallableSymbol<*>) {
             candidate.system.addSubtypeConstraint(
-                resultingType, expectedType, ConeArgumentConstraintPosition(candidate.callInfo.callSite)
+                resultingType, expectedType,
+                ConeArgumentConstraintPosition(
+                    candidate.callInfo.callSite as? FirExpression
+                        ?: error("The call site is not an expression: ${candidate.callInfo.callSite}")
+                )
             )
         }
 

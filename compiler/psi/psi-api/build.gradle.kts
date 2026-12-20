@@ -14,6 +14,7 @@ dependencies {
     api(project(":core:names"))
     api(project(":core:language.model"))
     implementation(project(":core:error.handling"))
+    implementation(project(":core:language.syntax"))
 
     compileOnly(intellijCore())
     compileOnly(libs.org.jetbrains.annotations)
@@ -25,6 +26,7 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     testFixturesImplementation(testFixtures(project(":compiler:tests-common")))
+    testFixturesImplementation(project(":compiler:frontend.common-psi"))
     testImplementation(testFixtures(project(":compiler:tests-common")))
     testFixturesCompileOnly(intellijCore())
     testCompileOnly(intellijCore())

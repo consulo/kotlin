@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName
 @GradleTestVersions(
     additionalVersions = [
         TestVersions.Gradle.G_9_5,
+        TestVersions.Gradle.G_9_8, // testing old behavior in 'gradle96' variant
     ]
 )
 @OtherGradlePluginTests
@@ -50,7 +51,7 @@ class CompilerDiagnosticsProblemsApiIT : KGPBaseTest() {
                 assertOutputContains(Regex("""file:///.*deprecatedUsage\.kt"""))
                 assertOutputContainsAny("is deprecated", "Use newFunction instead")
                 assertProblemsReportContainsDiagnostic(
-                    "DEPRECATION",
+                    compilerProblemName("DEPRECATION", gradleVersion),
                     "Use newFunction instead",
                     gradleVersion,
                 )
@@ -91,7 +92,7 @@ class CompilerDiagnosticsProblemsApiIT : KGPBaseTest() {
 
                 // The warning should be reported to the Problems API HTML report
                 assertProblemsReportContainsDiagnostic(
-                    "DEPRECATION",
+                    compilerProblemName("DEPRECATION", gradleVersion),
                     "Use newFunction instead",
                     gradleVersion,
                 )
@@ -120,8 +121,80 @@ class CompilerDiagnosticsProblemsApiIT : KGPBaseTest() {
                 assertOutputContains(Regex("""file:///.*errorFile\.kt"""))
                 assertOutputContains(Regex("""[Uu]nresolved reference"""))
                 assertProblemsReportContainsDiagnostic(
-                    "UNRESOLVED_REFERENCE",
+                    compilerProblemName("UNRESOLVED_REFERENCE", gradleVersion),
                     "nresolved reference",
+                    gradleVersion,
+                )
+            }
+        }
+    }
+
+    @GradleTest
+    @GradleTestVersions(minVersion = TestVersions.Gradle.G_9_6)
+    @DisplayName("KT-89618: Test every compiler error appears in Problems API report with --warning-mode=all")
+    fun testEveryCompilerErrorAppearsInProblemsReportWithWarningModeAll(gradleVersion: GradleVersion) {
+        project("empty", gradleVersion) {
+            plugins {
+                kotlin("jvm")
+            }
+
+            kotlinSourcesDir().source("twoErrors.kt") {
+                //language=kotlin
+                """
+                fun first(): Int = "not an Int"
+
+                fun second(): Int = "not an Int either"
+                """.trimIndent()
+            }
+
+            gradleProperties.append("\norg.gradle.warning.mode=all\n")
+            buildAndFail("compileKotlin") {
+                assertProblemsReportContainsDiagnostic(
+                    compilerProblemName("RETURN_TYPE_MISMATCH", gradleVersion),
+                    "function 'first'",
+                    gradleVersion,
+                )
+                assertProblemsReportContainsDiagnostic(
+                    compilerProblemName("RETURN_TYPE_MISMATCH", gradleVersion),
+                    "function 'second'",
+                    gradleVersion,
+                )
+            }
+        }
+    }
+
+    @GradleTest
+    @GradleTestVersions(minVersion = TestVersions.Gradle.G_9_6)
+    @DisplayName("KT-89618: Test compiler warning appears in Problems API report with warning-as-errors option enabled and --warning-mode=all")
+    fun testCompilerWarningAppearsInProblemsReportWithWerrorAndWarningModeAll(gradleVersion: GradleVersion) {
+        project("empty", gradleVersion) {
+            plugins {
+                kotlin("jvm")
+            }
+            buildScriptInjection {
+                kotlinJvm.compilerOptions.allWarningsAsErrors.set(true)
+            }
+
+            kotlinSourcesDir().source("deprecatedCall.kt") {
+                //language=kotlin
+                """
+                @Deprecated("Use newFunction instead")
+                fun oldFunction(): String = "old"
+
+                fun callerOfOldFunction(): String = oldFunction()
+                """.trimIndent()
+            }
+
+            gradleProperties.append("\norg.gradle.warning.mode=all\n")
+            buildAndFail("compileKotlin") {
+                assertProblemsReportContainsDiagnostic(
+                    compilerProblemName("compiler-error", gradleVersion),
+                    "warnings found and -Werror specified",
+                    gradleVersion,
+                )
+                assertProblemsReportContainsDiagnostic(
+                    compilerProblemName("DEPRECATION", gradleVersion),
+                    "Use newFunction instead",
                     gradleVersion,
                 )
             }

@@ -24,9 +24,9 @@ import org.jetbrains.kotlin.cli.jklib.config.jklibManifestProperties
 import org.jetbrains.kotlin.cli.jklib.config.jklibOutputDestination
 import org.jetbrains.kotlin.cli.jklib.config.klibPaths
 import org.jetbrains.kotlin.cli.jklib.prepareJKlibSessions
-import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.config.*
 import org.jetbrains.kotlin.cli.jvm.configureJdkHomeFromSystemProperty
+import org.jetbrains.kotlin.cli.parseTreeKind
 import org.jetbrains.kotlin.cli.pipeline.*
 import org.jetbrains.kotlin.cli.pipeline.jvm.JvmFrontendPipelinePhase
 import org.jetbrains.kotlin.cli.report
@@ -98,7 +98,7 @@ object JKlibConfigurationUpdater : ConfigurationUpdater<K2JKlibCompilerArguments
             configuration.addKotlinSourceRoot(
                 path = arg,
                 isCommon = arg in commonSources,
-                hmppModuleName = hmppCliModuleStructure?.getModuleNameForSource(arg)
+                hmppModuleName = hmppCliModuleStructure?.getModuleNameForSource(File(arg))
             )
         }
 
@@ -208,16 +208,14 @@ object JKlibFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineArtifact,
     override fun executePhase(input: ConfigurationPipelineArtifact): JKlibFrontendPipelineArtifact? {
         val configuration = input.configuration
         val rootDisposable = input.rootDisposable
-        val diagnosticsReporter = configuration.diagnosticsCollector
 
         val projectEnvironment = JvmFrontendPipelinePhase.createProjectEnvironment(
             configuration,
             rootDisposable,
-            EnvironmentConfigFiles.JVM_CONFIG_FILES,
         )
         val groupedSources = collectSources(configuration, projectEnvironment)
 
-        if (groupedSources.isEmpty()) {
+        if (groupedSources.isEmpty() && !configuration.allowNoSourceFiles) {
             configuration.report(COMPILER_ARGUMENTS_ERROR, "No source files")
             return null
         }
@@ -235,7 +233,6 @@ object JKlibFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineArtifact,
 
         val resolvedLibraries = klibLoadingResult.librariesStdlibFirst
         val extensionRegistrars = configuration.getCompilerExtensions(FirExtensionRegistrar)
-        val ltFiles = groupedSources.let { it.commonSources + it.platformSources }.toList()
 
         val moduleName = configuration.moduleName ?: JvmProtoBufUtil.DEFAULT_MODULE_NAME
 
@@ -252,29 +249,19 @@ object JKlibFrontendPipelinePhase : PipelinePhase<ConfigurationPipelineArtifact,
 
         val sessionsWithSources = prepareJKlibSessions(
             projectEnvironment,
-            ltFiles,
+            groupedSources,
             configuration,
             rootModuleName,
             resolvedLibraries,
             libraryList,
             extensionRegistrars,
             metadataCompilationMode = false,
-            isCommonSource = groupedSources.isCommonSourceForLt,
-            fileBelongsToModule = groupedSources.fileBelongsToModuleForLt,
             librariesClasspath = librariesClasspath,
         )
 
-        val outputs = sessionsWithSources.map { (session, files) ->
-            val firFiles = session.buildFirViaLightTree(
-                files,
-                diagnosticsReporter,
-                useMultiplatformParsing = false,
-                reportFilesAndLines = null
-            )
-            resolveAndCheckFir(session, firFiles, diagnosticsReporter)
-        }
+        val outputs = sessionsWithSources.map { (session, files) -> buildResolveAndCheckFir(session, files, configuration) }
 
-        outputs.runPlatformCheckers(diagnosticsReporter)
+        outputs.runPlatformCheckers(configuration.diagnosticsCollector)
 
         return JKlibFrontendPipelineArtifact(
             AllModulesFrontendOutput(outputs), configuration, resolvedLibraries, projectEnvironment,
@@ -363,12 +350,17 @@ object JKlibKlibSerializationPhase : PipelinePhase<JKlibFir2IrPipelineArtifact, 
             configuration = configuration,
             diagnosticReporter = KtDiagnosticReporterWithImplicitIrBasedContext(
                 diagnosticsReporter.deduplicating(),
-                configuration.languageVersionSettings
+                configuration.languageVersionSettings,
+                configuration.parseTreeKind,
             ),
             cleanFiles = emptyList(),
             dependencies = emptyList(),
             createModuleSerializer = { irDiagnosticReporter: IrDiagnosticReporter ->
-                JKlibModuleSerializer(IrSerializationSettings(configuration), irDiagnosticReporter, fir2IrResult.irBuiltIns)
+                JKlibModuleSerializer(
+                    IrSerializationSettings(configuration, publicAbiOnly = true),
+                    irDiagnosticReporter,
+                    fir2IrResult.irBuiltIns,
+                )
             },
             metadataSerializer = Fir2KlibMetadataSerializer(
                 configuration,
@@ -434,7 +426,8 @@ object JKlibMetadataSerializationPhase : PipelinePhase<JKlibFrontendPipelineArti
             configuration = configuration,
             diagnosticReporter = KtDiagnosticReporterWithImplicitIrBasedContext(
                 diagnosticsReporter.deduplicating(),
-                configuration.languageVersionSettings
+                configuration.languageVersionSettings,
+                configuration.parseTreeKind,
             ),
             cleanFiles = emptyList(),
             dependencies = emptyList(),

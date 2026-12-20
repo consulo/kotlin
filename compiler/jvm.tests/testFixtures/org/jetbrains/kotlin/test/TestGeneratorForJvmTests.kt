@@ -9,25 +9,22 @@ import org.jetbrains.kotlin.generators.dsl.TestGroup.TestClass
 import org.jetbrains.kotlin.generators.dsl.junit5.generateTestGroupSuiteWithJUnit5
 import org.jetbrains.kotlin.generators.util.TestGeneratorUtil
 import org.jetbrains.kotlin.generators.util.TestGeneratorUtil.canFreezeIDE
-import org.jetbrains.kotlin.spec.utils.tasks.detectDirsWithTestsMapFileOnly
 import org.jetbrains.kotlin.test.runners.*
 import org.jetbrains.kotlin.test.runners.codegen.*
 import org.jetbrains.kotlin.test.runners.codegen.inlineScopes.*
+import org.jetbrains.kotlin.test.runners.ir.AbstractFirKmpTreeJvmIrSourceRangesTest
+import org.jetbrains.kotlin.test.runners.ir.AbstractFirKmpTreeJvmIrTextTest
 import org.jetbrains.kotlin.test.runners.ir.AbstractFirLightTreeJvmIrSourceRangesTest
 import org.jetbrains.kotlin.test.runners.ir.AbstractFirLightTreeJvmIrTextTest
-import org.jetbrains.kotlin.test.runners.ir.AbstractFirPsiJvmIrSourceRangesTest
-import org.jetbrains.kotlin.test.runners.ir.AbstractFirPsiJvmIrTextTest
-import org.jetbrains.kotlin.test.utils.CUSTOM_TEST_DATA_EXTENSION_PATTERN
 
 fun main(args: Array<String>) {
     val mainClassName = TestGeneratorUtil.getMainClassName()
     val testRoot = args[0]
-    val excludedCustomTestdataPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN
 
     generateTestGroupSuiteWithJUnit5(args, mainClassName) {
         testGroup(testRoot, testDataRoot = "compiler/testData") {
             testClass<AbstractFirLightTreeWithActualizerDiagnosticsWithLatestLanguageVersionTest>(suiteTestClassName = "FirOldFrontendMPPDiagnosticsWithLightTreeWithLatestLanguageVersionTestGenerated") {
-                model("diagnostics/tests/multiplatform", pattern = "^(.*)\\.kts?$", excludedPattern = excludedCustomTestdataPattern)
+                model("diagnostics/tests/multiplatform", pattern = "^(.*)\\.kts?$")
             }
 
             run {
@@ -35,11 +32,9 @@ fun main(args: Array<String>) {
                     model(
                         "diagnostics/tests", pattern = TestGeneratorUtil.KT,
                         excludeDirsRecursively = listOf("multiplatform", "jvm"),
-                        excludedPattern = excludedCustomTestdataPattern,
                     )
                     model(
                         "diagnostics/testsWithStdLib",
-                        excludedPattern = excludedCustomTestdataPattern,
                     )
                 }
 
@@ -56,32 +51,31 @@ fun main(args: Array<String>) {
                 )
             }
 
-            testClass<AbstractFirPsiForeignAnnotationsSourceJavaTest>(
+            testClass<AbstractFirLightTreeForeignAnnotationsSourceJavaTest>(
                 suiteTestClassName = "FirPsiOldFrontendForeignAnnotationsSourceJavaTestGenerated"
             ) {
-                model("diagnostics/foreignAnnotationsTests/tests", excludedPattern = excludedCustomTestdataPattern)
-                model("diagnostics/foreignAnnotationsTests/java8Tests", excludedPattern = excludedCustomTestdataPattern)
-                model("diagnostics/foreignAnnotationsTests/java11Tests", excludedPattern = excludedCustomTestdataPattern)
+                model("diagnostics/foreignAnnotationsTests/tests")
+                model("diagnostics/foreignAnnotationsTests/java8Tests")
+                model("diagnostics/foreignAnnotationsTests/java11Tests")
             }
 
-            testClass<AbstractFirPsiForeignAnnotationsCompiledJavaTest>(
+            testClass<AbstractFirLightTreeForeignAnnotationsCompiledJavaTest>(
                 suiteTestClassName = "FirPsiOldFrontendForeignAnnotationsCompiledJavaTestGenerated"
             ) {
                 model(
                     "diagnostics/foreignAnnotationsTests/tests",
-                    excludedPattern = excludedCustomTestdataPattern,
                     excludeDirs = listOf("externalAnnotations"),
                 )
-                model("diagnostics/foreignAnnotationsTests/java8Tests", excludedPattern = excludedCustomTestdataPattern)
-                model("diagnostics/foreignAnnotationsTests/java11Tests", excludedPattern = excludedCustomTestdataPattern)
+                model("diagnostics/foreignAnnotationsTests/java8Tests")
+                model("diagnostics/foreignAnnotationsTests/java11Tests")
             }
 
-            testClass<AbstractFirPsiForeignAnnotationsCompiledJavaWithPsiClassReadingTest>(
+            testClass<AbstractFirLightTreeForeignAnnotationsCompiledJavaWithPsiClassReadingTest>(
                 suiteTestClassName = "FirPsiOldFrontendForeignAnnotationsCompiledJavaWithPsiClassReadingTestGenerated"
             ) {
-                model("diagnostics/foreignAnnotationsTests/tests", excludedPattern = excludedCustomTestdataPattern)
-                model("diagnostics/foreignAnnotationsTests/java8Tests", excludedPattern = excludedCustomTestdataPattern)
-                model("diagnostics/foreignAnnotationsTests/java11Tests", excludedPattern = excludedCustomTestdataPattern)
+                model("diagnostics/foreignAnnotationsTests/tests")
+                model("diagnostics/foreignAnnotationsTests/java8Tests")
+                model("diagnostics/foreignAnnotationsTests/java11Tests")
             }
         }
 
@@ -115,58 +109,49 @@ fun main(args: Array<String>) {
                         excludeDirs = listOf("declarations/multiplatform/k1"),
                         skipTestAllFilesCheck = true,
                         pattern = pattern.canFreezeIDE,
-                        excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN,
                         excludeDirsRecursively = excludeDirsRecursively,
                     )
                 }
             }
-            // TODO: uncomment after OSIP-1363 is done
-            //testClass<AbstractPhasedJvmDiagnosticMultiplatformParsingTest> {
-            //    phasedModel(allowKts = false)
-            //}
-            testClass<AbstractPhasedJvmDiagnosticLightTreeTest> {
+            testClass<AbstractPhasedJvmDiagnosticKmpTreeTest> {
                 phasedModel(allowKts = false)
             }
-            testClass<AbstractPhasedJvmDiagnosticPsiTest> {
-                phasedModel(allowKts = true)
+            testClass<AbstractPhasedJvmDiagnosticLightTreeTest> {
+                phasedModel(allowKts = false)
             }
         }
 
         testGroup(testRoot, "compiler/testData/diagnostics") {
             testClass<AbstractPhasedPipelineCheckerTest> {
-                model("phasedPipelineChecker", excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN)
+                model("phasedPipelineChecker")
             }
 
             testClass<AbstractPhasedPipelineCheckerWithLanguageFeatureDisabledTest> {
-                model("phasedPipelineChecker", excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN)
+                model("phasedPipelineChecker")
+            }
+
+            testClass<AbstractFirKmpTreeDiagnosticTestSpec> {
+                model("specTests", excludeDirs = listOf("helpers"))
+            }
+
+            testClass<AbstractFirLightTreeDiagnosticTestSpec> {
+                model("specTests", excludeDirs = listOf("helpers"))
             }
         }
 
         testGroup(testRoot, "compiler/testData/diagnostics/tests/contextSensitiveResolutionUsingExpectedType") {
-            testClass<AbstractPhasedJvmDiagnosticPsiWithContextSensitiveEnabledTest> {
-                model("ideHint", excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN)
-            }
-        }
-
-        testGroup(testRoot, testDataRoot = "compiler/tests-spec/testData") {
-            testClass<AbstractFirPsiDiagnosticTestSpec> {
-                model(
-                    "diagnostics",
-                    excludeDirs = listOf("helpers") + detectDirsWithTestsMapFileOnly("diagnostics"),
-                    excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN
-                )
-            }
-            testClass<AbstractFirLightTreeDiagnosticTestSpec> {
-                model(
-                    "diagnostics",
-                    excludeDirs = listOf("helpers") + detectDirsWithTestsMapFileOnly("diagnostics"),
-                    excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN
-                )
+            testClass<AbstractPhasedJvmDiagnosticLightTreeWithContextSensitiveEnabledTest> {
+                model("ideHint")
             }
         }
 
         testGroup(testRoot, testDataRoot = "compiler/testData/codegen") {
             testClass<AbstractFirLightTreeBlackBoxCodegenTest> {
+                model("box")
+                model("boxJvm")
+            }
+
+            testClass<AbstractFirLightTreeBlackBoxCodegenWithVfsIndexTest> {
                 model("box")
                 model("boxJvm")
             }
@@ -185,6 +170,12 @@ fun main(args: Array<String>) {
                 model("box")
                 model("boxJvm")
             }
+
+            testClass<AbstractFirKmpTreeBlackBoxCodegenTest> {
+                model("box")
+                model("boxJvm")
+            }
+
             testClass<AbstractJvmLightTreeBlackBoxCodegenWithSeparateKmpCompilationTest> {
                 model("box/multiplatform/k2")
                 model("boxJvm/multiplatform/k2")
@@ -195,7 +186,7 @@ fun main(args: Array<String>) {
                 model("boxJvm/reflection")
             }
 
-            testClass<AbstractReflectionLoadMetadataDirectlyTest> {
+            testClass<AbstractReflectionK1CollectionsImplementationTest> {
                 model("box/reflection")
                 model("boxJvm/reflection")
             }
@@ -206,25 +197,21 @@ fun main(args: Array<String>) {
                 model("codegen/boxModernJdk")
             }
 
-            testClass<AbstractFirPsiBlackBoxCodegenTest>("FirPsiBlackBoxModernJdkCodegenTestGenerated") {
-                model("codegen/boxModernJdk")
-            }
-
-            testClass<AbstractFirPsiBlackBoxInlineCodegenTest> {
-                model("codegen/boxInline")
-            }
-
             testClass<AbstractFirLightTreeBlackBoxInlineCodegenTest> {
                 model("codegen/boxInline")
                 model("klib/syntheticAccessors")
+            }
+
+            testClass<AbstractFirKmpTreeSteppingTest> {
+                model("debug/stepping")
             }
 
             testClass<AbstractFirLightTreeSteppingTest> {
                 model("debug/stepping")
             }
 
-            testClass<AbstractFirPsiSteppingTest> {
-                model("debug/stepping")
+            testClass<AbstractFirKmpTreeLocalVariableTest> {
+                model("debug/localVariables")
             }
 
             testClass<AbstractFirLightTreeLocalVariableTest> {
@@ -235,20 +222,8 @@ fun main(args: Array<String>) {
                 model("checkLocalVariablesTable")
             }
 
-            testClass<AbstractFirPsiLocalVariableTest> {
-                model("debug/localVariables")
-            }
-
-            testClass<AbstractFirPsiBytecodeListingTest> {
-                model("codegen/bytecodeListing")
-            }
-
             testClass<AbstractFirLightTreeBytecodeListingTest> {
                 model("codegen/bytecodeListing")
-            }
-
-            testClass<AbstractFirPsiAsmLikeInstructionListingTest> {
-                model("codegen/asmLike")
             }
 
             testClass<AbstractFirLightTreeAsmLikeInstructionListingTest> {
@@ -265,6 +240,13 @@ fun main(args: Array<String>) {
         }
 
         testGroup(testRoot, testDataRoot = "compiler/testData") {
+            testClass<AbstractFirKmpTreeJvmIrTextTest> {
+                model(
+                    "ir/irText",
+                    excludeDirs = listOf("declarations/multiplatform/k1")
+                )
+            }
+
             testClass<AbstractFirLightTreeJvmIrTextTest> {
                 model(
                     "ir/irText",
@@ -272,37 +254,21 @@ fun main(args: Array<String>) {
                 )
             }
 
-            testClass<AbstractFirPsiJvmIrTextTest> {
-                model(
-                    "ir/irText",
-                    excludeDirs = listOf("declarations/multiplatform/k1")
-                )
+            testClass<AbstractFirKmpTreeJvmIrSourceRangesTest> {
+                model("ir/sourceRanges")
             }
 
             testClass<AbstractFirLightTreeJvmIrSourceRangesTest> {
                 model("ir/sourceRanges")
             }
 
-            testClass<AbstractFirPsiJvmIrSourceRangesTest> {
-                model("ir/sourceRanges")
-            }
-
             testClass<AbstractFirLightTreeBytecodeTextTest> {
-                model("codegen/bytecodeText")
-            }
-
-            testClass<AbstractFirPsiBytecodeTextTest> {
                 model("codegen/bytecodeText")
             }
         }
 
         testGroup(testRoot, "compiler/tests-spec/testData") {
-            testClass<AbstractFirBlackBoxCodegenTestSpec> {
-                model(
-                    relativeRootPath = "codegen/box",
-                    excludeDirs = listOf("helpers", "templates") + detectDirsWithTestsMapFileOnly("codegen/box"),
-                )
-            }
+
         }
 
         testGroup(testRoot, testDataRoot = "compiler/testData/codegen") {
@@ -315,6 +281,10 @@ fun main(args: Array<String>) {
                 val excludedScriptDirs = listOf("script")
                 model("box", excludeDirs = excludedScriptDirs)
                 model("boxJvm", excludeDirs = excludedScriptDirs)
+            }
+
+            testClass<AbstractFirBlackBoxCodegenTestSpec> {
+                model("boxSpec", excludeDirs = listOf("helpers", "templates"))
             }
         }
 

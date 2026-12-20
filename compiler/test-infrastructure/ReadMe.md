@@ -358,6 +358,20 @@ abstract class MyAnotherAbstractTestRunner : MyAbstractTestRunner() {
 }
 ```
 
+# Grouped tests
+
+Some test runners (those extending [AbstractTwoStageKotlinCompilerTest](../tests-common-new/testFixtures/org/jetbrains/kotlin/test/grouping/AbstractTwoStageKotlinCompilerTest.kt),
+like the Native, Wasm and JS codegen box tests) are run by [CompilerTestGroupingTestEngine](grouping-test-engine/testFixtures/org/jetbrains/kotlin/test/grouping/CompilerTestGroupingTestEngine.kt):
+every test is compiled alone, to one KLIB per module of the test, and then the tests of a class are linked and executed in batches.
+A test whose settings or checks do not fit a batch is isolated by a [GroupingTestIsolator](testFixtures/org/jetbrains/kotlin/test/model/GroupingTestIsolator.kt)
+and runs alone.
+
+- A test that fails in a batch is rerun alone, and reported by the result of the rerun. So a failure which only
+  grouping causes does not fail the test: the only trace is a `Grouping engine: ...` line in the output.
+  `-Pkotlin.test.grouping.engine.retry.failed.tests.isolated=false` turns the reruns off, to see such failures.
+- Running a single test does not reproduce a failure of its batch: the batches are made of the selected tests only,
+  so a single test is a batch of its own. Run the whole test class with the reruns turned off instead.
+
 # Debugging tests (JS and WASM only):
 
 Kotlin/JS and Kotlin/WASM tests support the following system properties to make debugging them more convenient:
@@ -385,7 +399,7 @@ The IR dumps will appear next to the generated `.js` or `.wat` file.
 
 # Massive testdata updating
 
-There is a handler [UpdateTestDataHandler](../tests-common-new/testFixtures/org/jetbrains/kotlin/test/backend/handlers/UpdateTestDataHandler.kt),
+There is a handler [UpdateTestDataHandler](testFixtures/org/jetbrains/kotlin/test/backend/handlers/UpdateTestDataHandler.kt),
 which can be used to update all testData. It is disabled by default. It can be enabled by either changing code,
 or by passing system property `kotlin.test.update.test.data`.
 
@@ -393,6 +407,10 @@ For example, to update all IR text test data by the output of the JVM backend, y
 ```bash
 ./gradlew -Pkotlin.test.update.test.data=true :compiler:fir:fir2ir:test --tests "org.jetbrains.kotlin.test.runners.ir.FirPsiJvmIrTextTestGenerated" --continue
 ```
+
+It leaves alone the files written by the managed assertions of a test implementing `ManagedTest`, such as the `.kt` file with the inline
+diagnostics of a diagnostic test and its dumps (e.g., `.fir.txt`): the [test data manager](../../analysis/AGENTS.md#working-with-test-data)
+updates them. Other files of such a test are still updated by the handler.
 
 # Code style
 

@@ -33,6 +33,10 @@ object JvmEnvironmentConfigurationDirectives : SimpleDirectivesContainer() {
 
     val USE_PSI_CLASS_FILES_READING by directive("Use a slower (PSI-based) class files reading implementation")
 
+    val USE_VFS_JVM_DEPENDENCIES_INDEX by directive(
+        "Use VFS-based entries for classpath roots in java-direct class lookups (`-Xuse-nio-jvm-dependencies-index=false`)"
+    )
+
     val USE_PSI_JAVA_FACADE by stringDirective("Analyze Java sources with the PSI-based Java facade instead of java-direct.")
 
     val PROVIDE_JAVA_AS_BINARIES by directive(
@@ -63,8 +67,6 @@ object JvmEnvironmentConfigurationDirectives : SimpleDirectivesContainer() {
         description = "Enable old mangling scheme for inline classes"
     )
 
-    val ENABLE_DEBUG_MODE by directive("Enable debug mode for compilation")
-
     val ENHANCED_COROUTINES_DEBUGGING by directive("Mark compiler generated code in coroutines")
 
     val DISABLE_OPTIMIZATION by directive("Disable optimization")
@@ -75,10 +77,7 @@ object JvmEnvironmentConfigurationDirectives : SimpleDirectivesContainer() {
     )
 
     val USE_LEGACY_REFLECTION_IMPLEMENTATION by directive("Use legacy reflection implementation based on K1 compiler code")
-    val LOAD_METADATA_DIRECTLY_IN_REFLECTION by directive(
-        "Read metadata in kotlin-reflect directly, without first wrapping it in descriptors, " +
-                "like how it eventually will work after the K1-based implementation is removed"
-    )
+    val USE_K1_REFLECTION_IMPLEMENTATION_FOR_COLLECTIONS by directive("Use K1 reflection implementation for mapped builtin subclasses")
 
     val IGNORED_ANNOTATIONS_FOR_BRIDGES by stringDirective("Ignored annotations for bridges")
 

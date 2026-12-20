@@ -9,17 +9,17 @@ import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationList
 import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.annotations.KaFirEmptyAnnotationList
-import org.jetbrains.kotlin.analysis.api.lifetime.withValidityAssertion
+import org.jetbrains.kotlin.analysis.api.fir.entryPointImplementation
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolLocation
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.low.level.api.fir.api.resolveToFirSymbol
+import org.jetbrains.kotlin.analysis.low.level.api.fir.util.psi
 import org.jetbrains.kotlin.asJava.classes.lazyPub
 import org.jetbrains.kotlin.fir.analysis.checkers.typeParameterSymbols
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.psi
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtTypeConstraint
@@ -45,43 +45,43 @@ internal class KaFirDanglingTypeParameterSymbol private constructor(
 ) : KaFirTypeParameterSymbolBase<KtSimpleNameExpression>() {
     constructor(subject: KtSimpleNameExpression, session: KaFirSession) : this(
         backingPsi = subject,
-        lazyFirSymbol = lazyPub { subject.resolveToDanglingTypeParameterSymbol(session) },
+        lazyFirSymbol = lazyPub { subject.resolveToDanglingTypeParameterSymbol(analysisSession = session) },
         analysisSession = session,
     )
 
     constructor(symbol: FirTypeParameterSymbol, session: KaFirSession) : this(
-        backingPsi = symbol.source.psi as? KtSimpleNameExpression,
+        backingPsi = symbol.source?.psi as? KtSimpleNameExpression,
         lazyFirSymbol = lazyOf(symbol),
         analysisSession = session,
     )
 
     override val origin: KaSymbolOrigin
-        get() = withValidityAssertion { KaSymbolOrigin.SOURCE_MEMBER_GENERATED }
+        get() = entryPointImplementation { KaSymbolOrigin.SOURCE_MEMBER_GENERATED }
 
     override val realPsi: PsiElement?
-        get() = withValidityAssertion { null }
+        get() = entryPointImplementation { null }
 
     override val anchorPsi: PsiElement?
-        get() = withValidityAssertion { backingPsi ?: firSymbol.source.psi }
+        get() = entryPointImplementation { backingPsi ?: firSymbol.source?.psi }
 
     override val name: Name
-        get() = withValidityAssertion { backingPsi?.getReferencedNameAsName() ?: firSymbol.name }
+        get() = entryPointImplementation { backingPsi?.getReferencedNameAsName() ?: firSymbol.name }
 
     /**
      * There is no declaration, so there are no annotations. Annotations in `where` clauses are not annotations of the type parameter:
      * FIR keeps them apart, in [constraintAnnotations][org.jetbrains.kotlin.fir.declarations.FirTypeParameter.constraintAnnotations].
      */
     override val annotations: KaAnnotationList
-        get() = withValidityAssertion { KaFirEmptyAnnotationList(token) }
+        get() = entryPointImplementation { KaFirEmptyAnnotationList(this.token) }
 
     override val variance: Variance
-        get() = withValidityAssertion { Variance.INVARIANT }
+        get() = entryPointImplementation { Variance.INVARIANT }
 
     override val isReified: Boolean
-        get() = withValidityAssertion { false }
+        get() = entryPointImplementation { false }
 
     override val location: KaSymbolLocation
-        get() = withValidityAssertion {
+        get() = entryPointImplementation {
             val isClassTypeParameter = if (backingPsi != null) {
                 backingPsi.typeParameterListOwner() is KtClassOrObject
             } else {
@@ -112,14 +112,15 @@ internal fun KtTypeParameterListOwner.danglingTypeConstraintSubjects(): List<KtS
 private fun KtSimpleNameExpression.typeParameterListOwner(): KtTypeParameterListOwner? =
     getStrictParentOfType<KtTypeConstraint>()?.getStrictParentOfType<KtTypeParameterListOwner>()
 
-private fun KtSimpleNameExpression.resolveToDanglingTypeParameterSymbol(session: KaFirSession): FirTypeParameterSymbol {
+context(analysisSession: KaFirSession)
+private fun KtSimpleNameExpression.resolveToDanglingTypeParameterSymbol(): FirTypeParameterSymbol {
     val owner = typeParameterListOwner()
         ?: errorWithAttachment("Constraint subject without a type parameter list owner") {
             withPsiEntry("subject", this@resolveToDanglingTypeParameterSymbol)
         }
 
     val name = getReferencedNameAsName()
-    return owner.resolveToFirSymbol(session.resolutionFacade).typeParameterSymbols?.firstOrNull {
+    return owner.resolveToFirSymbol(analysisSession.resolutionFacade).typeParameterSymbols?.firstOrNull {
         it.name == name && it.origin == FirDeclarationOrigin.Synthetic.DanglingTypeParameter
     } ?: errorWithAttachment("No type parameter for an undeclared constraint subject") {
         withPsiEntry("subject", this@resolveToDanglingTypeParameterSymbol)

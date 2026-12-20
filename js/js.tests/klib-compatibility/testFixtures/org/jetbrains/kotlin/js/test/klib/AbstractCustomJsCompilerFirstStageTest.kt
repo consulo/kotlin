@@ -89,7 +89,6 @@ open class AbstractCustomJsCompilerFirstStageTest(val testDataRoot: String = "co
                 JsEnvironmentConfigurationDirectives.TEST_GROUP_OUTPUT_DIR_PREFIX with
                         this@AbstractCustomJsCompilerFirstStageTest::class.java.simpleName + customJsCompilerSettings.defaultLanguageVersion
                 +JsEnvironmentConfigurationDirectives.GENERATE_NODE_JS_RUNNER
-                LANGUAGE with "+JsAllowValueClassesInExternals"
             }
             setUpDefaultDirectivesForJsBoxTest(parser = /* Does not matter */ FirParser.LightTree)
 
@@ -98,7 +97,6 @@ open class AbstractCustomJsCompilerFirstStageTest(val testDataRoot: String = "co
                 ::CustomKlibCompilerTestSuppressor,
 
                 // Point the JS stack traces of an isolated test at its dumped artifacts (see `JsGroupingStageArtifactsDumper`).
-                // The failure of a test of a grouped batch carries no `ScriptExecutionException`, so its paths stay as they are.
                 JsArtifactsDumpHandler::Suppressor,
             )
         }
@@ -118,6 +116,7 @@ open class AbstractCustomJsCompilerFirstStageTest(val testDataRoot: String = "co
                                 ::JsBoxRunner,
                                 ::JsSourceMapValidator,
                             ),
+                            artifactsAreDumped = true,
                         )
                     },
                     ::JsGroupingStageArtifactsDumper,

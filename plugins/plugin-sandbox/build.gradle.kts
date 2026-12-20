@@ -1,5 +1,10 @@
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinUsages
+import org.jetbrains.kotlin.testFederation.Domain.CommonBackend
+import org.jetbrains.kotlin.testFederation.Domain.Js
+import org.jetbrains.kotlin.testFederation.Domain.Jvm
+import org.jetbrains.kotlin.testFederation.Domain.Native
+import org.jetbrains.kotlin.testFederation.testFederation
 
 plugins {
     id("common-configuration")
@@ -8,6 +13,7 @@ plugins {
     id("d8-configuration")
     id("java-test-fixtures")
     id("test-inputs-check")
+    id("test-data-manager")
 }
 
 val sandboxAnnotationsNativeRuntimeForTests = configurations.create("sandboxAnnotationsNativeRuntimeForTests") {
@@ -76,6 +82,10 @@ projectTests {
         useJUnitPlatform {
             excludeTags("sandbox-native")
         }
+
+        testFederation {
+            contractTestsFor(CommonBackend, Jvm, Js)
+        }
     }
 
     nativeTestTask(
@@ -84,7 +94,11 @@ projectTests {
         requirePlatformLibs = false,
         customTestDependencies = listOf(sandboxAnnotationsNativeRuntimeForTests),
         compilerPluginDependencies = listOf(sandboxPluginForTests)
-    )
+    ) {
+        testFederation {
+            contractTestsFor(Native)
+        }
+    }
 
     testGenerator("org.jetbrains.kotlin.plugin.sandbox.TestGeneratorKt", generateTestsInBuildDirectory = true) {
         args("tolerateEmptyModels")

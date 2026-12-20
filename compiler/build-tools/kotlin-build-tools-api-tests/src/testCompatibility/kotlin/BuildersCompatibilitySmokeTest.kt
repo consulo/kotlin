@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.buildtools.api.BaseIncrementalCompilationConfigurati
 import org.jetbrains.kotlin.buildtools.api.CompilerMessageRenderer
 import org.jetbrains.kotlin.buildtools.api.ExecutionPolicy
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
+import org.jetbrains.kotlin.buildtools.api.RemovedCompilerArgument
 import org.jetbrains.kotlin.buildtools.api.SourcesChanges
 import org.jetbrains.kotlin.buildtools.api.arguments.JvmCompilerArguments
 import org.jetbrains.kotlin.buildtools.api.arguments.MetadataArguments
@@ -20,11 +21,18 @@ import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain.Companion.jv
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmSnapshotBasedIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.DiscoverScriptExtensionsOperation
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmClasspathSnapshottingOperation
+import org.jetbrains.kotlin.buildtools.api.klib.KlibSnapshotBasedIncrementalCompilationConfiguration
+import org.jetbrains.kotlin.buildtools.api.klib.KlibSnapshotGranularity
+import org.jetbrains.kotlin.buildtools.api.klib.operations.KlibSnapshottingOperation
 import org.jetbrains.kotlin.buildtools.api.metadata.KotlinMetadataPlatformToolchain.Companion.metadata
+import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain.Companion.wasm
 import org.jetbrains.kotlin.buildtools.tests.compilation.BaseCompilationTest
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.BtaVersionsOnlyCompilationTest
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.DefaultStrategyAgnosticCompilationTest
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.assumeJsDtsGenerationIsSupported
+import org.jetbrains.kotlin.buildtools.tests.compilation.model.assumeJsIsSupported
+import org.jetbrains.kotlin.buildtools.tests.compilation.model.assumeKlibSnapshottingIsSupported
+import org.jetbrains.kotlin.buildtools.tests.compilation.model.assumeWasmIsSupported
 import org.jetbrains.kotlin.buildtools.tests.compilation.model.supportsMetadata
 import org.jetbrains.kotlin.buildtools.tests.compilation.util.unwrap
 import org.jetbrains.kotlin.testFederation.MustRunAlways
@@ -42,6 +50,7 @@ class BuildersCompatibilitySmokeTest : BaseCompilationTest() {
 
     @DisplayName("Test builders produce independent operations")
     @DefaultStrategyAgnosticCompilationTest
+    @OptIn(RemovedCompilerArgument::class)
     fun buildersProduceIndependentInstances(strategyConfig: CompilerExecutionStrategyConfiguration) {
         val toolchain = strategyConfig.first
         val sources = listOf("a.kt", "b.kt", "c.kt").map { Paths.get(it) }
@@ -102,6 +111,68 @@ class BuildersCompatibilitySmokeTest : BaseCompilationTest() {
         assertEquals(true, icConfig1[JvmSnapshotBasedIncrementalCompilationConfiguration.BACKUP_CLASSES])
         assertEquals(true, icConfig2[FORCE_RECOMPILATION])
         assertEquals(false, icConfig2[JvmSnapshotBasedIncrementalCompilationConfiguration.BACKUP_CLASSES])
+    }
+
+    @DisplayName("Modifying JS snapshot-based IC configuration builder after build does not affect the built configuration")
+    @BtaVersionsOnlyCompilationTest
+    fun testJsSnapshotBasedIcConfigBuilderImmutability(kotlinToolchain: KotlinToolchains) {
+        kotlinToolchain.assumeJsIsSupported()
+        kotlinToolchain.assumeKlibSnapshottingIsSupported()
+
+        val dependenciesSnapshotFiles = listOf(Paths.get("lib.snapshot"))
+        val icBuilder = kotlinToolchain.js.jsKlibCompilationOperationBuilder(emptyList(), Paths.get("main.klib"))
+            .snapshotBasedIcConfigurationBuilder(Paths.get("ic-work"), SourcesChanges.Unknown, dependenciesSnapshotFiles).apply {
+                this[FORCE_RECOMPILATION] = false
+                this[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES] = true
+            }
+        val icConfig1 = icBuilder.build()
+
+        icBuilder[FORCE_RECOMPILATION] = true
+        icBuilder[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES] = false
+        val icConfig2 = icBuilder.build()
+
+        val icBuilderFromConfig1 = icConfig1.toBuilder()
+        icBuilderFromConfig1[FORCE_RECOMPILATION] = true
+
+        assertEquals(false, icConfig1[FORCE_RECOMPILATION])
+        assertEquals(true, icConfig1[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES])
+        assertEquals(true, icConfig2[FORCE_RECOMPILATION])
+        assertEquals(false, icConfig2[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES])
+        assertEquals(true, icBuilderFromConfig1.build()[FORCE_RECOMPILATION])
+        assertEquals(Paths.get("ic-work"), icConfig1.workingDirectory)
+        assertEquals(SourcesChanges.Unknown, icConfig1.sourcesChanges)
+        assertEquals(dependenciesSnapshotFiles, icConfig1.dependenciesSnapshotFiles)
+    }
+
+    @DisplayName("Modifying Wasm snapshot-based IC configuration builder after build does not affect the built configuration")
+    @BtaVersionsOnlyCompilationTest
+    fun testWasmSnapshotBasedIcConfigBuilderImmutability(kotlinToolchain: KotlinToolchains) {
+        kotlinToolchain.assumeWasmIsSupported()
+        kotlinToolchain.assumeKlibSnapshottingIsSupported()
+
+        val dependenciesSnapshotFiles = listOf(Paths.get("lib.snapshot"))
+        val icBuilder = kotlinToolchain.wasm.wasmKlibCompilationOperationBuilder(emptyList(), Paths.get("main.klib"))
+            .snapshotBasedIcConfigurationBuilder(Paths.get("ic-work"), SourcesChanges.Unknown, dependenciesSnapshotFiles).apply {
+                this[FORCE_RECOMPILATION] = false
+                this[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES] = true
+            }
+        val icConfig1 = icBuilder.build()
+
+        icBuilder[FORCE_RECOMPILATION] = true
+        icBuilder[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES] = false
+        val icConfig2 = icBuilder.build()
+
+        val icBuilderFromConfig1 = icConfig1.toBuilder()
+        icBuilderFromConfig1[FORCE_RECOMPILATION] = true
+
+        assertEquals(false, icConfig1[FORCE_RECOMPILATION])
+        assertEquals(true, icConfig1[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES])
+        assertEquals(true, icConfig2[FORCE_RECOMPILATION])
+        assertEquals(false, icConfig2[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES])
+        assertEquals(true, icBuilderFromConfig1.build()[FORCE_RECOMPILATION])
+        assertEquals(Paths.get("ic-work"), icConfig1.workingDirectory)
+        assertEquals(SourcesChanges.Unknown, icConfig1.sourcesChanges)
+        assertEquals(dependenciesSnapshotFiles, icConfig1.dependenciesSnapshotFiles)
     }
 
     @DisplayName("toBuilder round-trip: modifying builder from toBuilder does not affect the original operation")
@@ -241,5 +312,59 @@ class BuildersCompatibilitySmokeTest : BaseCompilationTest() {
         assertEquals(true, original[JsDtsGenerationOperation.COMPILE_LONG_AS_BIG_INT])
         assertEquals(JsModuleKind.COMMONJS, modified[JsDtsGenerationOperation.MODULE_KIND])
         assertEquals(false, modified[JsDtsGenerationOperation.COMPILE_LONG_AS_BIG_INT])
+    }
+
+    @DisplayName("Modifying KlibSnapshottingOperation builder after build does not affect the built operation")
+    @BtaVersionsOnlyCompilationTest
+    fun testKlibSnapshottingBuilderImmutability(kotlinToolchain: KotlinToolchains) {
+        kotlinToolchain.assumeJsIsSupported()
+        kotlinToolchain.assumeKlibSnapshottingIsSupported()
+
+        val builder = kotlinToolchain.js.jsKlibSnapshottingOperationBuilder(Paths.get("main.klib")).apply {
+            this[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_LEVEL
+        }
+        val operation1 = builder.build()
+
+        builder[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_MEMBER_LEVEL
+        val operation2 = builder.build()
+
+        assertEquals(KlibSnapshotGranularity.FILE_LEVEL, operation1[KlibSnapshottingOperation.GRANULARITY])
+        assertEquals(KlibSnapshotGranularity.FILE_MEMBER_LEVEL, operation2[KlibSnapshottingOperation.GRANULARITY])
+    }
+
+    @DisplayName("KlibSnapshottingOperation: toBuilder round-trip does not affect the original operation")
+    @BtaVersionsOnlyCompilationTest
+    fun testKlibSnapshottingToBuilderOperationImmutability(kotlinToolchain: KotlinToolchains) {
+        kotlinToolchain.assumeJsIsSupported()
+        kotlinToolchain.assumeKlibSnapshottingIsSupported()
+
+        val original = kotlinToolchain.js.jsKlibSnapshottingOperationBuilder(Paths.get("main.klib")).apply {
+            this[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_LEVEL
+        }.build()
+
+        val newBuilder = original.toBuilder()
+        newBuilder[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_MEMBER_LEVEL
+        val modified = newBuilder.build()
+
+        assertEquals(KlibSnapshotGranularity.FILE_LEVEL, original[KlibSnapshottingOperation.GRANULARITY])
+        assertEquals(KlibSnapshotGranularity.FILE_MEMBER_LEVEL, modified[KlibSnapshottingOperation.GRANULARITY])
+    }
+
+    @DisplayName("Modifying Wasm KlibSnapshottingOperation builder after build does not affect the built operation")
+    @BtaVersionsOnlyCompilationTest
+    fun testWasmKlibSnapshottingBuilderImmutability(kotlinToolchain: KotlinToolchains) {
+        kotlinToolchain.assumeWasmIsSupported()
+        kotlinToolchain.assumeKlibSnapshottingIsSupported()
+
+        val builder = kotlinToolchain.wasm.wasmKlibSnapshottingOperationBuilder(Paths.get("main.klib")).apply {
+            this[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_LEVEL
+        }
+        val operation1 = builder.build()
+
+        builder[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_MEMBER_LEVEL
+        val operation2 = builder.build()
+
+        assertEquals(KlibSnapshotGranularity.FILE_LEVEL, operation1[KlibSnapshottingOperation.GRANULARITY])
+        assertEquals(KlibSnapshotGranularity.FILE_MEMBER_LEVEL, operation2[KlibSnapshottingOperation.GRANULARITY])
     }
 }

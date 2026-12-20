@@ -237,6 +237,7 @@ extension KotlinBase {
         case 13: let v: [Any] = KotlinBridgeable_Array_unbox(ref) as! [Any];             KotlinBridgeable_disposeRef(ref); return v
         case 14: let v = KotlinBridgeable_Set_unbox(ref) as! Set<AnyHashable>;           KotlinBridgeable_disposeRef(ref); return v
         case 15: let v = KotlinBridgeable_Dictionary_unbox(ref) as! [AnyHashable: Any];  KotlinBridgeable_disposeRef(ref); return v
+        case 16: let v = KotlinBridgeable_Char_unbox(ref);                               KotlinBridgeable_disposeRef(ref); return v
         default: return __createProtocolWrapper(externalRCRef: ref, conformsTo: conformsTo)
         }
     }
@@ -270,3 +271,212 @@ extension NSObject {
 /// binary's reference to it does not link (KT-90738).
 @_cdecl("KotlinRuntimeSupport_linkAnchor")
 package func _kotlinRuntimeSupportLinkAnchor() {}
+
+// MARK: - Collections
+
+public protocol CollectionIterator<Element> : Swift.IteratorProtocol {
+    func hasNext() -> Bool
+    func _next() -> Element
+}
+
+public extension CollectionIterator {
+    func next() -> Element? {
+        guard hasNext() else { return .none }
+        return .some(_next())
+    }
+}
+
+public protocol Collection<Element> : Swift.Sequence { }
+
+/// A `SubSequence` of a `List`.
+///
+/// # Conformance to MutableCollection
+/// A `ListSubSequence` always conforms to `MutableCollection`, however the behaviour of mutating actions depends on the `List` type:
+/// - `MutableList`: mutations are reflected in the `MutableList`
+/// - `List`: mutations are **not** reflected in the `List`, but only in this `SubSequence`
+public struct ListSubSequence<Element> : Swift.RandomAccessCollection, Swift.MutableCollection {
+    public typealias Index = Int32
+    public typealias SubSequence = ListSubSequence<Element>
+
+    internal var subList: KotlinRuntime.KotlinBase
+    private let conformsTo: ((AnyClass?) -> Bool)
+
+    public var startIndex: Int32
+    public var endIndex: Int32
+
+    internal init(
+        subList: KotlinRuntime.KotlinBase,
+        conformsTo: @escaping ((AnyClass?) -> Bool),
+        bounds: Range<Int32>
+    ) {
+        self.subList = subList
+        self.conformsTo = conformsTo
+        self.startIndex = bounds.lowerBound
+        self.endIndex = bounds.upperBound
+    }
+
+    public subscript(position: Index) -> Element {
+        get {
+            let index = position - startIndex
+            return _kotlin_swift_List_get(subList.__externalRCRef(), index).flatMap {
+                KotlinRuntime.KotlinBase.__createBridgeable(externalRCRef: $0, conformsTo: conformsTo)
+            } as! Element
+        }
+        mutating set {
+            let index = position - startIndex
+            let element = newValue as! (any KotlinRuntimeSupport._KotlinBridgeable)?
+            let externalRCRef = _kotlin_swift_SubList_set(subList.__externalRCRef(), index, element?.__externalRCRef())
+            self.subList = KotlinRuntime.KotlinBase.__createProtocolWrapper(externalRCRef: externalRCRef, conformsTo: nil)
+        }
+    }
+
+    public subscript(bounds: Range<Int32>) -> ListSubSequence<Element> {
+        get {
+            let fromIndex = bounds.lowerBound - startIndex
+            let toIndex = bounds.upperBound - startIndex
+            let externalRCRef = _kotlin_swift_List_subList(subList.__externalRCRef(), fromIndex, toIndex)
+            let subList = KotlinRuntime.KotlinBase.__createProtocolWrapper(externalRCRef: externalRCRef, conformsTo: nil)
+            return ListSubSequence(subList: subList, conformsTo: conformsTo, bounds: bounds)
+        }
+        mutating set {
+            precondition(newValue.count == (bounds.upperBound - bounds.lowerBound))
+            let index = bounds.lowerBound - startIndex
+            let externalRCRef = _kotlin_swift_SubList_setAll(subList.__externalRCRef(), index, newValue.subList.__externalRCRef())
+            self.subList = KotlinRuntime.KotlinBase.__createProtocolWrapper(externalRCRef: externalRCRef, conformsTo: nil)
+        }
+    }
+}
+
+public protocol List<Element> : Collection, Swift.RandomAccessCollection where Index == Int32, SubSequence == ListSubSequence<Element> {
+    var size: Int32 { get }
+    func _get(index: Int32) -> Element
+}
+
+public extension List {
+    var startIndex: Int32 { 0 }
+    var endIndex: Int32 { size }
+}
+
+public struct AnyList<Element> : Swift.RandomAccessCollection {
+
+    public typealias Index = Int32
+    public typealias SubSequence = ListSubSequence<Element>
+
+    public let base: any List<Element>
+
+    internal init(_ base: any List<Element>) {
+        self.base = base
+    }
+
+    public var startIndex: Int32 { base.startIndex }
+    public var endIndex: Int32 { base.endIndex }
+    public subscript(position: Int32) -> Element { base[position] }
+    public subscript(bounds: Range<Int32>) -> ListSubSequence<Element> { base[bounds] }
+}
+
+public extension List {
+    func reversed() -> ReversedCollection<AnyList<Element>> {
+        AnyList(self).reversed()
+    }
+}
+
+public protocol MutableList<Element> : List, Swift.MutableCollection {
+    func _set(index: Int32, element: Element) -> Element
+    override subscript(position: Int32) -> Element { get nonmutating set }
+    override subscript(bounds: Range<Int32>) -> ListSubSequence<Element> { get nonmutating set }
+}
+
+public struct CollectionIteratorImpl<Element> : CollectionIterator {
+    private let iterator: KotlinRuntime.KotlinBase
+    private let conformsTo: ((AnyClass?) -> Bool)
+
+    package init(
+        collection: KotlinRuntime.KotlinBase,
+        conformsTo: @escaping ((AnyClass?) -> Bool)
+    ) {
+        let externalRCRef = _kotlin_swift_Collection_iterator(collection.__externalRCRef())
+        self.iterator = KotlinRuntime.KotlinBase.__createProtocolWrapper(externalRCRef: externalRCRef, conformsTo: nil)
+        self.conformsTo = conformsTo
+    }
+
+    public func hasNext() -> Bool {
+        _kotlin_swift_Iterator_hasNext(iterator.__externalRCRef())
+    }
+
+    public func _next() -> Element {
+        return _kotlin_swift_Iterator_next(iterator.__externalRCRef()).flatMap {
+            KotlinRuntime.KotlinBase.__createBridgeable(externalRCRef: $0, conformsTo: conformsTo)
+        } as! Element
+    }
+}
+
+public protocol TypedCollection<Element> : Collection {
+    var __rawCollection: KotlinRuntime.KotlinBase { get }
+    var __conformsTo: ((AnyClass?) -> Bool) { get }
+}
+
+public extension TypedCollection {
+    func makeIterator() -> CollectionIteratorImpl<Element> {
+        return CollectionIteratorImpl(collection: __rawCollection, conformsTo: __conformsTo)
+    }
+}
+
+public protocol TypedList<Element> : List, TypedCollection {
+    associatedtype Iterator = IndexingIterator<Self>
+}
+
+public extension TypedList {
+    var size: Int32 {
+        _kotlin_swift_List_size_get(__rawCollection.__externalRCRef())
+    }
+
+    func _get(index: Int32) -> Element {
+        let element = _kotlin_swift_List_get(__rawCollection.__externalRCRef(), index)
+        return element.flatMap {
+            KotlinRuntime.KotlinBase.__createBridgeable(externalRCRef: $0, conformsTo: __conformsTo)
+        } as! Element
+    }
+
+    // TODO: move this default implementation back to the List extension once the Swift compiler bug is fixed KT-92781
+    // https://github.com/swiftlang/swift/issues/90406
+    subscript(position: Int32) -> Element {
+       self._get(index: position)
+    }
+
+    subscript(bounds: Range<Int32>) -> ListSubSequence<Element> {
+        let externalRCRef = _kotlin_swift_List_subList(__rawCollection.__externalRCRef(), bounds.lowerBound, bounds.upperBound)
+        let subList = KotlinRuntime.KotlinBase.__createProtocolWrapper(externalRCRef: externalRCRef, conformsTo: nil)
+        return ListSubSequence(subList: subList, conformsTo: __conformsTo, bounds: bounds)
+    }
+}
+
+public protocol TypedMutableList<Element> : TypedList, MutableList { }
+
+public extension TypedMutableList {
+    func _set(index: Int32, element: Element) -> Element {
+        let element = element as! (any KotlinRuntimeSupport._KotlinBridgeable)?
+        let result = _kotlin_swift_MutableList_set(__rawCollection.__externalRCRef(), index, element?.__externalRCRef())
+        return result.flatMap {
+            KotlinRuntime.KotlinBase.__createBridgeable(externalRCRef: $0, conformsTo: __conformsTo)
+        } as! Element
+    }
+
+    // TODO: move this default implementation back to the MutableList extension once the Swift compiler bug is fixed KT-92781
+    // https://github.com/swiftlang/swift/issues/90406
+    subscript(position: Int32) -> Element {
+        get { self._get(index: position) }
+        nonmutating set { self._set(index: position, element: newValue) }
+    }
+
+    subscript(bounds: Range<Int32>) -> ListSubSequence<Element> {
+        get {
+            let externalRCRef = _kotlin_swift_List_subList(__rawCollection.__externalRCRef(), bounds.lowerBound, bounds.upperBound)
+            let subList = KotlinRuntime.KotlinBase.__createProtocolWrapper(externalRCRef: externalRCRef, conformsTo: nil)
+            return ListSubSequence(subList: subList, conformsTo: __conformsTo, bounds: bounds)
+        }
+        nonmutating set {
+            precondition(newValue.count == (bounds.upperBound - bounds.lowerBound))
+            _kotlin_swift_SubList_setAll(__rawCollection.__externalRCRef(), bounds.lowerBound, newValue.subList.__externalRCRef())
+        }
+    }
+}

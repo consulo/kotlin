@@ -6,11 +6,12 @@
 package org.jetbrains.kotlin.backend.jvm.lower
 
 import org.jetbrains.kotlin.backend.common.lower.*
+import org.jetbrains.kotlin.backend.common.phaser.PhasePrerequisites
 import org.jetbrains.kotlin.backend.jvm.JvmBackendContext
 import org.jetbrains.kotlin.backend.jvm.ir.createJvmIrBuilder
 import org.jetbrains.kotlin.backend.jvm.ir.javaClassReference
 import org.jetbrains.kotlin.backend.jvm.isPublicAbi
-import org.jetbrains.kotlin.backend.jvm.unboxInlineClass
+import org.jetbrains.kotlin.codegen.state.unboxInlineClass
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrBuiltIns
@@ -28,12 +29,13 @@ import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
+@PhasePrerequisites(MarkEscapingPrivateInlineFunctions::class)
 internal class JvmAnnotationImplementationLowering(context: JvmBackendContext) : AnnotationImplementationLowering(
     { JvmAnnotationImplementationTransformer(context, it) }
 )
 
 class JvmAnnotationImplementationTransformer(private val jvmContext: JvmBackendContext, file: IrFile) :
-    AnnotationImplementationTransformer(jvmContext, jvmContext.symbolTable, file) {
+    AnnotationImplementationTransformer(jvmContext, file) {
     private val publicAnnotationImplementationClasses = mutableSetOf<IrClassSymbol>()
 
     // FIXME: Copied from JvmSingleAbstractMethodLowering
@@ -63,7 +65,7 @@ class JvmAnnotationImplementationTransformer(private val jvmContext: JvmBackendC
     // result of property getter call
     override fun IrExpression.transformArrayEqualsArgument(type: IrType, irBuilder: IrBlockBodyBuilder): IrExpression =
         if (!type.isUnsignedArray()) this
-        else irBuilder.irCall(jvmContext.symbols.unsafeCoerceIntrinsic).apply {
+        else irBuilder.irCall(jvmContext.symbols.unsafeCoerceToUnboxedIntrinsic).apply {
             typeArguments[0] = type
             typeArguments[1] = type.unboxInlineClass()
             arguments[0] = this@transformArrayEqualsArgument

@@ -1548,6 +1548,50 @@ public class CliTestGenerated extends AbstractCliTest {
   }
 
   @Nested
+  @TestMetadata("compiler/testData/cli/jvm/XuseNioJvmDependenciesIndex")
+  @TestDataPath("$PROJECT_ROOT")
+  public class XuseNioJvmDependenciesIndex {
+    private void run(String fileName) {
+      doJvmTest("compiler/testData/cli/jvm/XuseNioJvmDependenciesIndex/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInXuseNioJvmDependenciesIndex() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("compiler/testData/cli/jvm/XuseNioJvmDependenciesIndex"), Pattern.compile("^(.+)\\.args$"), null, false);
+    }
+
+    @Test
+    @TestMetadata("fastJarDisabled.args")
+    public void testFastJarDisabled() {
+      run("fastJarDisabled.args");
+    }
+
+    @Test
+    @TestMetadata("jdkRelease11.args")
+    public void testJdkRelease11() {
+      run("jdkRelease11.args");
+    }
+
+    @Test
+    @TestMetadata("jdkRelease8.args")
+    public void testJdkRelease8() {
+      run("jdkRelease8.args");
+    }
+
+    @Test
+    @TestMetadata("jdkRelease8MissingApi.args")
+    public void testJdkRelease8MissingApi() {
+      run("jdkRelease8MissingApi.args");
+    }
+
+    @Test
+    @TestMetadata("stdlibAndJava.args")
+    public void testStdlibAndJava() {
+      run("stdlibAndJava.args");
+    }
+  }
+
+  @Nested
   @TestMetadata("compiler/testData/cli/jvm/XXmultiPlatformProject")
   @TestDataPath("$PROJECT_ROOT")
   public class XXmultiPlatformProject {
@@ -2055,6 +2099,12 @@ public class CliTestGenerated extends AbstractCliTest {
     }
 
     @Test
+    @TestMetadata("preReleaseBinaryAsError.args")
+    public void testPreReleaseBinaryAsError() {
+      run("preReleaseBinaryAsError.args");
+    }
+
+    @Test
     @TestMetadata("progressiveModeOff.args")
     public void testProgressiveModeOff() {
       run("progressiveModeOff.args");
@@ -2184,6 +2234,18 @@ public class CliTestGenerated extends AbstractCliTest {
     @TestMetadata("unrestrictedBuilderInference.args")
     public void testUnrestrictedBuilderInference() {
       run("unrestrictedBuilderInference.args");
+    }
+
+    @Test
+    @TestMetadata("useKmpParser.args")
+    public void testUseKmpParser() {
+      run("useKmpParser.args");
+    }
+
+    @Test
+    @TestMetadata("useKmpParserSyntaxError.args")
+    public void testUseKmpParserSyntaxError() {
+      run("useKmpParserSyntaxError.args");
     }
 
     @Test
@@ -2330,6 +2392,18 @@ public class CliTestGenerated extends AbstractCliTest {
     @TestMetadata("compilationErrorK2.args")
     public void testCompilationErrorK2() {
       run("compilationErrorK2.args");
+    }
+
+    @Test
+    @TestMetadata("compilationErrorPerClassPlainModuleKind.args")
+    public void testCompilationErrorPerClassPlainModuleKind() {
+      run("compilationErrorPerClassPlainModuleKind.args");
+    }
+
+    @Test
+    @TestMetadata("compilationWarningConflictingGranularityFlags.args")
+    public void testCompilationWarningConflictingGranularityFlags() {
+      run("compilationWarningConflictingGranularityFlags.args");
     }
 
     @Test

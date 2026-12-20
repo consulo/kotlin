@@ -35,8 +35,8 @@ import org.jetbrains.org.objectweb.asm.tree.MethodNode
 
 class OptimizationMethodVisitor(
     delegate: MethodVisitor,
-    private val mandatoryTransformationsOnly: Boolean,
     private val generationState: GenerationState,
+    private val mandatoryTransformationsOnly: Boolean,
     access: Int,
     name: String,
     desc: String,
@@ -46,15 +46,15 @@ class OptimizationMethodVisitor(
     val normalizationMethodTransformer = CompositeMethodTransformer(
         InplaceArgumentsMethodTransformer(),
         FixStackWithLabelNormalizationMethodTransformer(),
-        MethodVerifier("AFTER mandatory stack transformations", generationState)
+        MethodVerifier("AFTER mandatory stack transformations", generationState.config)
     )
 
     val optimizationTransformer = CompositeMethodTransformer(
         CapturedVarsOptimizationMethodTransformer(),
-        RedundantNullCheckMethodTransformer(generationState),
+        RedundantNullCheckMethodTransformer(generationState.inlineClassUnboxer),
         RedundantCheckCastEliminationMethodTransformer(),
         ConstantConditionEliminationMethodTransformer(),
-        RedundantBoxingMethodTransformer(generationState),
+        RedundantBoxingMethodTransformer(generationState.inlineClassUnboxer),
         TemporaryVariablesEliminationTransformer(),
         StackPeepholeOptimizationsTransformer(),
         PopBackwardPropagationTransformer(),
@@ -63,7 +63,7 @@ class OptimizationMethodVisitor(
         RedundantNopsCleanupMethodTransformer(),
         NegatedJumpsMethodTransformer(),
         RedundantCheckcastsBeforeAastoreMethodTransformer,
-        MethodVerifier("AFTER optimizations", generationState)
+        MethodVerifier("AFTER optimizations", generationState.config)
     )
 
     override fun performTransformations(methodNode: MethodNode) {

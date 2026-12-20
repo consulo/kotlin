@@ -4,11 +4,11 @@ plugins {
     kotlin("jvm")
     id("java-test-fixtures")
     id("test-data-manager")
+    id("test-inputs-check")
 }
 
 dependencies {
     testFixturesApi(project(":analysis:low-level-api-fir"))
-    testFixturesApi(testFixtures(project(":compiler:tests-common")))
     testFixturesApi(testFixtures(project(":analysis:analysis-test-framework")))
     testFixturesApi(testFixtures(project(":analysis:low-level-api-fir")))
     testFixturesApi(testFixtures(project(":analysis:low-level-api-fir:low-level-api-fir-compiler-tests")))
@@ -31,6 +31,8 @@ projectTests {
     }
 
     testGenerator("org.jetbrains.kotlin.analysis.low.level.api.fir.konan.compiler.based.TestGeneratorKt")
+
+    testData(project(":compiler").isolated, "testData/diagnostics/nativeTests")
 
     nativeTestTask("llFirNativeTests", "llFirNative", requirePlatformLibs = true)
 }

@@ -50,6 +50,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleDeclarationReturnTypeTestGenera
   }
 
   @Test
+  @TestMetadata("anonymousFunctionWithExpectedType.kt")
+  public void testAnonymousFunctionWithExpectedType() {
+    run("anonymousFunctionWithExpectedType.kt");
+  }
+
+  @Test
   @TestMetadata("constantsAnonymousFunction.kt")
   public void testConstantsAnonymousFunction() {
     run("constantsAnonymousFunction.kt");
@@ -98,6 +104,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleDeclarationReturnTypeTestGenera
   }
 
   @Test
+  @TestMetadata("danglingContextInFunctionType.kt")
+  public void testDanglingContextInFunctionType() {
+    run("danglingContextInFunctionType.kt");
+  }
+
+  @Test
   @TestMetadata("danglingContextParameter.kt")
   public void testDanglingContextParameter() {
     run("danglingContextParameter.kt");
@@ -140,6 +152,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleDeclarationReturnTypeTestGenera
   }
 
   @Test
+  @TestMetadata("illegalInitializersAndBodies.kt")
+  public void testIllegalInitializersAndBodies() {
+    run("illegalInitializersAndBodies.kt");
+  }
+
+  @Test
   @TestMetadata("implicitTypeErrors.kt")
   public void testImplicitTypeErrors() {
     run("implicitTypeErrors.kt");
@@ -149,6 +167,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleDeclarationReturnTypeTestGenera
   @TestMetadata("implicitTypeFromTypealiasedConstructorCallWithImplicitTypeArguments.kt")
   public void testImplicitTypeFromTypealiasedConstructorCallWithImplicitTypeArguments() {
     run("implicitTypeFromTypealiasedConstructorCallWithImplicitTypeArguments.kt");
+  }
+
+  @Test
+  @TestMetadata("initializerAndGetter.kt")
+  public void testInitializerAndGetter() {
+    run("initializerAndGetter.kt");
   }
 
   @Test
@@ -170,9 +194,21 @@ public class FirIdeNormalAnalysisSourceLikeModuleDeclarationReturnTypeTestGenera
   }
 
   @Test
+  @TestMetadata("malformedConstants.kt")
+  public void testMalformedConstants() {
+    run("malformedConstants.kt");
+  }
+
+  @Test
   @TestMetadata("overriddenMember.kt")
   public void testOverriddenMember() {
     run("overriddenMember.kt");
+  }
+
+  @Test
+  @TestMetadata("overrideWithConstantInitializer.kt")
+  public void testOverrideWithConstantInitializer() {
+    run("overrideWithConstantInitializer.kt");
   }
 
   @Test
@@ -194,9 +230,21 @@ public class FirIdeNormalAnalysisSourceLikeModuleDeclarationReturnTypeTestGenera
   }
 
   @Test
+  @TestMetadata("simpleExpressionBodies.kt")
+  public void testSimpleExpressionBodies() {
+    run("simpleExpressionBodies.kt");
+  }
+
+  @Test
   @TestMetadata("typeParameters.kt")
   public void testTypeParameters() {
     run("typeParameters.kt");
+  }
+
+  @Test
+  @TestMetadata("unsignedConstantsWithoutStdlib.kt")
+  public void testUnsignedConstantsWithoutStdlib() {
+    run("unsignedConstantsWithoutStdlib.kt");
   }
 
   @Test

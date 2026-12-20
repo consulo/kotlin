@@ -130,7 +130,7 @@ class MppPublicationCompatibilityIT : KGPBaseTest() {
             val supportedGradleVersions = listOf(
                 TestVersions.Gradle.MIN_SUPPORTED,
                 TestVersions.Gradle.MAX_SUPPORTED,
-            )
+            ).map { it.version }
 
             if (specificGradleVersion != null) {
                 if (specificGradleVersion.version !in supportedGradleVersions) return emptyList()
@@ -229,7 +229,7 @@ class MppPublicationCompatibilityIT : KGPBaseTest() {
             localRepoDir = repoDir,
             buildJdk = jdk17Info.javaHome
         ) {
-            prepareConsumerProject(consumer, producers, repoDir)
+            prepareConsumerProject(consumer, producers)
             val buildOptions = if (consumer.hasAndroid) {
                 val androidVersion = consumer.agpVersionString!!
                 defaultBuildOptions.copy(androidVersion = androidVersion)

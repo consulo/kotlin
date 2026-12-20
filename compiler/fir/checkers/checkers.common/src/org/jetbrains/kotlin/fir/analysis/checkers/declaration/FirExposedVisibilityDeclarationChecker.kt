@@ -193,10 +193,7 @@ object FirExposedVisibilityDeclarationChecker : FirBasicDeclarationChecker(MppCh
         if (declarationVisibility != EffectiveVisibility.Local) {
             returnTypeRef.coneType
                 .findVisibilityExposure(declarationVisibility)?.let {
-                    it.report(
-                        if (valueParameterKind == FirValueParameterKind.LegacyContextReceiver) FirErrors.EXPOSED_RECEIVER_TYPE else FirErrors.EXPOSED_PARAMETER_TYPE,
-                        source,
-                    )
+                    it.report(FirErrors.EXPOSED_PARAMETER_TYPE, source)
                     return
                 }
         }
@@ -240,10 +237,16 @@ object FirExposedVisibilityDeclarationChecker : FirBasicDeclarationChecker(MppCh
             is ConeDefinitelyNotNullType, is ConeTypeParameterType -> return null
             // These types are approximated away in public signatures
             is ConeCapturedType, is ConeIntersectionType -> return null
+            is ConeUnionType -> return components.firstNotNullOfOrNull {
+                it.findVisibilityExposure(base, ignoreInternalExposure, visitedTypes)
+            }
             else -> return null
         }
 
-        val classSymbol = type.fullyExpandedType().lookupTag.toSymbol() ?: return null
+        val expandedType = type.fullyExpandedType()
+        // A type alias may expand to a union type
+        if (expandedType is ConeUnionType) return expandedType.findVisibilityExposure(base, ignoreInternalExposure, visitedTypes)
+        val classSymbol = expandedType.classLikeLookupTagIfAny?.toSymbol() ?: return null
 
         val effectiveVisibility = when (classSymbol) {
             is FirRegularClassSymbol -> classSymbol.effectiveVisibility
@@ -346,9 +349,8 @@ object FirExposedVisibilityDeclarationChecker : FirBasicDeclarationChecker(MppCh
                 symbol,
                 relation,
                 symbolVisibility,
-                factory.defaultPositioningStrategy,
+                factory.defaultPositioningStrategyKind,
             )
         }
     }
 }
-

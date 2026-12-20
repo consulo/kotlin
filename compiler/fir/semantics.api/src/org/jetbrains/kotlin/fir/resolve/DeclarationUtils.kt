@@ -17,11 +17,14 @@ import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirEnumEntrySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.*
+import org.jetbrains.kotlin.fir.unwrapFakeOverrides
 import org.jetbrains.kotlin.fir.unwrapUseSiteSubstitutionOverrides
+import org.jetbrains.kotlin.util.OnlyForDefaultLanguageFeatureDisabled
 
 fun FirClassLikeDeclaration.getContainingDeclaration(session: FirSession): FirClassLikeDeclaration? {
     return symbol.getContainingDeclaration(session)?.fir
@@ -34,9 +37,7 @@ fun FirClassLikeSymbol<FirClassLikeDeclaration>.getContainingDeclaration(session
 val FirClassLikeSymbol<*>.classTypeParameterSymbols: List<FirTypeParameterSymbol>
     get() = typeParameterSymbols.filter { it.containingDeclarationSymbol is FirClassLikeSymbol }
 
-// TODO(KT-66349) Investigate and fix the contract.
-//  - Why aren't we supporting nested `inner` classes?
-//  - Why are we traversing super types?
+@OnlyForDefaultLanguageFeatureDisabled(ImprovedTypeParameterCapturing)
 fun isValidTypeParameterFromOuterDeclaration(
     typeParameterSymbol: FirTypeParameterSymbol,
     declaration: FirDeclaration?,
@@ -114,3 +115,6 @@ fun FirBasedSymbol<*>.isSyntheticSamConstructor(): Boolean {
 
     return this.unwrapUseSiteSubstitutionOverrides().origin == FirDeclarationOrigin.SamConstructor
 }
+
+val FirConstructor.isInner: Boolean get() = unwrapFakeOverrides().getContainingClass()?.status?.isInner == true
+val FirConstructorSymbol.isInner: Boolean get() = unwrapFakeOverrides().getContainingClassSymbol()?.rawStatus?.isInner == true

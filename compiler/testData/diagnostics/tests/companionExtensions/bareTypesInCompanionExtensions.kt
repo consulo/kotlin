@@ -1,8 +1,6 @@
 // RUN_PIPELINE_TILL: FRONTEND
 // LANGUAGE: -ForbidUselessTypeArgumentsIn26 +CompanionBlocks +CompanionExtensions
 // RENDER_DIAGNOSTICS_FULL_TEXT
-// SUPPRESS_NO_TYPE_ALIAS_EXPANSION_MODE
-// ^difference in declaration rendering of UNRESOLVED_REFERENCE_WRONG_RECEIVER
 class C<T>
 object O
 
@@ -58,7 +56,7 @@ fun test() {
     TA2<!TYPE_ARGUMENTS_NOT_ALLOWED!><String><!>.correct2()
     TA2<!TYPE_ARGUMENTS_NOT_ALLOWED!><String><!>.correct2()
 
-    Array<!TYPE_ARGUMENTS_NOT_ALLOWED!><String><!>.<!UNRESOLVED_REFERENCE_WRONG_RECEIVER!>correct4<!>()
+    Array<!TYPE_ARGUMENTS_NOT_ALLOWED!><String><!>.<!UNRESOLVED_REFERENCE_WRONG_COMPANION_RECEIVER!>correct4<!>()
 }
 /* GENERATED_FIR_TAGS: classDeclaration, funWithExtensionReceiver, functionDeclaration, nullableType,
 typeAliasDeclaration, typeParameter */

@@ -5,11 +5,7 @@
 
 package org.jetbrains.kotlin.ir.util
 
-import com.intellij.openapi.util.text.StringUtil
-import com.intellij.util.applyIf
 import org.jetbrains.kotlin.DeprecatedCompilerApi
-import org.jetbrains.kotlin.descriptors.DeclarationDescriptor
-import org.jetbrains.kotlin.descriptors.ReceiverParameterDescriptor
 import org.jetbrains.kotlin.descriptors.annotations.KotlinRetention
 import org.jetbrains.kotlin.ir.AbstractIrFileEntry
 import org.jetbrains.kotlin.ir.IrElement
@@ -26,9 +22,10 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.name.SpecialNames.IMPLICIT_SET_PARAMETER
 import org.jetbrains.kotlin.name.StandardClassIds
-import org.jetbrains.kotlin.renderer.DescriptorRenderer
 import org.jetbrains.kotlin.types.Variance
 import org.jetbrains.kotlin.util.capitalizeDecapitalize.toLowerCaseAsciiOnly
+import org.jetbrains.kotlin.utils.StringUtilsKt
+import org.jetbrains.kotlin.utils.addToStdlib.applyIf
 import org.jetbrains.kotlin.utils.addToStdlib.ifTrue
 import org.jetbrains.kotlin.utils.addToStdlib.runIf
 import org.jetbrains.kotlin.utils.addToStdlib.runUnless
@@ -432,8 +429,8 @@ class RenderIrElementVisitor(
 
     private fun Any.escapeIfRequired() =
         when (this) {
-            is String -> "\"${StringUtil.escapeStringCharacters(this)}\""
-            is Char -> "'${StringUtil.escapeStringCharacters(this.toString())}'"
+            is String -> "\"${StringUtilsKt.escapeStringCharacters(this)}\""
+            is Char -> "'${StringUtilsKt.escapeStringCharacters(this.toString())}'"
             else -> this
         }
 
@@ -691,12 +688,6 @@ internal fun IrValueParameter.renderValueParameterName(options: DumpIrTreeOption
 
     return name
 }
-
-internal fun DescriptorRenderer.renderDescriptor(descriptor: DeclarationDescriptor): String =
-    if (descriptor is ReceiverParameterDescriptor)
-        "this@${descriptor.containingDeclaration.name}: ${descriptor.type}"
-    else
-        render(descriptor)
 
 private fun IrFile.renderLineStartOffsets(options: DumpIrTreeOptions): String =
     if (options.printSourceOffsets)
@@ -976,6 +967,14 @@ private fun IrType.renderTypeInner(renderer: RenderIrElementVisitor?, options: D
                 append(" & Any}")
             } else if (isMarkedNullable()) {
                 append('?')
+            }
+            errorUnionElements.takeIf { it.isNotEmpty() }?.let { unionElements ->
+                append('[')
+                unionElements.forEachIndexed { index, element ->
+                    if (index != 0) append (" | ")
+                    append(element.renderTypeWithRenderer(renderer, options))
+                }
+                append(']')
             }
         }
     }

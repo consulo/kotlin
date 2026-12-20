@@ -1,8 +1,13 @@
+import org.jetbrains.kotlin.testFederation.Domain.Jvm
+import org.jetbrains.kotlin.testFederation.testFederation
+
 plugins {
     id("common-configuration")
     id("com.autonomousapps.dependency-analysis")
     kotlin("jvm")
     id("java-test-fixtures")
+    id("test-data-manager")
+    id("test-inputs-check")
 }
 
 val powerAssertCompilerPluginJar = configurations.create("powerAssertCompilerPluginJar")
@@ -20,6 +25,7 @@ dependencies {
     testFixturesApi(testFixtures(project(":compiler:tests-common-new")))
     testFixturesApi(testFixtures(project(":compiler:jvm.tests")))
     testFixturesApi(project(":compiler:fir:tree"))
+    testFixturesImplementation(project(":compiler:frontend.common-psi"))
     testFixturesImplementation(testFixtures(project(":generators:test-generator")))
 
     testImplementation(project(":plugins:scripting:scripting-tests:runtime"))
@@ -28,6 +34,7 @@ dependencies {
 
     testFixturesApi(platform(libs.junit.bom))
     testCompileOnly(project(":compiler:plugin-api"))
+    testCompileOnly(project(":compiler:frontend.common-psi"))
     testFixturesApi(libs.junit.jupiter.api)
     testRuntimeOnly(libs.junit.jupiter.engine)
     testRuntimeOnly(commonDependency("org.codehaus.woodstox:stax2-api"))
@@ -59,6 +66,12 @@ projectTests {
         )
     ) {
         workingDir = rootDir
+
+        testFederation {
+            smokeTests()
+            contractTestsFor(Jvm)
+        }
+
         addClasspathProperty(testSourceSet.output.classesDirs, "kotlin.test.script.classpath")
         addClasspathProperty(powerAssertCompilerPluginJar, "kotlin.power.assert.compiler.plugin.jar")
         addClasspathProperty(kotlinxSerializationGradlePluginClasspath, "kotlin.script.test.kotlinx.serialization.plugin.classpath")
@@ -72,6 +85,7 @@ projectTests {
     withJvmStdlibAndReflect()
     withScriptRuntime()
     withTestJar()
+    withMockJdkRuntime()
     withMockJdkAnnotationsJar()
     withScriptingPlugin()
     withScriptingTestsRuntime()
@@ -81,4 +95,3 @@ projectTests {
     withDist()
     withTestScriptDefinition()
 }
-

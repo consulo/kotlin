@@ -26,8 +26,9 @@ class FirDefaultPropertyBackingField(
     annotations: MutableList<FirAnnotation>,
     returnTypeRef: FirTypeRef,
     isVar: Boolean,
+    symbol: FirBackingFieldSymbol,
     propertySymbol: FirPropertySymbol,
-    status: FirDeclarationStatus,
+    status: FirCallableDeclarationStatus,
     resolvePhase: FirResolvePhase = FirResolvePhase.RAW_FIR,
 ) : FirBackingFieldImpl(
     source = source,
@@ -39,10 +40,9 @@ class FirDefaultPropertyBackingField(
     name = BACKING_FIELD,
     isVar = isVar,
     isVal = !isVar,
-    symbol = FirBackingFieldSymbol(),
+    symbol = symbol,
     propertySymbol = propertySymbol,
     initializer = null,
     annotations = annotations.toMutableOrEmpty(),
     status = status,
 )
-

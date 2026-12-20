@@ -93,8 +93,9 @@ object BinaryOptions : BinaryOptionRegistry() {
     val cInterfaceMode by option<CInterfaceGenerationMode>()
 
     /**
-     * Experimental: build the C export model from the linked IR instead of K1 descriptors.
-     * The default (`false`) keeps the descriptor-based discovery. Only affects `cInterfaceMode=v1`.
+     * Build the C export model from the linked IR instead of K1 descriptors.
+     * Enabled by default; `false` falls back to the legacy descriptor-based implementation.
+     * Only affects `cInterfaceMode=v1`.
      * See kotlin-native/backend.native/compiler/ir/backend.native/src/org/jetbrains/kotlin/backend/konan/driver/phases/CExport.kt
      * for details.
      */
@@ -105,6 +106,8 @@ object BinaryOptions : BinaryOptionRegistry() {
     val swiftExport by booleanOption()
 
     val genericSafeCasts by booleanOption()
+
+    val canonicalizeNaNsInEquality by booleanOption()
 
     val smallBinary by booleanOption()
 
@@ -150,8 +153,8 @@ object BinaryOptions : BinaryOptionRegistry() {
 
     val enableReleaseBinaryCache by booleanOption()
 
-    // Workaround for KT-89897: run libtool with MallocZeroOnAlloc=1
-    val kt89897workaround by booleanOption()
+    // a replacement for Apple's libtool to workaround KT-89897
+    val useLlvmLibtoolDarwin by booleanOption()
 }
 
 open class BinaryOption<T : Any>(

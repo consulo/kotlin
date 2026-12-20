@@ -2,7 +2,7 @@
 // WITH_STDLIB
 // LANGUAGE: +ContextParameters +NameBasedDestructuring +DeprecateNameMismatchInShortDestructuringWithParentheses +EnableNameBasedDestructuringShortForm
 
-<!UNSUPPORTED!>context(_: String)<!>
+<!SYNTAX!>context(_: String)<!>
 class C {
     <!UNSUPPORTED!>context(_: String)<!>
     constructor() {}
@@ -17,16 +17,16 @@ class C2 {
     }
 }
 
-<!UNSUPPORTED!>context(_: String)<!>
+<!SYNTAX!>context(_: String)<!>
 interface I
 
-<!UNSUPPORTED!>context(_: String)<!>
+<!SYNTAX!>context(_: String)<!>
 enum class E
 
-<!UNSUPPORTED!>context(_: String)<!>
+<!SYNTAX!>context(_: String)<!>
 annotation class A
 
-<!UNSUPPORTED!>context(_: String)<!>
+<!SYNTAX!>context(_: String)<!>
 object O
 
 <!UNSUPPORTED!>context(_: String)<!>
@@ -60,22 +60,31 @@ var b = ""
 context(<!SYNTAX!><!>)
 fun emptyContext() {}
 
-context(<!SYNTAX!><!>)
+<!SYNTAX!>context()<!>
 class EmptyContextClass
 
 context(<!CONTEXT_PARAMETER_WITHOUT_NAME!>String<!>)
 fun contextReceiverSyntax() {}
 
+@Target(AnnotationTarget.TYPE)
+annotation class Anno
+
+context(<!CONTEXT_PARAMETER_WITHOUT_NAME!>@Anno String<!>)
+fun annotatedContextReceiverSyntax() {}
+
 context(<!CONTEXT_PARAMETER_WITHOUT_NAME!>String<!>, _: Int)
 fun mixedSyntax() {}
 
-<!UNSUPPORTED!>context(<!CONTEXT_PARAMETER_WITHOUT_NAME!>String<!>)<!>
+context(<!SYNTAX!><!>: String)
+fun missingName() {}
+
+<!SYNTAX!>context(String)<!>
 class ClassWithContextReceiverSyntax {
     <!UNSUPPORTED!>context(<!CONTEXT_PARAMETER_WITHOUT_NAME!>String<!>)<!>
     constructor() {}
 }
 
-<!UNSUPPORTED!>context(<!CONTEXT_PARAMETER_WITH_DEFAULT!>x: String = ""<!>)<!>
+<!SYNTAX!>context(x: String = "")<!>
 class ClassWithContextDefaultValue
 
 context(<!CONTEXT_PARAMETER_WITH_DEFAULT!>x: String = ""<!>)
@@ -127,7 +136,7 @@ fun localFunctionsContextParametersWithoutType() {
 fun localFunctionsContextParametersDisambiguation(a: Int) {
     // `context` is a call with missing lambda argument (that's why inapplicable)
     // `localFun` is a declaration that's not related to the context call
-    <!NONE_APPLICABLE, NO_VALUE_FOR_PARAMETER!>context<!>(a)
+    <!NONE_APPLICABLE!>context<!>(a)
     fun localFun() {}
 }
 

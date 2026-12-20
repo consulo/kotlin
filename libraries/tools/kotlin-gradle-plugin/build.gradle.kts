@@ -46,6 +46,8 @@ kotlin {
     }
 }
 
+registerKotlinSourceForVersionRange(GradlePluginVariant.GRADLE_MIN, GradlePluginVariant.GRADLE_99)
+
 binaryCompatibilityValidator {
     targets.configureEach {
         ignoredPackages.addAll(
@@ -84,6 +86,7 @@ val unpublishedCompilerRuntimeDependencies = listOf(
     // TODO: remove in KT-70247
     ":compiler:cli", // for MessageRenderer, related to MessageCollector usage
     ":compiler:cli-base", // for compiler arguments setup, for logging via MessageCollector, CompilerSystemProperties, ExitCode
+    ":compiler:cli-arguments", // for the compiler arguments classes and their parser
     ":compiler:arguments.common", // for compiler arguments parser setup (using `@Enables`, `@Disables` and other annotations)
     ":compiler:compiler.version", // for user projects buildscripts, `loadCompilerVersion`
     ":compiler:config", // for CommonCompilerArguments initialization
@@ -98,8 +101,8 @@ val unpublishedCompilerRuntimeDependencies = listOf(
     ":core:language.version-settings", // For LanguageFeature
     ":core:names", // For ClassId
     ":kotlin-build-common", // for incremental compilation setup
-    ":js:js.config", // for k/js task
-    ":wasm:wasm.config", // for k/js task
+    ":js:js.config", ":core:language.targets.js", // for k/js task
+    ":wasm:wasm.config", ":core:language.targets.wasm", // for k/js task
 )
 
 configurations.embedded.configure {
@@ -115,7 +118,10 @@ dependencies {
     for (compilerRuntimeDependency in unpublishedCompilerRuntimeDependencies) {
         commonCompileOnly(project(compilerRuntimeDependency)) { isTransitive = false }
     }
-    commonCompileOnly(libs.guava)
+    commonCompileOnly(libs.guava) {
+        // The Gradle API requires jspecify strictly; it is already on the compile classpath
+        exclude(group = "org.jspecify", module = "jspecify")
+    }
     commonCompileOnly(libs.org.jetbrains.annotations)
     commonCompileOnly(project(":daemon-common")) {
         isTransitive = false
@@ -127,6 +133,7 @@ dependencies {
     commonCompileOnly(project(":kotlin-compiler-runner-unshaded")) {
         isTransitive = false
     }
+    commonCompileOnly(project(":kotlin-ic-event-report"))
     commonCompileOnly(project(":kotlin-gradle-statistics"))
     commonCompileOnly(project(":kotlin-gradle-build-metrics"))
     commonCompileOnly(project(":kotlin-gradle-plugin-idea-browser-debug"))
@@ -171,6 +178,7 @@ dependencies {
 
     commonImplementation(project(":kotlin-gradle-plugin-idea"))
     commonImplementation(project(":kotlin-gradle-plugin-idea-proto"))
+    commonImplementation(project(":kotlin-import-models"))
     commonImplementation(project(":native:kotlin-klib-commonizer-api")) // TODO: consider removing in KT-70247
 
     commonImplementation(project(":compiler:build-tools:kotlin-build-statistics"))
@@ -184,6 +192,7 @@ dependencies {
     }
 
     embedded(project(":kotlin-gradle-build-metrics"))
+    embedded(project(":kotlin-ic-event-report")) { isTransitive = false }
     embedded(project(":kotlin-gradle-statistics"))
     embedded(project(":kotlin-gradle-plugin-idea-browser-debug"))
     embedded(libs.intellij.asm) { isTransitive = false }
@@ -605,6 +614,7 @@ testing {
                 }
                 implementation(intellijPlatformUtil())
                 implementation(libs.junit.jupiter.engine)
+                implementation(devPublish.dependency())
 
                 compileOnly(libs.android.gradle.plugin.gradle)
                 compileOnly(libs.android.gradle.plugin.gradle.api)
@@ -637,21 +647,12 @@ testing {
 
                     /* Provide a temp kotlin native distribution for the tests */
                     useProvidedNativeBootstrapDistribution { distribution ->
-                        doFirst {
-                            systemProperty("kotlin.native.home", distribution.get().root)
-                        }
+                        addClasspathDirectoryProperty(
+                            directory = distribution.map { it.root },
+                            classpath = project.files(distribution.map { it.distributionFingerprint }),
+                            property = "kotlin.native.home",
+                        )
                     }
-
-                    // Publish Kotlin build artifacts to <root>/build/repo and pass its path to the test JVM.
-                    // Content is tracked via classpath normalization (jar/metadata hashes, no absolute paths).
-                    // Both dev and CI use the same path — no maven.repo.local involved.
-                    dependsOnKotlinGradlePluginPublishToBuildRepo()
-                    val buildRepoDir = rootProject.isolated.projectDirectory.dir("build/repo")
-                    addClasspathDirectoryProperty(
-                        directory = buildRepoDir,
-                        classpath = project.fileTree(buildRepoDir) { exclude("**/*.md5", "**/*.sha1") },
-                        property = "kotlinBuildRepo",
-                    )
 
                     androidSdkProvisioner {
                         provideToThisTaskAsSystemProperty(ProvisioningType.SDK)
@@ -728,11 +729,13 @@ tasks.check {
 }
 
 // Workaround for KT-75550
-tasks.named("gradle96Jar") {
-    enabled = false
+listOf("gradle99Jar").forEach { jarTaskName ->
+    tasks.named(jarTaskName) {
+        enabled = false
+    }
 }
 
-val gradlePluginVariantForFunctionalTests = GradlePluginVariant.GRADLE_96
+val gradlePluginVariantForFunctionalTests = GradlePluginVariant.GRADLE_99
 
 sourceSets.testFixtures {
     /*
@@ -801,6 +804,19 @@ configurations.named(lincheckTestCompilation.compileDependencyConfigurationName)
 val archTestCompilation = kotlin.target.compilations.getByName("archTest")
 archTestCompilation.associateWith(kotlin.target.compilations.getByName("common"))
 
+/*
+ * Guava 33.8.0+ depends on org.jspecify:jspecify, while gradle-public-api requires jspecify with a strict version
+ * and already supplies it on the compile classpath (see the exclusion on 'commonCompileOnly(libs.guava)' above).
+ * Guava also reaches the test suite classpaths through edges that the exclusion does not cover — transitives of
+ * the android tools dependencies declared by the suites and inter-project KGP variants — so pin jspecify to
+ * the version required by the Gradle API.
+ */
+configurations.matching {
+    it.name.startsWith("functionalTest") || it.name.startsWith("lincheckTest") || it.name.startsWith("archTest")
+}.configureEach {
+    resolutionStrategy.force("org.jspecify:jspecify:1.0.0")
+}
+
 val acceptLicensesTask = with(androidSdkProvisioner) {
     registerAcceptLicensesTask()
 }
@@ -841,4 +857,10 @@ kotlin.sourceSets.common {
 node {
     version = nodejsVersion
     distBaseUrl.set(null as String?)
+}
+
+dependencies {
+    kotlinGradlePluginAndItsRequired.forEach { projectPath ->
+        devPublication(project(projectPath))
+    }
 }

@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.ir.symbols.*
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.util.*
 import org.jetbrains.kotlin.ir.util.IdSignature.CommonSignature
-import org.jetbrains.kotlin.ir.util.IdSignature.CompositeSignature
 import org.jetbrains.kotlin.ir.util.IdSignature.FileSignature
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
@@ -89,6 +88,7 @@ import org.jetbrains.kotlin.backend.common.serialization.proto.IrRichPropertyRef
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrSetField as ProtoSetField
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrSetValue as ProtoSetValue
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrSimpleType as ProtoSimpleType
+import org.jetbrains.kotlin.backend.common.serialization.proto.IrUnionType as ProtoUnionType
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrSpreadElement as ProtoSpreadElement
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrStatement as ProtoStatement
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrStringConcat as ProtoStringConcat
@@ -268,24 +268,7 @@ open class IrFileSerializer(
 
     companion object {
         fun protoSymbolKind(symbol: IrSymbol): BinarySymbolData.SymbolKind = when (symbol) {
-            is IrAnonymousInitializerSymbol ->
-                BinarySymbolData.SymbolKind.ANONYMOUS_INIT_SYMBOL
-            is IrClassSymbol ->
-                BinarySymbolData.SymbolKind.CLASS_SYMBOL
-            is IrConstructorSymbol ->
-                BinarySymbolData.SymbolKind.CONSTRUCTOR_SYMBOL
-            is IrTypeParameterSymbol ->
-                BinarySymbolData.SymbolKind.TYPE_PARAMETER_SYMBOL
-            is IrEnumEntrySymbol ->
-                BinarySymbolData.SymbolKind.ENUM_ENTRY_SYMBOL
-            is IrVariableSymbol ->
-                BinarySymbolData.SymbolKind.VARIABLE_SYMBOL
-            is IrValueParameterSymbol ->
-                BinarySymbolData.SymbolKind.VALUE_PARAMETER_SYMBOL
-            is IrSimpleFunctionSymbol ->
-                BinarySymbolData.SymbolKind.FUNCTION_SYMBOL
-            is IrReturnableBlockSymbol ->
-                BinarySymbolData.SymbolKind.RETURNABLE_BLOCK_SYMBOL
+            // TODO(KT-92219): Consider not serializing IR fields with STANDALONE_FIELD_SYMBOL
             is IrFieldSymbol ->
                 // An unbound field symbol can only be referenced by an inline function body deserialized from another KLIB. Such a body
                 // can't access a Kotlin backing field, only its accessors, so the field is a Java field, which is a standalone field.
@@ -296,16 +279,8 @@ open class IrFileSerializer(
                     BinarySymbolData.SymbolKind.STANDALONE_FIELD_SYMBOL
                 else
                     BinarySymbolData.SymbolKind.FIELD_SYMBOL
-            is IrPropertySymbol ->
-                BinarySymbolData.SymbolKind.PROPERTY_SYMBOL
-            is IrLocalDelegatedPropertySymbol ->
-                BinarySymbolData.SymbolKind.LOCAL_DELEGATED_PROPERTY_SYMBOL
-            is IrTypeAliasSymbol ->
-                BinarySymbolData.SymbolKind.TYPEALIAS_SYMBOL
-            is IrFileSymbol ->
-                BinarySymbolData.SymbolKind.FILE_SYMBOL
             else ->
-                TODO("Unexpected symbol kind: $symbol")
+                symbol.kind()
         }
     }
 
@@ -315,7 +290,15 @@ open class IrFileSerializer(
                 ?: error("Given symbol is unbound and have no signature: $symbol")
             symbol is IrFileSymbol -> FileSignature(symbol) // TODO: special signature for files?
             else -> {
-                val symbolOwner = symbol.owner
+                var symbolOwner = symbol.owner
+
+                // Prefer a real inline function over its prepared copy for computing signatures.
+                // We are sure that original signature is unique (otherwise the compilation would fail)
+                // that is not the case for preprocessed top level version.
+                // This could lead to clashes during deserialization
+                (symbolOwner as? IrSimpleFunction)?.originalOfPreparedInlineFunctionCopy?.let {
+                    symbolOwner = it
+                }
 
                 // Compute the signature:
                 when {
@@ -385,6 +368,15 @@ open class IrFileSerializer(
         return proto.build()
     }
 
+    private fun serializeUnionType(type: IrSimpleType): ProtoUnionType {
+        val proto = ProtoUnionType.newBuilder()
+            .addAllAnnotation(serializeAnnotations(type.annotations, null))
+        type.errorUnionElements.forEach {
+            proto.addType(serializeIrType(it))
+        }
+        return proto.build()
+    }
+
     private fun serializeDynamicType(type: IrDynamicType): ProtoDynamicType = ProtoDynamicType.newBuilder()
         .addAllAnnotation(serializeAnnotations(type.annotations, null))
         .build()
@@ -394,6 +386,8 @@ open class IrFileSerializer(
         isSerializingIrType = true
         val proto = ProtoType.newBuilder()
         when (type) {
+            is IrSimpleType if type.errorUnionElements.isNotEmpty() ->
+                proto.union = serializeUnionType(type)
             is IrSimpleType ->
                 proto.simple = serializeSimpleType(type)
             is IrDynamicType ->
@@ -436,6 +430,7 @@ open class IrFileSerializer(
         val nullability: SimpleTypeNullability?,
         val arguments: List<IrTypeArgumentDeduplicationKey>?,
         val annotations: List<IrAnnotation>,
+        val errorUnionElements: List<IrTypeDeduplicationKey>?,
     )
 
     private data class IrTypeArgumentDeduplicationKey(
@@ -457,6 +452,7 @@ open class IrFileSerializer(
                 nullability = (type as? IrSimpleType)?.nullability,
                 arguments = type.arguments?.map { it.toIrTypeArgumentDeduplicationKey },
                 annotations = type.annotations,
+                errorUnionElements = (type as? IrSimpleType)?.errorUnionElements?.map { it.toIrTypeDeduplicationKey }
             )
         }
 
@@ -1546,7 +1542,9 @@ open class IrFileSerializer(
 
             val serializedDeclaration = serializeTopLevelDeclaration(it, file)
             topLevelDeclarations.add(serializedDeclaration)
-            proto.addDeclarationId(serializedDeclaration.id)
+
+            proto.addLegacyTopLevelDeclarationSignatures(serializedDeclaration.signatureId) // TODO(KT-91992): Stop writing this field with ABI >= 2.6.0
+            proto.addTopLevelDeclarationSymbols(serializedDeclaration.symbolId)
         }
 
         val includeLineStartOffsets = !settings.publicAbiOnly || fileContainsInline
@@ -1601,17 +1599,22 @@ open class IrFileSerializer(
                     compatibleMode = false,
                     recordInSignatureClashDetector = false
                 )
-                val sigIndex = signatureSerializer.protoIdSignature(idSig)
+                val signatureId = signatureSerializer.protoIdSignature(idSig)
 
-                SerializedDeclaration(sigIndex, byteArray)
+                SerializedDeclaration(
+                    signatureId = signatureId,
+                    symbolId = BinarySymbolData.encode(BinarySymbolData.SymbolKind.FUNCTION_SYMBOL, signatureId),
+                    bytes = byteArray,
+                )
             }
         }
 
-        // Memoize all preprocessed functions in `ProtoFile.declarationIdList`.
+        // Memoize all preprocessed functions in `ProtoFile.topLevelDeclarationSymbolsList`.
         // This way it could be possible to quickly look up for a specific preprocessed function in a KLIB.
         val fileProto = ProtoFile.newBuilder()
             .addAllFqName(stringSerializer.serializeFqName(file.packageFqName))
-            .addAllDeclarationId(topLevelDeclarations.map { /* signature index */ it.id })
+            .addAllLegacyTopLevelDeclarationSignatures(topLevelDeclarations.map(SerializedDeclaration::signatureId)) // TODO(KT-91992): Stop writing this field with ABI >= 2.6.0
+            .addAllTopLevelDeclarationSymbols(topLevelDeclarations.map(SerializedDeclaration::symbolId))
 
         return SerializedIrFile(
             fileData = fileProto.build().toByteArray(),
@@ -1653,8 +1656,13 @@ open class IrFileSerializer(
         }
 
         // TODO: keep order similar
-        val sigIndex = signatureSerializer[idSig] ?: error("Not found ID for $idSig (${topLevelDeclaration.render()})")
-        return SerializedDeclaration(sigIndex, byteArray)
+        val signatureId = signatureSerializer[idSig] ?: error("Not found ID for $idSig (${topLevelDeclaration.render()})")
+
+        return SerializedDeclaration(
+            signatureId,
+            symbolId = BinarySymbolData.encode(topLevelDeclaration.symbol.kind(), signatureId),
+            byteArray,
+        )
     }
 
     private fun IrFileEntry.matchAndNormalizeFilePath(): String =

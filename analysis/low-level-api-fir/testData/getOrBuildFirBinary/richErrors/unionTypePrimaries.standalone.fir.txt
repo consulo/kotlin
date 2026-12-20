@@ -1,0 +1,68 @@
+KT element: KtClass
+KT element text:
+public interface Primaries {
+    public abstract fun nullablePrimary(): kotlin.String? | test.Foo
+
+    public abstract fun <X, Y> innerPrimary(): test.Outer<X>.Inner<Y>? | test.Foo
+
+    public abstract fun <T> typeParameterPrimary(t: T): T | test.Foo
+
+    public abstract fun <T> nullableTypeParameterPrimary(t: T): T? | test.Foo
+
+    public abstract fun <T> definitelyNotNullPrimary(t: T & kotlin.Any): T & kotlin.Any | test.Foo
+
+    public abstract fun functionTypePrimary(): (() -> kotlin.Unit) | test.Foo
+
+    public abstract fun suspendFunctionTypePrimary(): (suspend () -> kotlin.Unit) | test.Foo
+
+    public abstract fun nullableFunctionTypePrimary(): (() -> kotlin.Unit)? | test.Foo
+
+    public abstract fun extensionFunctionTypePrimary(): (kotlin.String.(kotlin.Int) -> kotlin.Unit) | test.Foo
+
+    public abstract fun errorsOnly(): test.Foo | test.Bar
+
+    public abstract fun nullableErrorsOnly(): test.Foo? | test.Bar
+
+    public abstract fun severalErrors(): kotlin.Int | test.Foo | test.Bar
+
+    public abstract fun richErrorComponent(): kotlin.Int | kotlin.RichError
+
+    public abstract fun <E : kotlin.RichError> typeParameterError(e: E): kotlin.String | E | test.Foo
+
+    public abstract fun <E : kotlin.RichError> typeParameterErrorOnly(e: E): E | test.Foo
+}
+FIR element: FirRegularClassImpl
+
+FIR element rendered:
+public abstract [ResolvedTo(BODY_RESOLVE)] [IsNewPlaceForBodyGeneration=true] interface Primaries : R|kotlin/Any| {
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun nullablePrimary(): R|union(kotlin/String? | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun <[ResolvedTo(BODY_RESOLVE)] X, [ResolvedTo(BODY_RESOLVE)] Y> innerPrimary(): R|union(test/Outer.Inner<Y, X>? | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun <[ResolvedTo(BODY_RESOLVE)] T> typeParameterPrimary([ResolvedTo(BODY_RESOLVE)] t: R|T|): R|union(T | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun <[ResolvedTo(BODY_RESOLVE)] T> nullableTypeParameterPrimary([ResolvedTo(BODY_RESOLVE)] t: R|T|): R|union(T? | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun <[ResolvedTo(BODY_RESOLVE)] T> definitelyNotNullPrimary([ResolvedTo(BODY_RESOLVE)] t: R|T & Any|): R|union(T & Any | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun functionTypePrimary(): R|union(() -> kotlin/Unit | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun suspendFunctionTypePrimary(): R|union(suspend () -> kotlin/Unit | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun nullableFunctionTypePrimary(): R|union((() -> kotlin/Unit)? | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun extensionFunctionTypePrimary(): R|union(kotlin/String.(kotlin/Int) -> kotlin/Unit | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun errorsOnly(): R|union(test/Foo | test/Bar)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun nullableErrorsOnly(): R|union(test/Foo? | test/Bar)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun severalErrors(): R|union(kotlin/Int | test/Foo | test/Bar)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun richErrorComponent(): R|union(kotlin/Int | kotlin/RichError)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun <[ResolvedTo(BODY_RESOLVE)] E : R|kotlin/RichError|> typeParameterError([ResolvedTo(BODY_RESOLVE)] e: R|E|): R|union(kotlin/String | E | test/Foo)|
+
+    public abstract [ResolvedTo(BODY_RESOLVE)] fun <[ResolvedTo(BODY_RESOLVE)] E : R|kotlin/RichError|> typeParameterErrorOnly([ResolvedTo(BODY_RESOLVE)] e: R|E|): R|union(E | test/Foo)|
+
+}

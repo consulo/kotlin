@@ -168,6 +168,9 @@ message Type {
 
   repeated Annotation union_type_annotation = 17;
 
+  optional Type union_abbreviated_type = 18;
+  optional int32 union_abbreviated_type_id = 19 [(type_id_in_table) = true];
+
   /*
     suspend
     definitelyNonNull
@@ -616,6 +619,8 @@ message PackageFragment {
   // WARNING: Don't occupy index 170 which was previously used for storing package_fragment_files.
   // int32 package_fragment_files = 170;
 
+  // WARNING: if you add a field with non-LEN wire type (anything other than string, bytes, embedded messages and packed repeated fields),
+  // please update BuiltinsProtobufSlicer.kt in kotlin-reflect.
 }
 
 

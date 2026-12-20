@@ -253,7 +253,9 @@ fun translateFunction(
 
     declaration.nonDispatchParameters.forEach { param ->
         val name = functionContext.getNameForValueDeclaration(param)
-        function.parameters.add(JsParameter(name).withSource(param, functionContext, useNameOf = param))
+        val defaultValue = param.defaultValue?.expression
+        val jsDefaultValue = defaultValue?.accept(IrElementToJsExpressionTransformer(), functionContext)
+        function.parameters.add(JsParameter(JsDeclarable.Named(name), jsDefaultValue).withSource(param, functionContext, useNameOf = param))
     }
 
     check(!declaration.isSuspend) { "All Suspend functions should be lowered" }
@@ -787,6 +789,8 @@ private val debugFriendlyOrigins: Set<IrDeclarationOrigin> = hashSetOf(
     SecondaryConstructorLowering.SECONDARY_CONSTRUCTOR_INIT_ORIGIN,
     WebStaticInitializersDeclarationLowering.STATIC_CLASS_INITIALIZER,
     WebCallableReferenceLowering.LIFTED_CALLABLE_REFERENCE_FUNCTION,
+    ES6_PRIMARY_CONSTRUCTOR_REPLACEMENT,
+    ES6_CONSTRUCTOR_REPLACEMENT,
 )
 
 val IrDeclaration.isInlinedCode: Boolean

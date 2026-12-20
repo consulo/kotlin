@@ -181,6 +181,12 @@ public class LLReversedSerializationBlackBoxTestGenerated extends AbstractLLReve
     }
 
     @Test
+    @TestMetadata("fullValueClassWithoutSupertype.kt")
+    public void testFullValueClassWithoutSupertype() {
+      run("fullValueClassWithoutSupertype.kt");
+    }
+
+    @Test
     @TestMetadata("generatedClassifiersViaLibraryDependency.kt")
     public void testGeneratedClassifiersViaLibraryDependency() {
       run("generatedClassifiersViaLibraryDependency.kt");
@@ -522,6 +528,12 @@ public class LLReversedSerializationBlackBoxTestGenerated extends AbstractLLReve
     @TestMetadata("Basic.kt")
     public void testBasic() {
       run("Basic.kt");
+    }
+
+    @Test
+    @TestMetadata("InheritableSerialInfoOrder.kt")
+    public void testInheritableSerialInfoOrder() {
+      run("InheritableSerialInfoOrder.kt");
     }
 
     @Test

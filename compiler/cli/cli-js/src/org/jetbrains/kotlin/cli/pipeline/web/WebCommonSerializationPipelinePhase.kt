@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.cli.pipeline.web
 import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageFeature
+import org.jetbrains.kotlin.config.incrementalResultsConsumer
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.pipeline.AllModulesFrontendOutput
@@ -15,7 +16,6 @@ import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.serialization.FirKLibSerializerExtension
 import org.jetbrains.kotlin.fir.serialization.serializeSingleFirFile
 import org.jetbrains.kotlin.incremental.js.KmpIncrementalResultsConsumer
-import org.jetbrains.kotlin.js.config.incrementalResultsConsumer
 import org.jetbrains.kotlin.js.config.jsIncrementalCompilationEnabled
 import org.jetbrains.kotlin.util.metadataVersion
 import java.io.File
@@ -54,15 +54,6 @@ object WebCommonSerializationPipelinePhase : PipelinePhase<WebFir2IrPipelineArti
             val firResult = AllModulesFrontendOutput(listOf(output))
 
             firResult.outputs.forEach { (session, scopeSession, fir) ->
-                val serializerExtension = FirKLibSerializerExtension(
-                    session = session,
-                    scopeSession = scopeSession,
-                    firProvider = session.firProvider,
-                    metadataVersion = metadataVersion,
-                    exportKDoc = exportKDoc,
-                    additionalMetadataProvider = null,
-                )
-
                 fir.forEach { firFile ->
                     val sourceFile = firFile.sourceFile?.path?.let { File(it) }
                     if (sourceFile == null) {
@@ -77,7 +68,14 @@ object WebCommonSerializationPipelinePhase : PipelinePhase<WebFir2IrPipelineArti
                         session,
                         scopeSession,
                         actualizedExpectDeclarations = null,
-                        serializerExtension,
+                        FirKLibSerializerExtension(
+                            session = session,
+                            scopeSession = scopeSession,
+                            firProvider = session.firProvider,
+                            metadataVersion = metadataVersion,
+                            exportKDoc = exportKDoc,
+                            additionalMetadataProvider = null,
+                        ),
                         languageVersionSettings,
                     )
 

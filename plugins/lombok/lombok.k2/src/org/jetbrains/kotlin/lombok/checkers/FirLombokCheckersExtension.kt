@@ -8,12 +8,14 @@ package org.jetbrains.kotlin.lombok.checkers
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationCheckers
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirBasicDeclarationChecker
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirFunctionChecker
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirPropertyChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirRegularClassChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.ExpressionCheckers
+import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirAnnotationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirBasicExpressionChecker
+import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirFunctionCallChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
-import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
-import org.jetbrains.kotlin.lombok.generators.LombokCompanionObjectGenerator
 
 class FirLombokCheckersExtension(session: FirSession) : FirAdditionalCheckersExtension(session) {
     override val declarationCheckers: DeclarationCheckers = object : DeclarationCheckers() {
@@ -27,9 +29,16 @@ class FirLombokCheckersExtension(session: FirSession) : FirAdditionalCheckersExt
             FirLombokToStringChecker,
             FirLombokConstructorsChecker,
             FirLombokEqualsAndHashCodeChecker,
-            FirLombokBuilderChecker,
-            FirLombokCompanionObjectChecker,
-            FirLombokSerializableCompanionObjectChecker,
+            FirLombokBuilderClassChecker,
+            FirLombokConflictingDeclarationsChecker,
+        )
+
+        override val propertyCheckers: Set<FirPropertyChecker> = setOf(
+            FirLombokBuilderPropertyChecker
+        )
+
+        override val functionCheckers: Set<FirFunctionChecker> = setOf(
+            FirLombokBuilderFunctionChecker
         )
     }
 
@@ -37,9 +46,13 @@ class FirLombokCheckersExtension(session: FirSession) : FirAdditionalCheckersExt
         override val basicExpressionCheckers: Set<FirBasicExpressionChecker> = setOf(
             FirLombokExpressionAnnotationChecker
         )
-    }
 
-    override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-        register(LombokCompanionObjectGenerator.hasMetaSerializableAnnotation)
+        override val functionCallCheckers: Set<FirFunctionCallChecker> = setOf(
+            FirLombokBuilderSetterCallChecker
+        )
+
+        override val annotationCheckers: Set<FirAnnotationChecker> = setOf(
+            FirLombokAnnotationStringArgumentChecker
+        )
     }
 }

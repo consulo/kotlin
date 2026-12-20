@@ -5,36 +5,19 @@
 
 package org.jetbrains.kotlin.fir.deserialization
 
-import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.descriptors.EffectiveVisibility
-import org.jetbrains.kotlin.descriptors.FullValueClassRepresentation
-import org.jetbrains.kotlin.descriptors.InlineClassRepresentation
-import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.descriptors.ValueClassRepresentation
-import org.jetbrains.kotlin.descriptors.Visibilities
+import org.jetbrains.kotlin.descriptors.*
 import org.jetbrains.kotlin.fir.*
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.builder.*
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusWithLazyEffectiveVisibility
-import org.jetbrains.kotlin.fir.declarations.utils.addDeclarations
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
-import org.jetbrains.kotlin.fir.declarations.utils.isInline
-import org.jetbrains.kotlin.fir.declarations.utils.isValue
-import org.jetbrains.kotlin.fir.declarations.utils.moduleName
-import org.jetbrains.kotlin.fir.declarations.utils.sourceElement
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedCallableDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedClassLikeDeclarationStatusWithLazyEffectiveVisibility
+import org.jetbrains.kotlin.fir.declarations.utils.*
 import org.jetbrains.kotlin.fir.resolve.providers.getRegularClassSymbolByClassId
 import org.jetbrains.kotlin.fir.resolve.transformers.setLazyPublishedVisibility
 import org.jetbrains.kotlin.fir.scopes.FirScopeProvider
-import org.jetbrains.kotlin.fir.types.ConeTypeParameterLookupTag
-import org.jetbrains.kotlin.fir.symbols.impl.FirEnumEntrySymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirTypeAliasSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.*
 import org.jetbrains.kotlin.fir.types.*
 import org.jetbrains.kotlin.fir.types.builder.buildResolvedTypeRef
-import org.jetbrains.kotlin.fir.types.ConeClassLikeTypeImpl
 import org.jetbrains.kotlin.metadata.ProtoBuf
 import org.jetbrains.kotlin.metadata.SerializationPluginMetadataExtensions
 import org.jetbrains.kotlin.metadata.deserialization.*
@@ -46,6 +29,7 @@ import org.jetbrains.kotlin.serialization.SerializerExtensionProtocol
 import org.jetbrains.kotlin.serialization.deserialization.ProtoEnumFlags
 import org.jetbrains.kotlin.serialization.deserialization.descriptors.DeserializedContainerSource
 import org.jetbrains.kotlin.serialization.deserialization.getName
+import org.jetbrains.kotlin.util.OnlyForDefaultLanguageFeatureDisabled
 
 fun deserializeClassToSymbol(
     classId: ClassId,
@@ -74,7 +58,7 @@ fun deserializeClassToSymbol(
         session,
         forClass = true
     )
-    val status = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(visibility, modality, effectiveVisibility).apply {
+    val status = FirResolvedClassLikeDeclarationStatusWithLazyEffectiveVisibility(visibility, modality, effectiveVisibility).apply {
         isExpect = Flags.IS_EXPECT_CLASS.get(flags)
         isActual = false
         isCompanion = kind == ProtoBuf.Class.Kind.COMPANION_OBJECT
@@ -200,7 +184,7 @@ fun deserializeClassToSymbol(
                     returnTypeRef = buildResolvedTypeRef { coneType = enumType }
                     name = enumEntryName
                     this.symbol = FirEnumEntrySymbol(CallableId(classId, enumEntryName))
-                    this.status = FirResolvedDeclarationStatusImpl(
+                    this.status = FirResolvedCallableDeclarationStatusImpl(
                         Visibilities.Public,
                         Modality.FINAL,
                         EffectiveVisibility.Public
@@ -215,6 +199,12 @@ fun deserializeClassToSymbol(
                     replaceAnnotations(
                         context.annotationDeserializer.loadEnumEntryAnnotations(classId, enumEntryProto, context.nameResolver)
                     )
+                    val deprecationsProvider = getDeprecationsProvider(context.session)
+                    if (deprecationsProvider !is EmptyDeprecationsProvider) {
+                        @OptIn(OnlyForDefaultLanguageFeatureDisabled::class)
+                        isDeserializedEnumEntryWithDeprecations = true
+                    }
+                    replaceDeprecationsProvider(deprecationsProvider)
                 }
 
                 property
@@ -222,14 +212,9 @@ fun deserializeClassToSymbol(
         )
 
         if (classKind == ClassKind.ENUM_CLASS) {
-            generateValuesFunction(
-                moduleData,
-                classId.packageFqName,
-                classId.relativeClassName,
-                origin = origin,
-            )
-            generateValueOfFunction(moduleData, classId.packageFqName, classId.relativeClassName, origin = origin)
-            generateEntriesGetter(moduleData, classId.packageFqName, classId.relativeClassName, origin = origin)
+            generateValuesFunction(moduleData, origin = origin)
+            generateValueOfFunction(moduleData, origin = origin)
+            generateEntriesGetter(moduleData, origin = origin)
         }
 
         addCloneForArrayIfNeeded(classId, context.dispatchReceiver, session)
@@ -238,8 +223,6 @@ fun deserializeClassToSymbol(
         }
 
         companionObjectSymbol = (declarations.firstOrNull { it is FirRegularClass && it.isCompanion } as FirRegularClass?)?.symbol
-
-        contextParameters.addAll(classDeserializer.createContextParametersForClass(classProto, origin, symbol))
 
         applyKDoc(context.kdocDeserializer.loadClassKDoc(classProto))
     }.apply {
@@ -273,7 +256,8 @@ fun deserializeClassToSymbol(
             moduleName = it
         }
 
-        if (!Flags.HAS_ENUM_ENTRIES.get(flags)) {
+        // Only enum classes can have `entries`, so other classes don't need the attribute.
+        if (classKind == ClassKind.ENUM_CLASS && !Flags.HAS_ENUM_ENTRIES.get(flags)) {
             hasNoEnumEntriesAttr = true
         }
         deserializeCompilerPluginMetadata(context, classProto, ProtoBuf.Class::getCompilerPluginDataList)
@@ -325,7 +309,7 @@ fun FirRegularClassBuilder.addCloneForArrayIfNeeded(classId: ClassId, dispatchRe
                 isMarkedNullable = false
             )
         }
-        status = FirResolvedDeclarationStatusImpl(Visibilities.Public, Modality.FINAL, EffectiveVisibility.Public).apply {
+        status = FirResolvedCallableDeclarationStatusImpl(Visibilities.Public, Modality.FINAL, EffectiveVisibility.Public).apply {
             isOverride = true
         }
         isLocal = false

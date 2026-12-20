@@ -1,10 +1,9 @@
 import TestLifecycleTask.QualityGate
 import org.gradle.crypto.checksum.Checksum
 import org.gradle.plugins.ide.idea.model.IdeaModel
-import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
-import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootEnvSpec
-import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin
-import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootEnvSpec
+import org.jetbrains.kotlin.gradle.targets.js.npm.LockFileMismatchReport
+import org.jetbrains.kotlin.gradle.targets.js.npm.NpmExtension
+import org.jetbrains.kotlin.gradle.targets.wasm.npm.WasmNpmExtension
 import org.jetbrains.kotlin.testFederation.PlanTestFederationTask
 import org.jetbrains.kotlin.testFederation.TestFederationInferAffectedDomainsTask
 
@@ -72,7 +71,7 @@ plugins {
     `jvm-toolchains`
     alias(libs.plugins.gradle.node) apply false
     id("gradle-plugins-documentation") apply false
-    id("com.autonomousapps.dependency-analysis")
+    id("build-health-convention")
     id("project-tests-convention") apply false
     id("test-federation-convention") apply false
     id("nodejs-configuration") apply false
@@ -139,6 +138,7 @@ val gradlePluginProjects = listOf(
     ":kotlin-gradle-plugin-idea",
     ":kotlin-gradle-plugin-idea-browser-debug",
     ":kotlin-gradle-plugin-idea-proto",
+    ":kotlin-import-models",
     ":kotlin-gradle-plugin-tcs-android",
     ":compose-compiler-gradle-plugin",
     ":kotlin-allopen",
@@ -283,10 +283,9 @@ tasks {
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpAllParallelTests")
     }
 
-
     // Gradle Plugin Integration Tests,
     //   grouped by Gradle Version & type of test
-    testLifecycleTask("gradlePluginIntegrationMasterTest", QualityGate.Master) {
+    testLifecycleTask("gradlePluginIntegrationMasterTest", QualityGate.Undefined) {
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpNativeTestsGroupedByGradleVersion")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpAndroidTestsGroupedByGradleVersion")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpDaemonsTestsGroupedByGradleVersion")
@@ -294,6 +293,38 @@ tasks {
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpJsTestsGroupedByGradleVersion")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpMppTestsGroupedByGradleVersion")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpOtherTestsGroupedByGradleVersion")
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpWasmTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpNativeTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpNativeTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpAndroidTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpAndroidTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpDaemonsTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpDaemonsTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpJvmTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpJvmTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpJsTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpJsTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpMppTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpMppTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpOtherTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpOtherTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpWasmTestsGroupedByGradleVersion", QualityGate.Undefined) {
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpWasmTestsGroupedByGradleVersion")
     }
 
@@ -311,11 +342,32 @@ tasks {
 
     // Nightly Gradle Plugin Integration Tests
     //   grouped by Gradle Version & type of test
-    testLifecycleTask("gradlePluginIntegrationNightlyTest", QualityGate.Nightly) {
+    testLifecycleTask("gradlePluginIntegrationNightlyTest", QualityGate.Undefined) {
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpNativeTests")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpSwiftExportTests")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpSwiftPMImportTests")
         dependsOn(":kotlin-gradle-plugin-integration-tests:kgpJsBrowserTestsGroupedByGradleVersion")
+    }
+
+    testLifecycleTask("kgpNativeTests", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpNativeTests")
+    }
+
+    testLifecycleTask("kgpSwiftExportTests", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpSwiftExportTests")
+    }
+
+    testLifecycleTask("kgpSwiftPMImportTests", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpSwiftPMImportTests")
+    }
+
+    testLifecycleTask("kgpJsBrowserTestsGroupedByGradleVersion", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpJsBrowserTestsGroupedByGradleVersion")
+    }
+
+    // Temp. Should be moved to gradlePluginIntegrationNightlyTest later
+    testLifecycleTask("kgpAndroidTestsGroupedByGradleVersionNightlyTemp", QualityGate.Undefined) {
+        dependsOn(":kotlin-gradle-plugin-integration-tests:kgpAndroidTestsGroupedByGradleVersionNightly")
     }
 
     // Nightly Gradle Plugin Integration Tests
@@ -328,7 +380,6 @@ tasks {
     testLifecycleTask("jvmCompilerTest", QualityGate.Master) {
         dependsOn(":compiler:tests-common-new:test")
         dependsOn(":compiler:tests-java8:test")
-        dependsOn(":compiler:tests-spec:test")
     }
 
     testLifecycleTask("jvmCodegenTest", QualityGate.Master) {
@@ -449,6 +500,7 @@ tasks {
         dependsOn(":compiler:ir.serialization.native:test")
         dependsOn(":kotlin-atomicfu-compiler-plugin:nativeTest")
         dependsOn(":plugins:plugin-sandbox:nativeTest")
+        dependsOn(":plugins:compose-compiler-plugin:compiler-hosted:nativeTest")
         dependsOn(":libraries:tools:analysis-api-based-klib-reader:check")
         dependsOn(":native:native.tests:test")
         dependsOn(":native:native.tests:cli-tests:check")
@@ -459,7 +511,8 @@ tasks {
         dependsOn(":native:native.tests:litmus-tests:check")
     }
 
-    testLifecycleTask("nativeCompilerTestXCTestEnabled", QualityGate.Master) {
+    // Part of Nightly but not NightlyMonitored
+    testLifecycleTask("nativeCompilerTestXCTestEnabled", QualityGate.None) {
         dependsOn(":native:native.tests:test")
         dependsOn(":native:native.tests:codegen-box:test")
     }
@@ -510,14 +563,16 @@ tasks {
     testLifecycleTask("klibIrTest", QualityGate.Master) {
         dependsOn(":tools:binary-compatibility-validator:check")
         dependsOn(":native:native.tests:klib-ir-inliner:check")
+        dependsOn(":native:native.tests:klib-ir-inliner:withPlatformLibs:check")
     }
 
-    // TODO(KTI-3725): Promote to QualityGate.Master once the Windows Klib/IR TeamCity configuration uses it instead of `klibIrTest`
-    testLifecycleTask("commonBackendTestOnWindows", QualityGate.Undefined) {
+    testLifecycleTask("commonBackendTestOnWindows", QualityGate.Master) {
         dependsOn(":native:native.tests:klib-ir-inliner:commonBackendTestOnWindows")
+        dependsOn(":native:native.tests:klib-ir-inliner:withPlatformLibs:commonBackendTestOnWindows")
     }
 
     testLifecycleTask("compilerFrontendTest", QualityGate.Master) {
+        dependsOn(":compiler:frontend.common-psi:test")
         dependsOn(":compiler:fir:raw-fir:psi2fir:test")
         dependsOn(":compiler:fir:raw-fir:light-tree2fir:test")
         dependsOn(":compiler:fir:raw-fir:mp-parsing2fir:test")
@@ -600,9 +655,18 @@ tasks {
         dependsOn(":compiler:util:test")
         dependsOn(":core:error.handling:check")
         dependsOn(":core:names:check")
+        dependsOn(":core:names.jvm:check")
         dependsOn(":core:language.model:check")
+        // Not `check`: it also runs Wasm tests, whose npm install task is incompatible with the configuration cache
+        dependsOn(":core:language.syntax:jvmTest")
+        dependsOn(":core:language.syntax:checkKotlinAbi")
+        dependsOn(":core:language.syntax:checkForeignClassUsage")
         dependsOn(":core:language.targets:check")
         dependsOn(":core:language.targets.jvm:check")
+        dependsOn(":core:language.targets.js:check")
+        dependsOn(":core:language.targets.wasm:check")
+        dependsOn(":core:language.targets.native:check")
+        dependsOn(":core:language.targets.common:check")
         dependsOn(":core:language.version-settings:check")
         dependsOn(":core:language.version-settings:test")
     }
@@ -662,6 +726,7 @@ tasks {
         dependsOn(":compiler:build-tools:kotlin-build-tools-api-tests:check")
         dependsOn(":compiler:build-tools:kotlin-build-tools-api-forward-tests:check")
         dependsOn(":compiler:build-tools:kotlin-build-tools-impl:check")
+        dependsOn(":kotlin-ic-event-report:check")
     }
 
     testLifecycleTask("buildToolsApiKotlinVersionCheck", QualityGate.None) {
@@ -692,6 +757,7 @@ tasks {
     testLifecycleTask("codebaseTests", QualityGate.Master) {
         dependsOn(":repo:auto-code-review:test")
         dependsOn(":repo:codebase-tests:test")
+        dependsOn(":repo:codebase-tests:withBinariesTest")
         dependsOn(":repo:test-runtime:test")
     }
 
@@ -747,7 +813,7 @@ tasks {
     fun registerSpecialPublishingTasks(
         nameSuffix: String,
         artifactProjectList: List<String>,
-        latch: Project.(() -> Unit) -> Unit = { block -> block() }
+        latch: Project.(() -> Unit) -> Unit = { block -> block() },
     ) {
         register("publish$nameSuffix") {
             latch {
@@ -895,14 +961,6 @@ configure<IdeaModel> {
     }
 }
 
-plugins.withType(org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin::class) {
-    extensions.configure(org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootExtension::class.java) {
-        npmInstallTaskProvider.configure {
-            args += listOf("--network-concurrency", "1", "--mutex", "network")
-        }
-    }
-}
-
 if (kotlinBuildProperties.isCacheRedirectorEnabled.get()) {
     configureJsCacheRedirector()
 }
@@ -911,18 +969,12 @@ afterEvaluate {
     checkExpectedGradlePropertyValues()
 }
 
-plugins.withType<YarnPlugin> {
-    extensions.configure<YarnRootEnvSpec> {
-        version = libs.versions.yarn
-        downloadBaseUrl.set(null as String?)
-    }
+plugins.withType(org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin::class.java) {
+    the<NpmExtension>().packageLockMismatchReport.set(LockFileMismatchReport.WARNING)
 }
 
-plugins.withType<WasmYarnPlugin> {
-    extensions.configure<WasmYarnRootEnvSpec> {
-        version = libs.versions.yarn
-        downloadBaseUrl.set(null as String?)
-    }
+plugins.withType(org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsRootPlugin::class.java) {
+    the<WasmNpmExtension>().packageLockMismatchReport.set(LockFileMismatchReport.WARNING)
 }
 
 tasks.register<TestFederationInferAffectedDomainsTask>("inferAffectedDomains")

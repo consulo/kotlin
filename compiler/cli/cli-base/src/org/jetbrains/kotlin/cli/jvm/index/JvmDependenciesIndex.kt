@@ -16,12 +16,18 @@
 
 package org.jetbrains.kotlin.cli.jvm.index
 
-import com.intellij.ide.highlighter.JavaClassFileType
-import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.util.io.URLUtil.JAR_SEPARATOR
+import org.jetbrains.kotlin.jvm.environment.JvmClasspathRootId
+import org.jetbrains.kotlin.jvm.environment.asJvmClasspathRootId
+import org.jetbrains.kotlin.load.java.structure.impl.classFiles.BinaryClassFileHandle
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.resolve.jvm.JvmClassFileNameUtils
 import org.jetbrains.kotlin.serialization.deserialization.METADATA_FILE_EXTENSION
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
+import java.nio.file.Paths
 import java.util.*
 
 interface JvmDependenciesIndex {
@@ -34,7 +40,7 @@ interface JvmDependenciesIndex {
     val version: Int get() = 0
 
     /**
-     * Returns [VirtualFile]s that correspond to a class called [classId] in the index.
+     * Returns the file handles that correspond to a class called [classId] in the index.
      *
      * For each package directory in the index, the implementation derives the relative class name from [classId] and looks up files
      * matching each extension in [acceptedExtensions]. Only extensions whose [JavaFileExtension.rootType] matches the root's type are tried
@@ -42,96 +48,67 @@ interface JvmDependenciesIndex {
      *
      * ### Multiple results for the same [classId]
      *
-     * [findClassVirtualFiles] may return multiple results for the same [classId]. This is because a [JvmDependenciesIndex] is shared
+     * [findClassFiles] may return multiple results for the same [classId]. This is because a [JvmDependenciesIndex] is shared
      * between all modules and thus takes a global view on the project. A project may have two libraries which contain a class with the same
      * name. When we have two independent modules which each depend on one library, there is no classpath issue as the libraries do not
-     * overlap. In such a case, the global index must provide virtual files for both classes.
+     * overlap. In such a case, the global index must provide files for both classes.
      *
      * The [JvmDependenciesIndex] implementation may choose to find only the first result instead of all results if it's operated under a
      * single-module view. This avoids the possible negative performance impact of looking for multiple results.
      *
      * When finding only the first result, [acceptedExtensions] determines the order in which files are searched in each root.
      */
-    fun findClassVirtualFiles(
+    fun findClassFiles(
         classId: ClassId,
         acceptedExtensions: JavaFileExtensions,
-    ): Collection<VirtualFile>
+    ): Collection<BinaryClassFileHandle>
 
     /**
-     * Like [findClassVirtualFiles], but only considers results accepted by [filter].
+     * Like [findClassFiles], but only considers results accepted by [filter].
      *
-     * The default implementation filters the results using [indexedRoots]. Implementations that can search individual roots should
+     * The default implementation filters the results of [findClassFiles]. Implementations that can search individual roots should
      * override this method to continue the search when a class in a rejected root is encountered.
      */
-    fun findClassVirtualFiles(
+    fun findClassFiles(
         classId: ClassId,
         acceptedExtensions: JavaFileExtensions,
         filter: ClassFileFilter,
-    ): Collection<VirtualFile> {
-        val roots = indexedRoots.mapTo(hashSetOf(), JavaRoot::file)
-
-        return findClassVirtualFiles(classId, acceptedExtensions).filter { file ->
-            val root = file.findIndexedRoot(roots) ?: return@filter false
-            filter.accepts(root, file)
-        }
-    }
+    ): Collection<BinaryClassFileHandle> =
+        findClassFiles(classId, acceptedExtensions).filter(filter::accepts)
 
     /**
-     * Traverses the index for all *class* [VirtualFile]s contained in directories corresponding to the [packageFqName], and calls
-     * [continueSearch] for each class [VirtualFile].
+     * Traverses the index for all files filtered by [acceptedExtensions] contained in directories corresponding to the [packageFqName]
+     * and calls [continueSearch] for each file. The traversal stops when the [continueSearch] returns false.
      *
-     * Only files that match the [acceptedExtensions] are considered.
-     *
-     * In contrast to [traverseVirtualFilesInPackage], this function may rely on the same caches as [findClassVirtualFiles], and might thus
-     * perform better. This depends on whether the index implementation caches results.
-     *
-     * @param continueSearch This function is called for each class [VirtualFile] found in the index. It should return `true` to continue
-     *  the traversal and `false` to stop it.
+     * [continueSearch] may be called while the index holds its lock (see [JvmDependenciesIndexBase]), so it must not call back into
+     * the index or do slow work.
      */
-    fun traverseClassVirtualFilesInPackage(
+    fun traverseFilesInPackage(
         packageFqName: FqName,
         acceptedExtensions: JavaFileExtensions,
-        continueSearch: (VirtualFile) -> Boolean,
+        continueSearch: (BinaryClassFileHandle) -> Boolean,
     )
 
     /**
-     * Traverses the index for all [VirtualFile] directories corresponding to the [packageFqName], and calls [continueSearch] for each
-     * directory with its [JavaRoot.RootType].
-     *
-     * [acceptedRootTypes] can be used to filter the kind of roots that are considered while traversing the index.
-     *
-     * @param continueSearch This function is called for each [VirtualFile] directory found in the index. It should return `true` to
-     *  continue the traversal and `false` to stop it.
+     * Like [traverseFilesInPackage], but passes only the [BinaryClassFileHandle.nameWithoutExtension] of each file to [continueSearch],
+     * so that an index can skip creating the handles.
      */
-    fun traverseDirectoriesInPackage(
+    fun traverseFileNamesInPackage(
         packageFqName: FqName,
-        acceptedRootTypes: Set<JavaRoot.RootType> = JavaRoot.SourceAndBinary,
-        continueSearch: (VirtualFile, JavaRoot.RootType) -> Boolean
-    )
-
-    /**
-     * Traverses the index for all [VirtualFile]s contained in directories corresponding to the [packageFqName], and calls [continueSearch]
-     * for each [VirtualFile] with its [JavaRoot.RootType].
-     *
-     * [acceptedRootTypes] can be used to filter the kind of roots that are considered while traversing the index.
-     *
-     * @param continueSearch This function is called for each [VirtualFile] found in the index. It should return `true` to continue the
-     *  traversal and `false` to stop it.
-     */
-    fun traverseVirtualFilesInPackage(
-        packageFqName: FqName,
-        acceptedRootTypes: Set<JavaRoot.RootType> = JavaRoot.SourceAndBinary,
-        continueSearch: (VirtualFile, JavaRoot.RootType) -> Boolean
-    )
-}
-
-private fun VirtualFile.findIndexedRoot(roots: Set<VirtualFile>): VirtualFile? {
-    var file: VirtualFile? = this
-    while (file != null) {
-        if (file in roots) return file
-        file = file.parent
+        acceptedExtensions: JavaFileExtensions,
+        continueSearch: (String) -> Boolean,
+    ) {
+        traverseFilesInPackage(packageFqName, acceptedExtensions) { continueSearch(it.nameWithoutExtension) }
     }
-    return null
+
+    /**
+     * Returns true if a root of one of the [acceptedRootTypes] has a directory corresponding to [packageFqName]. A directory next to a
+     * file of the same name which declares a class, and which holds no such files itself, does not count as a package.
+     */
+    fun hasPackage(packageFqName: FqName, acceptedRootTypes: Set<JavaRoot.RootType> = JavaRoot.SourceAndBinary): Boolean
+
+    /** Finds the first `.kotlin_builtins` file of [packageFqName], if any. */
+    fun findBuiltInsFile(packageFqName: FqName): BinaryClassFileHandle?
 }
 
 /**
@@ -140,22 +117,56 @@ private fun VirtualFile.findIndexedRoot(roots: Set<VirtualFile>): VirtualFile? {
  * Filtering during traversal, rather than on the first found file, ensures that a candidate in a rejected root or file does not hide
  * a later accepted copy of the class.
  *
- * Compiler code restricts lookups by [org.jetbrains.kotlin.jvm.environment.JvmClasspath], which is decided per indexed `root`
- * (see [JvmClasspathRootFilter]) and ignores `file`.
- *
- * The `file` parameter exists for finders created from a `GlobalSearchScope`. Within the compiler such scopes accept whole roots
- * (e.g. `allScope`), so the per-file check is needed mostly for the Analysis API, whose library scopes may accept individual files.
- * KT-91449 tracks removing the scope-based path from the CLI finder, after which this becomes a root-only filter.
+ * [accepts] may be called while the index holds its lock (see [JvmDependenciesIndexBase]), so it must not call back into the index
+ * or do slow work.
  */
 fun interface ClassFileFilter {
-    fun accepts(root: VirtualFile, file: VirtualFile): Boolean
+    fun accepts(file: BinaryClassFileHandle): Boolean
 }
 
-data class JavaRoot(val file: VirtualFile, val type: RootType, val prefixFqName: FqName? = null) {
+/**
+ * A classpath root: its identity, type and package prefix. What the root points to is registered in the [JavaRootRegistry] of the
+ * environment by the code creating the root.
+ *
+ * @param id The identity of this root for class-file attribution and Java module membership. It is derived from the path of the root
+ *  (see [JvmClasspathRootId]) unless several roots share one path, as the `ct.sym` roots of `-Xjdk-release` do, in which case the
+ *  creator passes a unique synthetic id.
+ */
+data class JavaRoot(
+    val id: JvmClasspathRootId,
+    val type: RootType,
+    val prefixFqName: FqName? = null,
+) {
+    /**
+     * The library this root belongs to, as a local path: the `.jar` file, the directory, the JDK home for a `jrt://` root, or
+     * `<jdk>/lib/ct.sym` for a `ct.sym` root. `null` for roots whose path is not a local one (e.g. in-memory roots of a build system).
+     */
+    fun libraryPath(): Path? = libraryPath
+
+    // Declared in the body, so it stays out of `equals`/`hashCode`/`copy`.
+    private val libraryPath: Path? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        try {
+            Paths.get(id.id.substringBefore(JAR_SEPARATOR))
+        } catch (_: InvalidPathException) {
+            null
+        }
+    }
+
     enum class RootType {
         SOURCE,
         BINARY,
-        BINARY_SIG
+        BINARY_SIG;
+
+        /**
+         * The extension of the files declaring classes in a root of this type. A directory `foo` next to a file `foo` with this
+         * extension is considered a package only if there is such a file below it.
+         */
+        val classFileExtension: JavaFileExtension
+            get() = when (this) {
+                SOURCE -> JavaFileExtension.JAVA
+                BINARY -> JavaFileExtension.CLASS
+                BINARY_SIG -> JavaFileExtension.SIG
+            }
     }
 
     companion object RootTypes {
@@ -166,8 +177,8 @@ data class JavaRoot(val file: VirtualFile, val type: RootType, val prefixFqName:
 }
 
 enum class JavaFileExtension(val extension: String, val rootType: JavaRoot.RootType) {
-    JAVA(JavaFileType.DEFAULT_EXTENSION, JavaRoot.RootType.SOURCE),
-    CLASS(JavaClassFileType.DEFAULT_EXTENSION, JavaRoot.RootType.BINARY),
+    JAVA("java", JavaRoot.RootType.SOURCE),
+    CLASS(JvmClassFileNameUtils.CLASS_FILE_EXTENSION, JavaRoot.RootType.BINARY),
     SIG("sig", JavaRoot.RootType.BINARY_SIG),
     KOTLIN_METADATA(METADATA_FILE_EXTENSION, JavaRoot.RootType.BINARY),
 }

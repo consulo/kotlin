@@ -7,6 +7,7 @@
 package org.jetbrains.kotlin.analysis.stubs
 
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiInvalidElementAccessException
 import com.intellij.psi.StubBasedPsiElement
 import com.intellij.psi.stubs.*
 import com.intellij.util.io.AbstractStringEnumerator
@@ -14,6 +15,8 @@ import com.intellij.util.io.UnsyncByteArrayOutputStream
 import org.jetbrains.kotlin.analysis.test.framework.base.AbstractAnalysisApiBasedTest
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtImplementationDetail
+import org.jetbrains.kotlin.psi.KtTypeReference
+import org.jetbrains.kotlin.psi.stubs.KotlinStubElement
 import org.jetbrains.kotlin.psi.stubs.impl.KotlinFileStubImpl
 import org.jetbrains.kotlin.test.directives.model.DirectivesContainer
 import org.jetbrains.kotlin.test.services.AssertionsService
@@ -21,6 +24,7 @@ import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.assertions
 import org.jetbrains.kotlin.utils.addToStdlib.shouldNotBeCalled
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Powers stub-related tests with tools to validate stubs.
@@ -41,6 +45,12 @@ abstract class StubsTestEngine {
         checkPsiElementTypeConsistency(testServices.assertions, fileStub)
         validateSerializers(testServices.assertions, fileStub)
     }
+
+    /**
+     * Validates the stubs of all files of a test together, after [validate] has validated each of them.
+     */
+    context(testContext: AbstractAnalysisApiBasedTest)
+    open fun validateAll(testServices: TestServices, filesAndStubs: List<Pair<KtFile, KotlinFileStubImpl>>) {}
 
     /**
      * String representation of the given [KotlinFileStubImpl].
@@ -68,7 +78,8 @@ abstract class StubsTestEngine {
     /**
      * Validates that the stub tree can be serialized and deserialized correctly.
      *
-     * This means that a stub serializer wrote the same number of bytes to the output stream as it read during deserialization.
+     * This means that a stub serializer wrote the same number of bytes to the output stream as it read during deserialization,
+     * and that each deserialized stub is equivalent to its original.
      */
     private fun validateSerializers(assertions: AssertionsService, fileStub: KotlinFileStubImpl) {
         val deserializedStub = serializeAndDeserializeStub(
@@ -81,10 +92,11 @@ abstract class StubsTestEngine {
         assertions.assertEquals(
             expected = render(fileStub),
             actual = render(deserializedStub),
-        ) { "The deserialized stub must be the same" }
+        ) { ROUND_TRIP_RENDER_MISMATCH }
     }
 }
 
+internal const val ROUND_TRIP_RENDER_MISMATCH = "The deserialized stub must be the same"
 
 private fun <P : PsiElement, S : StubElement<P>> serializeAndDeserializeStub(
     originalStub: S,
@@ -112,6 +124,12 @@ private fun <P : PsiElement, S : StubElement<P>> serializeAndDeserializeStub(
     assertEquals(-1, stubInputStream.read(), "The deserializer has to read the same amount of bytes as the serializer wrote")
     assertEquals(originalStub::class, deserializedStub::class, "The stub class must be the same")
     assertEquals(originalStub.elementType, deserializedStub.elementType, "The stub type must be the same")
+    if (originalStub is KotlinStubElement<*>) {
+        assertTrue(
+            originalStub.isEquivalentTo(deserializedStub as KotlinStubElement<*>),
+            "The deserialized stub must be equivalent: $originalStub",
+        )
+    }
 
     for (originalChild in originalStub.childrenStubs) {
         serializeAndDeserializeStub(
@@ -124,6 +142,16 @@ private fun <P : PsiElement, S : StubElement<P>> serializeAndDeserializeStub(
 
     @Suppress("UNCHECKED_CAST")
     return deserializedStub as S
+}
+
+/**
+ * Renders [typeReference] with [render]. The type reference has to come from a stub tree without a file PSI, so an access to
+ * the AST, which the stub-based rendering must avoid, fails instead of loading the tree and is rendered as `<AST access>`.
+ */
+internal fun renderStubBasedTypeText(typeReference: KtTypeReference, render: KtTypeReference.() -> String): String = try {
+    typeReference.render()
+} catch (_: PsiInvalidElementAccessException) {
+    "<AST access>"
 }
 
 private class StringEnumerator : AbstractStringEnumerator {

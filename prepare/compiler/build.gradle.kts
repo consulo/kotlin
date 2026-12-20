@@ -3,7 +3,6 @@
 import org.gradle.internal.jvm.Jvm
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.plugin.attributes.KlibPackaging
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinUsages
 import java.util.regex.Pattern.quote
 
 description = "Kotlin Compiler"
@@ -118,7 +117,6 @@ val distCompilerPluginProjects = listOf(
     ":kotlin-allopen-compiler-plugin",
     ":kotlin-atomicfu-compiler-plugin",
     ":plugins:parcelize:parcelize-compiler",
-    ":plugins:parcelize:parcelize-runtime",
     ":kotlin-noarg-compiler-plugin",
     ":kotlin-power-assert-compiler-plugin",
     ":kotlin-sam-with-receiver-compiler-plugin",
@@ -146,7 +144,7 @@ configurations.all {
 
 dependencies {
     api(kotlinStdlib("jdk8"))
-    api(commonDependency("org.jetbrains.kotlin:kotlin-reflect")) { isTransitive = false }
+    api(project(":kotlin-reflect"))
     api(libs.kotlinx.coroutines.core)
     api(project(":compiler:build-tools:kotlin-build-tools-api"))
 
@@ -177,6 +175,7 @@ dependencies {
     distCompilerPluginProjects.forEach {
         compilerPlugins(project(it)) { isTransitive = false }
     }
+    compilerPlugins(project(":plugins:parcelize:parcelize-runtime", configuration = "androidRuntimeElements")) { isTransitive = false }
     distCompilerPluginProjectsCompat.forEach {
         compilerPluginsCompat(
             project(
@@ -220,7 +219,7 @@ dependencies {
     fatJarContents(commonDependency("org.jetbrains.intellij.deps.jna:jna")) { isTransitive = false }
     fatJarContents(commonDependency("org.jetbrains.intellij.deps.jna:jna-platform")) { isTransitive = false }
     fatJarContents(libs.intellij.fastutil)
-    fatJarContents(commonDependency("org.lz4:lz4-java")) { isTransitive = false }
+    fatJarContents(commonDependency("at.yawk.lz4:lz4-java")) { isTransitive = false }
     fatJarContents(libs.intellij.asm) { isTransitive = false }
     fatJarContents(libs.guava) { isTransitive = false }
     fatJarContents(libs.guava.failureaccess) { isTransitive = false }
@@ -250,11 +249,6 @@ val librariesKotlinTestFiles = files(
                 isTransitive = false
                 @OptIn(ExperimentalKotlinGradlePluginApi::class)
                 attributes.attribute(KlibPackaging.ATTRIBUTE, objects.named(KlibPackaging.PACKED))
-                if (suffix == "js" && classifier == null) {
-                    // Second attribute is needed to disambiguate regular variant from `kotlinNpmRuntimeDependenciesJs`.
-                    // See KT-89427 for details
-                    attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(KotlinUsages.KOTLIN_RUNTIME))
-                }
             }
         }
     }
@@ -337,7 +331,7 @@ val proguard = tasks.register<CacheableProguardTask>("proguard") {
             !META-INF/versions/**,
             **.class,**.properties,**.kt,**.kotlin_*,**.jnilib,**.so,**.dll,**.txt,**.caps,
             custom-formatters.js,
-            META-INF/services/**,META-INF/native/**,META-INF/extensions/**,META-INF/MANIFEST.MF,
+            META-INF/services/**,META-INF/native/**,META-INF/extensions/**,META-INF/analysis-api/**,META-INF/MANIFEST.MF,
             messages/**""".trimIndent()),
         packCompiler.map { it.outputs.files.singleFile }
     )
@@ -438,10 +432,10 @@ val distKotlinc = distTask<Sync>("distKotlinc") {
             rename {
                 // We want to migrate all compiler plugin in 'dist' to have 'kotlin-' prefix
                 // 'kotlin-serialization-compiler-plugin' is a new jar and should have such prefix from the start
-                if (!it.startsWith("kotlin-serialization")) {
-                    it.removePrefix("kotlin-")
-                } else {
-                    it
+                when {
+                    it.startsWith("parcelize-runtime-android") -> it.replaceFirst("parcelize-runtime-android", "parcelize-runtime")
+                    !it.startsWith("kotlin-serialization") -> it.removePrefix("kotlin-")
+                    else -> it
                 }
             }
         }

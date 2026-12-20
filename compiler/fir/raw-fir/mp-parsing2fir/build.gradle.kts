@@ -12,6 +12,8 @@ dependencies {
     api(project(":compiler:fir:raw-fir:raw-fir.common"))
     implementation(project(":compiler:fir:raw-fir:light-tree2fir"))
     implementation(project(":compiler:multiplatform-parsing"))
+    implementation(project(":core:language.syntax"))
+
     implementation(libs.org.jetbrains.syntax.api)
 
     compileOnly(intellijCore())

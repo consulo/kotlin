@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
 import org.jetbrains.kotlin.backend.common.pop
 import org.jetbrains.kotlin.backend.common.push
+import org.jetbrains.kotlin.backend.jvm.ir.isInlineClassType
 import org.jetbrains.kotlin.backend.jvm.ir.isInlineParameter
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.descriptors.Modality
@@ -109,9 +110,13 @@ const val BITS_PER_INT = 31
 const val SLOTS_PER_INT = 10
 const val BITS_PER_SLOT = 3
 
-fun bitsForSlot(bits: Int, slot: Int): Int {
+fun bitShiftForSlot(slot: Int): Int {
     val realSlot = slot.rem(SLOTS_PER_INT)
-    return bits shl (realSlot * BITS_PER_SLOT + 1)
+    return realSlot * BITS_PER_SLOT + 1
+}
+
+fun bitsForSlot(bits: Int, slot: Int): Int {
+    return bits shl bitShiftForSlot(slot)
 }
 
 fun defaultsParamIndex(index: Int): Int = index / BITS_PER_INT
@@ -1240,34 +1245,38 @@ class ComposableFunctionBodyTransformer(
         val [body, returnVar] = originalBody.asBodyAndResultVar(expectedTarget = declaration)
         body.transformChildrenVoid()
 
-        // Avoid transforming functions that are not referencing anything composable, as they cannot use slots (read-only is fine).
-        if (!scope.hasComposableCallsWithGroups) {
-            return super.visitFunction(declaration)
-        }
-        encounteredCapturedComposableCall()
+        // Avoid emitting groups for functions that are not referencing anything composable, as they cannot use slots (read-only is fine).
+        val needsGroup = scope.hasComposableCallsWithGroups
+        if (needsGroup) {
+            encounteredCapturedComposableCall()
 
-        scope.realizeGroup {
-            irEndReplaceGroup(scope = scope, startOffset = body.endOffset, endOffset = body.endOffset)
+            scope.realizeGroup {
+                irEndReplaceGroup(scope = scope, startOffset = body.endOffset, endOffset = body.endOffset)
+            }
         }
 
         declaration.body = context.irFactory.createBlockBody(body.startOffset, body.endOffset) {
-            statements.add(
-                irStartReplaceGroup(
-                    body,
-                    scope,
-                    irFunctionSourceKey(),
-                    startOffset = body.startOffset,
-                    endOffset = body.startOffset
+            if (needsGroup) {
+                statements.add(
+                    irStartReplaceGroup(
+                        body,
+                        scope,
+                        irFunctionSourceKey(),
+                        startOffset = body.startOffset,
+                        endOffset = body.startOffset
+                    )
                 )
-            )
+            }
             statements.addAll(body.statements)
-            statements.add(
-                irEndReplaceGroup(
-                    startOffset = body.endOffset,
-                    endOffset = body.endOffset,
-                    scope
+            if (needsGroup) {
+                statements.add(
+                    irEndReplaceGroup(
+                        startOffset = body.endOffset,
+                        endOffset = body.endOffset,
+                        scope
+                    )
                 )
-            )
+            }
             if (returnVar != null) {
                 statements.add(
                     irReturnVar(declaration.symbol, returnVar)
@@ -1451,16 +1460,7 @@ class ComposableFunctionBodyTransformer(
                         callChanged
                     val modifyDirtyFromChangedResult = dirty.irOrSetBitsAtSlot(
                         slotIndex,
-                        irIfThenElse(
-                            context.irBuiltIns.intType,
-                            isChanged,
-                            // if the value has changed, update the bits in the slot to be
-                            // "Different"
-                            thenPart = irConst(ParamState.Different.bitsForSlot(slotIndex)),
-                            // if the value has not changed, update the bits in the slot to
-                            // be "Same"
-                            elsePart = irConst(ParamState.Same.bitsForSlot(slotIndex))
-                        )
+                        irDifferentOrSameBitsAtSlot(slotIndex, isChanged)
                     )
 
                     val skipCondition = irIsUncertain(changedParam, slotIndex)
@@ -1537,22 +1537,17 @@ class ComposableFunctionBodyTransformer(
                     )
                 )
 
-                // dirty = if (composer.changed(values.length)) 0b0100 else 0b0000
-                // for (value in values) {
-                //     dirty = dirty or if (composer.changed(value)) 0b0100 else 0b0000
-                // }
+                // For varargs, if changed we set ParamState.Different (0b010), else ParamState.Uncertain (0b000).
                 statements.add(
                     dirty.irOrSetBitsAtSlot(
                         slotIndex,
-                        irIfThenElse(
-                            context.irBuiltIns.intType,
+                        irDifferentOrUncertainBitsAtSlot(
+                            slotIndex,
                             irChanged(
                                 irMethodCall(irGet(param), sizeGetter),
                                 fileContainingValue = fileContainingParameters,
                                 compareInstanceForFunctionTypes = true
                             ),
-                            thenPart = irConst(ParamState.Different.bitsForSlot(slotIndex)),
-                            elsePart = irConst(ParamState.Uncertain.bitsForSlot(slotIndex))
                         )
                     )
                 )
@@ -1571,16 +1566,7 @@ class ComposableFunctionBodyTransformer(
 
                         dirty.irOrSetBitsAtSlot(
                             slotIndex,
-                            irIfThenElse(
-                                context.irBuiltIns.intType,
-                                changedCall,
-                                // if the value has changed, update the bits in the slot to be
-                                // "Different".
-                                thenPart = irConst(ParamState.Different.bitsForSlot(slotIndex)),
-                                // if the value has not changed, we are still uncertain if the entire
-                                // list of values has gone unchanged or not, so we use Uncertain
-                                elsePart = irConst(ParamState.Uncertain.bitsForSlot(slotIndex))
-                            )
+                            irDifferentOrUncertainBitsAtSlot(slotIndex, changedCall)
                         )
                     }
                 )
@@ -1645,6 +1631,57 @@ class ComposableFunctionBodyTransformer(
 
         return mightSkip
     }
+
+    /**
+     * Returns an expression that evaluates to a mask with zeros at all slots other than slot
+     * [slotIndex], and a value at slot [slotIndex] of [ParamState.Different] if [isChanged] is
+     * true, and [ParamState.Same] otherwise.
+     */
+    private fun irDifferentOrSameBitsAtSlot(slotIndex: Int, isChanged: IrExpression): IrExpression =
+        if (!context.platform.isNative()) {
+            // `ParamState.Same` is 0b001 and `ParamState.Different` is 0b010, so shifting
+            // ((changed as Int) + 1) by bitShiftForSlot produces the desired mask.
+            irShl(
+                irPlus(
+                    irReinterpretCast(isChanged, context.irBuiltIns.intType),
+                    irConst(1)
+                ),
+                irConst(bitShiftForSlot(slotIndex))
+            )
+        } else {
+            // The bits are selected with a branch on Kotlin/Native, because it does not support
+            // `REINTERPRET_CAST`.
+            irIfThenElse(
+                context.irBuiltIns.intType,
+                isChanged,
+                thenPart = irConst(ParamState.Different.bitsForSlot(slotIndex)),
+                elsePart = irConst(ParamState.Same.bitsForSlot(slotIndex))
+            )
+        }
+
+    /**
+     * Returns an expression that evaluates to a mask with zeros at all slots other than slot
+     * [slotIndex], and a value at slot [slotIndex] of [ParamState.Different] if [isChanged] is
+     * true, and [ParamState.Uncertain] otherwise.
+     */
+    private fun irDifferentOrUncertainBitsAtSlot(slotIndex: Int, isChanged: IrExpression): IrExpression =
+        if (!context.platform.isNative()) {
+            // `ParamState.Uncertain` is 0b000 and `ParamState.Different` is 0b010, so shifting
+            // (changed as Int) by (bitShiftForSlot + 1) produces the desired mask.
+            irShl(
+                irReinterpretCast(isChanged, context.irBuiltIns.intType),
+                irConst(bitShiftForSlot(slotIndex) + 1)
+            )
+        } else {
+            // The bits are selected with a branch on Kotlin/Native, because it does not support
+            // `REINTERPRET_CAST`.
+            irIfThenElse(
+                context.irBuiltIns.intType,
+                isChanged,
+                thenPart = irConst(ParamState.Different.bitsForSlot(slotIndex)),
+                elsePart = irConst(ParamState.Uncertain.bitsForSlot(slotIndex))
+            )
+        }
 
     private fun irCallChanged(
         stability: Stability,
@@ -3285,10 +3322,9 @@ class ComposableFunctionBodyTransformer(
                 )
             }
         }.also { expr ->
-            if (
-                stabilityInferencer.stabilityOf(expr.type, fileContainingDependent = fileContainingRememberCall).knownStable() &&
-                inputArgMetas.all { it.isStatic }
-            ) {
+            if (inputArgMetas.all { it.isStatic }) {
+                // The result of a remember call whose inputs are all static is static because it
+                // will be the same instance for the lifetime of its group.
                 expr.isStaticExpression = true
             }
         }
@@ -4051,11 +4087,11 @@ class ComposableFunctionBodyTransformer(
 
             private fun parameterInformation(): String =
                 if (!transformer.emitParameterNames) {
-                    function.parameterInformation(transformer.context.platform.isJvm())
+                    function.parameterInformation()
                 } else {
                     // D8 removes all parameter information when processing invokedynamic.
                     // It does not sort parameters by name though, so we only need the parameter names here.
-                    function.parameterNameInformation(transformer.context.platform.isJvm())
+                    function.parameterNameInformation()
                 }
 
             override fun sourceLocationOf(call: IrElement): SourceLocation {
@@ -4147,20 +4183,30 @@ class ComposableFunctionBodyTransformer(
             val isComposable = composerParameter != null
 
             val allTrackedParams = buildList {
-                var parameterCount = realValueParamCount
+                // The leading parameters of a composable reference's `invokeFunction` receive its
+                // bound values. The `$changed` read by such an `invokeFunction` comes unmodified
+                // from the caller of the reference, which knows nothing about the bound values, so
+                // these leading parameters are left untracked here, and the remaining parameters
+                // are numbered the way the caller sees them. The leading parameters are left
+                // untracked, but they are still counted by `slotCount`, because `slotCount` has to
+                // stay consistent with the number of `$changed` parameters added by
+                // `ComposerParamTransformer`.
+                val composableReferenceBoundParameters = function.parameters.take(function.composableReferenceBoundParameterCount ?: 0)
+                val parameters = function.parameters.drop(composableReferenceBoundParameters.size)
+                var parameterCount = realValueParamCount - composableReferenceBoundParameters.count { it.kind == IrParameterKind.Regular }
                 // reorder to match $changed: [context, extension, value, dispatch]
-                function.parameters.fastForEach {
+                parameters.fastForEach {
                     if (it.kind == IrParameterKind.Context || it.kind == IrParameterKind.ExtensionReceiver) {
                         add(it)
                     }
                 }
-                function.parameters.fastForEach {
+                parameters.fastForEach {
                     if (parameterCount > 0 && it.kind == IrParameterKind.Regular) {
                         parameterCount--
                         add(it)
                     }
                 }
-                function.parameters.fastForEach {
+                parameters.fastForEach {
                     if (it.kind == IrParameterKind.DispatchReceiver) {
                         add(it)
                     }
@@ -4880,7 +4926,7 @@ private fun IrFunction.callInformation(): String =
 // of the parameter information that implies the rest of the parameters are in order.
 // If the parameter information is missing it implies "P()" which implies all the
 // parameters are in sorted order.
-private fun IrFunction.parameterInformation(isJvm: Boolean): String {
+private fun IrFunction.parameterInformation(): String {
     val builder = StringBuilder("P(")
     val parameters = namedParameters.filter {
         !it.name.asString().startsWith("$")
@@ -4910,7 +4956,7 @@ private fun IrFunction.parameterInformation(isJvm: Boolean): String {
 
     parameters.fastForEachIndexed { originalIndex, parameter ->
         if (expectedIndexes.first() == sortIndex[originalIndex] &&
-            !parameter.type.isInlineClassType(isJvm)
+            !parameter.type.isInlineClassType()
         ) {
             run++
             expectedIndexes.removeAt(0)
@@ -4920,7 +4966,7 @@ private fun IrFunction.parameterInformation(isJvm: Boolean): String {
             val index = sortIndex[originalIndex]
             builder.append(index)
             expectedIndexes.remove(index)
-            if (parameter.type.isInlineClassType(isJvm)) {
+            if (parameter.type.isInlineClassType()) {
                 builder.appendParameterType(parameter)
             }
             parameterEmitted = true
@@ -4936,7 +4982,7 @@ private fun IrFunction.parameterInformation(isJvm: Boolean): String {
 //   parameters: "N(" <name> [":" <inline-class>] ["," <name> [":" <inline-class>]]* ")"
 //   name, inline-class: <chars not "," or ":">
 //
-private fun IrFunction.parameterNameInformation(isJvm: Boolean): String {
+private fun IrFunction.parameterNameInformation(): String {
     val sourceParameters = namedParameters.filter {
         !it.name.asString().startsWith("$")
     }
@@ -4947,7 +4993,7 @@ private fun IrFunction.parameterNameInformation(isJvm: Boolean): String {
                 if (i > 0) append(',')
                 val p = sourceParameters[i]
                 append(p.name.asString())
-                if (p.type.isInlineClassType(isJvm)) {
+                if (p.type.isInlineClassType()) {
                     appendParameterType(p)
                 }
             }

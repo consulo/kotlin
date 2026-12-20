@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.load.java.structure.impl.classFiles
 
-import com.intellij.openapi.vfs.VirtualFile
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap
 import org.jetbrains.kotlin.load.java.structure.JavaClass
 import org.jetbrains.kotlin.name.ClassId
@@ -49,7 +48,7 @@ fun readBinaryJavaClass(
     val resolver = ClassifierResolutionContext(resolveCrossReference)
 
     BinaryJavaClass(
-        topLevelClassFile.virtualFile,
+        topLevelClassFile,
         classId.asSingleFqName(),
         resolver,
         signatureParser,
@@ -62,6 +61,8 @@ fun readBinaryJavaClass(
  * The classes read from binary class files, indexed by the class file they were read from *and* by the
  * [ClassId] inside it: a class file declares its top-level class together with every class nested in it,
  * and the same [ClassId] may be declared by several classpath roots.
+ *
+ * Valid only as long as the index which produced the class file handles: it does not check the files for changes.
  */
 class BinaryJavaClasses {
     private val classesByFile: MutableMap<BinaryClassFileHandle, MutableMap<ClassId, JavaClass?>> = Object2ObjectOpenHashMap()
@@ -70,29 +71,3 @@ class BinaryJavaClasses {
     internal fun getOrPut(classFile: BinaryClassFileHandle, classId: ClassId, read: () -> JavaClass?): JavaClass? =
         classesByFile.getOrPut(classFile) { Object2ObjectOpenHashMap(2) }.getOrPut(classId, read)
 }
-
-fun VirtualFile.asBinaryClassFileHandle(): BinaryClassFileHandle = VirtualFileBinaryClassFileHandle(this)
-
-private class VirtualFileBinaryClassFileHandle(val virtualFile: VirtualFile) : BinaryClassFileHandle {
-    /** The content version of [virtualFile] at the time of the creation of this handle. */
-    private val modificationStamp: Long = virtualFile.modificationStamp
-
-    override val nameWithoutExtension: String
-        get() = virtualFile.nameWithoutExtension
-
-    override fun readBytes(): ByteArray = virtualFile.contentsToByteArray()
-
-    override fun equals(other: Any?): Boolean =
-        this === other ||
-                other is VirtualFileBinaryClassFileHandle &&
-                virtualFile == other.virtualFile &&
-                modificationStamp == other.modificationStamp
-
-    override fun hashCode(): Int = virtualFile.hashCode()
-
-    override fun toString(): String = virtualFile.toString()
-}
-
-/** Only [BinaryJavaClass] still needs the file itself, to find the class files of nested classes next to it. */
-private val BinaryClassFileHandle.virtualFile: VirtualFile
-    get() = (this as VirtualFileBinaryClassFileHandle).virtualFile

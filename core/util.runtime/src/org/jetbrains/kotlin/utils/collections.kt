@@ -91,17 +91,15 @@ fun <T> ArrayList<T>.compact(): List<T> =
 
 
 /**
- * The same as [org.jetbrains.kotlin.utils.compact] extension function, but it could be used with the
- * immutable list type (without [java.util.ArrayList.trimToSize] for the collections with more than 1 element)
- * @see org.jetbrains.kotlin.utils.compact
+ * [org.jetbrains.kotlin.utils.compact] for read-only lists.
+ * Effectively deduplicates spare array capacity to reduce the memory footprint
  */
 fun <T> List<T>.compactIfPossible(): List<T> =
+    // Note: used everywhere, performance/footprint sensitive
     when (size) {
-        0 -> emptyList()
-        1 -> listOf(first())
-        else -> apply {
-            if (this is ArrayList<*>) trimToSize()
-        }
+        0 -> emptyList() // ArrayList() -> EmptyList
+        1 -> listOf(first()) // ArrayList().add(1) ~ underlying array of len 10 -> SingletonList
+        else -> this // not a precise copy deliberately, see #10328
     }
 
 fun <T> List<T>.indexOfFirst(startFrom: Int, predicate: (T) -> Boolean): Int {
@@ -128,3 +126,16 @@ fun <E : Any> MutableList<E?>.setSize(newSize: Int) {
 }
 
 inline fun <E> buildSmartList(build: MutableList<E>.() -> Unit): List<E> = SmartList<E>().apply(build)
+
+/**
+ * Removes the first element of this set and returns it, or returns `null` if the set is empty.
+ *
+ * "First" means the first in the iteration order. So, for a set that preserves the insertion order
+ * (e.g. [LinkedHashSet]) this is the element that was added the earliest. This allows using such a set
+ * as a queue without duplicates.
+ */
+fun <T : Any> MutableSet<T>.pollFirst(): T? {
+    val iterator = iterator()
+    if (!iterator.hasNext()) return null
+    return iterator.next().also { iterator.remove() }
+}

@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.codegen.signature.JvmSignatureWriter
 import org.jetbrains.kotlin.codegen.signature.WritingParameterToGenericSignatureMode
 import org.jetbrains.kotlin.codegen.state.extractTypeMappingModeFromAnnotation
 import org.jetbrains.kotlin.codegen.state.isMethodWithDeclarationSiteWildcardsFqName
+import org.jetbrains.kotlin.codegen.state.unboxInlineClass
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.declarations.*
@@ -34,6 +35,8 @@ import org.jetbrains.kotlin.name.NameUtils
 import org.jetbrains.kotlin.resolve.jvm.JAVA_LANG_RECORD_FQ_NAME
 import org.jetbrains.kotlin.resolve.jvm.jvmSignature.JvmMethodGenericSignature
 import org.jetbrains.kotlin.resolve.jvm.jvmSignature.JvmMethodSignature
+import org.jetbrains.kotlin.types.TypeSystemCommonBackendContext
+import org.jetbrains.kotlin.types.model.KotlinTypeMarker
 import org.jetbrains.org.objectweb.asm.Handle
 import org.jetbrains.org.objectweb.asm.Opcodes
 import org.jetbrains.org.objectweb.asm.Type
@@ -74,7 +77,7 @@ class MethodSignatureMapper(private val context: JvmBackendContext, private val 
             val propertyName = property.name.asString()
             val propertyParent = property.parentAsClass
 
-            if (propertyParent.isAnnotationClass) return propertyName
+            if (propertyParent.isAnnotationClass && function.dispatchReceiverParameter != null) return propertyName
 
             for (i in propertyParent.superTypes.indices) {
                 if (propertyParent.superTypes[i].isJavaLangRecord()) return propertyName
@@ -289,7 +292,7 @@ class MethodSignatureMapper(private val context: JvmBackendContext, private val 
         }
 
         fun getTypeMappingModeForReturnType(
-            typeSystem: IrTypeSystemContext, declaration: IrDeclaration, returnType: IrType
+            typeSystem: TypeSystemCommonBackendContext, declaration: IrDeclaration, returnType: KotlinTypeMarker
         ): TypeMappingMode = with(typeSystem) {
             val isAnnotationMethod = declaration.parent.let { it is IrClass && it.isAnnotationClass }
             extractTypeMappingModeFromAnnotation(
@@ -298,7 +301,7 @@ class MethodSignatureMapper(private val context: JvmBackendContext, private val 
         }
 
         fun getTypeMappingModeForParameter(
-            typeSystem: IrTypeSystemContext, declaration: IrDeclaration, type: IrType
+            typeSystem: TypeSystemCommonBackendContext, declaration: IrDeclaration, type: KotlinTypeMarker
         ): TypeMappingMode = with(typeSystem) {
             extractTypeMappingModeFromAnnotation(
                 declaration.suppressWildcardsMode(), type, isForAnnotationParameter = false, mapTypeAliases = false

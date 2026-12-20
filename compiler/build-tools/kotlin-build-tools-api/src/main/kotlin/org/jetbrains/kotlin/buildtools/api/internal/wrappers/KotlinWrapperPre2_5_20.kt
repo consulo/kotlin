@@ -9,15 +9,18 @@ package org.jetbrains.kotlin.buildtools.api.internal.wrappers
 import org.jetbrains.kotlin.buildtools.api.*
 import org.jetbrains.kotlin.buildtools.api.cri.CompilerRefIndexConfiguration
 import org.jetbrains.kotlin.buildtools.api.js.JsPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.js.JsSnapshotBasedIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.js.operations.JsDtsGenerationOperation
 import org.jetbrains.kotlin.buildtools.api.js.operations.JsKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.js.operations.JsLinkingOperation
 import org.jetbrains.kotlin.buildtools.api.jvm.JvmPlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.jvm.KaptConfiguration
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
+import org.jetbrains.kotlin.buildtools.api.klib.operations.KlibSnapshottingOperation
 import org.jetbrains.kotlin.buildtools.api.metadata.KotlinMetadataKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.metadata.KotlinMetadataPlatformToolchain
 import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain
+import org.jetbrains.kotlin.buildtools.api.wasm.WasmSnapshotBasedIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.wasm.operations.WasmKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.wasm.operations.WasmLinkingOperation
 import java.nio.file.Path
@@ -41,12 +44,19 @@ internal class KotlinWrapperPre2_5_20(
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : KotlinToolchains.Toolchain> getToolchain(type: Class<T>): T = when (type) {
-        JvmPlatformToolchain::class.java -> JvmPlatformToolchainWrapper(base.getToolchain(type))
-        JsPlatformToolchain::class.java -> JsPlatformToolchainWrapper(base.getToolchain(type))
-        WasmPlatformToolchain::class.java -> WasmPlatformToolchainWrapper(base.getToolchain(type))
-        KotlinMetadataPlatformToolchain::class.java -> KotlinMetadataPlatformToolchainWrapper(base.getToolchain(type))
-        else -> base.getToolchain(type)
+        JvmPlatformToolchain::class.java -> JvmPlatformToolchainWrapper(getBaseToolchain(type))
+        JsPlatformToolchain::class.java -> JsPlatformToolchainWrapper(getBaseToolchain(type))
+        WasmPlatformToolchain::class.java -> WasmPlatformToolchainWrapper(getBaseToolchain(type))
+        KotlinMetadataPlatformToolchain::class.java -> KotlinMetadataPlatformToolchainWrapper(getBaseToolchain(type))
+        else -> getBaseToolchain(type)
     } as T
+
+    // Implementations before 2.5.20 throw IllegalStateException from getToolchain only for a toolchain they don't provide
+    private fun <T : KotlinToolchains.Toolchain> getBaseToolchain(type: Class<T>): T = try {
+        base.getToolchain(type)
+    } catch (e: IllegalStateException) {
+        throw UnsupportedToolchainException(type, base.getCompilerVersion()).apply { initCause(e) }
+    }
 
     override fun createBuildSession(): KotlinToolchains.BuildSession {
         return BuildSessionWrapper(this, base.createBuildSession())
@@ -103,11 +113,26 @@ internal class KotlinWrapperPre2_5_20(
 
         override fun jsDtsGenerationOperationBuilder(klibs: List<Path>, outputDirectory: Path): JsDtsGenerationOperation.Builder =
             JsDtsGenerationOperationBuilderWrapper(base.jsDtsGenerationOperationBuilder(klibs, outputDirectory))
+
+        override fun jsKlibSnapshottingOperationBuilder(klib: Path): KlibSnapshottingOperation.Builder {
+            throw UnsupportedOperationException("KlibSnapshottingOperation is available from Kotlin compiler version 2.5.20")
+        }
     }
 
     private class JsKlibCompilationOperationBuilderWrapper(private val base: JsKlibCompilationOperation.Builder) :
         JsKlibCompilationOperation.Builder by base {
         override fun compilerRefIndexConfigurationBuilder(outputDirectory: Path) = compilerRefIndexConfigurationIsUnsupported()
+
+        override fun snapshotBasedIcConfigurationBuilder(
+            workingDirectory: Path,
+            sourcesChanges: SourcesChanges,
+            dependenciesSnapshotFiles: List<Path>,
+        ): JsSnapshotBasedIncrementalCompilationConfiguration.Builder {
+            throw UnsupportedOperationException(
+                "JsSnapshotBasedIncrementalCompilationConfiguration is available from Kotlin compiler version 2.5.20"
+            )
+        }
+
         override fun build(): JsKlibCompilationOperation = JsKlibCompilationOperationWrapper(base.build())
     }
 
@@ -147,11 +172,26 @@ internal class KotlinWrapperPre2_5_20(
 
         override fun wasmLinkingOperationBuilder(klib: Path, destination: Path): WasmLinkingOperation.Builder =
             WasmLinkingOperationBuilderWrapper(base.wasmLinkingOperationBuilder(klib, destination))
+
+        override fun wasmKlibSnapshottingOperationBuilder(klib: Path): KlibSnapshottingOperation.Builder {
+            throw UnsupportedOperationException("KlibSnapshottingOperation is available from Kotlin compiler version 2.5.20")
+        }
     }
 
     private class WasmKlibCompilationOperationBuilderWrapper(private val base: WasmKlibCompilationOperation.Builder) :
         WasmKlibCompilationOperation.Builder by base {
         override fun compilerRefIndexConfigurationBuilder(outputDirectory: Path) = compilerRefIndexConfigurationIsUnsupported()
+
+        override fun snapshotBasedIcConfigurationBuilder(
+            workingDirectory: Path,
+            sourcesChanges: SourcesChanges,
+            dependenciesSnapshotFiles: List<Path>,
+        ): WasmSnapshotBasedIncrementalCompilationConfiguration.Builder {
+            throw UnsupportedOperationException(
+                "WasmSnapshotBasedIncrementalCompilationConfiguration is available from Kotlin compiler version 2.5.20"
+            )
+        }
+
         override fun build(): WasmKlibCompilationOperation = WasmKlibCompilationOperationWrapper(base.build())
     }
 

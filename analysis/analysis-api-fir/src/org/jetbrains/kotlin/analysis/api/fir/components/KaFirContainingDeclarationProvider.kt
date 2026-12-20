@@ -10,6 +10,7 @@ import com.intellij.psi.util.parentOfType
 import org.jetbrains.kotlin.KtFakeSourceElementKind
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
 import org.jetbrains.kotlin.analysis.api.fir.symbols.KaFirEnumEntryInitializerSymbol
 import org.jetbrains.kotlin.analysis.api.fir.symbols.KaFirEnumEntrySymbol
 import org.jetbrains.kotlin.analysis.api.fir.symbols.KaFirFileSymbol
@@ -23,6 +24,8 @@ import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.symbols.*
 import org.jetbrains.kotlin.analysis.low.level.api.fir.sessions.llFirSession
 import org.jetbrains.kotlin.analysis.low.level.api.fir.util.getContainingFile
+import org.jetbrains.kotlin.analysis.low.level.api.fir.util.parentDeclarationsWithFir
+import org.jetbrains.kotlin.analysis.low.level.api.fir.util.psi
 import org.jetbrains.kotlin.fir.FirElementWithResolveState
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.containingClassForLocalAttr
@@ -39,20 +42,18 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirDanglingModifierSymbol
 import org.jetbrains.kotlin.fir.utils.exceptions.withFirSymbolEntry
 import org.jetbrains.kotlin.ir.util.kotlinPackageFqn
-import org.jetbrains.kotlin.psi
 import org.jetbrains.kotlin.psi.*
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
-import org.jetbrains.kotlin.psi.psiUtil.parents
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(relationProvider: KaFirSymbolRelationProvider, analysisSession: KaFirSession)
 internal fun computeContainingSymbol(symbol: KaSymbol): KaSymbol? = when (symbol) {
     is KaPackageSymbol -> null
     is KaFileSymbol -> analysisSession.firSymbolBuilder.createPackageSymbol(kotlinPackageFqn)
     else -> relationProvider.containingDeclaration(symbol) ?: relationProvider.containingFile(symbol)
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 internal fun computeContainingDeclaration(symbol: KaSymbol): KaDeclarationSymbol? {
     if (!hasParentSymbol(symbol)) {
         return null
@@ -118,7 +119,7 @@ internal fun computeContainingDeclaration(symbol: KaSymbol): KaDeclarationSymbol
     return getContainingDeclarationByPsi(symbol)
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 private fun getContainingDeclarationsForLocalClass(firSymbol: FirBasedSymbol<*>, symbolFirSession: FirSession): KaDeclarationSymbol? {
     val fir = firSymbol.fir as? FirClassLikeDeclaration ?: return null
     val containerSymbol = fir.containingClassForLocalAttr?.toSymbol(symbolFirSession) ?: return null
@@ -172,10 +173,10 @@ private fun hasParentSymbol(symbol: KaSymbol): Boolean {
     }
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 private fun getContainingDeclarationByPsi(symbol: KaSymbol): KaDeclarationSymbol? {
     val containingDeclaration = getContainingPsi(symbol) ?: return null
-    val declarationSymbol = with(analysisSession) { containingDeclaration.symbol }
+    val declarationSymbol = containingDeclaration.symbol
 
     if (declarationSymbol is KaFirEnumEntrySymbol && symbol !is KaFirEnumEntryInitializerSymbol) {
         // From the FIR point of view, the real containing declaration of enum entry functions or implicit constructor
@@ -186,7 +187,7 @@ private fun getContainingDeclarationByPsi(symbol: KaSymbol): KaDeclarationSymbol
     return declarationSymbol
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 private fun getContainingDeclarationForDependentDeclaration(symbol: KaSymbol): KaDeclarationSymbol? = when (symbol) {
     is KaReceiverParameterSymbol -> symbol.owningCallableSymbol
     is KaBackingFieldSymbol -> symbol.owningProperty
@@ -199,7 +200,7 @@ private fun getContainingDeclarationForDependentDeclaration(symbol: KaSymbol): K
             containingFirSymbol.getContainingClassSymbol()
                 ?: containingFirSymbol.fir.getContainingFile()?.symbol
                 ?: errorWithAttachment("Containing element is expected for the dangling modifier symbol") {
-                    withSymbolAttachment("symbolForContainingPsi", analysisSession, symbol)
+                    withSymbolAttachment("symbolForContainingPsi", symbol)
                     withFirSymbolEntry("containingFirSymbol", containingFirSymbol)
                 }
         } else {
@@ -211,7 +212,7 @@ private fun getContainingDeclarationForDependentDeclaration(symbol: KaSymbol): K
     else -> null
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 internal fun computeContainingFile(symbol: KaSymbol): KaFileSymbol? {
     if (symbol is KaFileSymbol || symbol is KaPackageSymbol) {
         return null
@@ -233,32 +234,29 @@ internal fun computeContainingFile(symbol: KaSymbol): KaFileSymbol? {
     return firSymbolBuilder.buildFileSymbol(firFileSymbol)
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 internal fun computeContainingModule(symbol: KaSymbol): KaModule = when (symbol) {
     is KaFirSymbol<*> -> symbol.firSymbol.getContainingKtModule(resolutionFacade)
     is KaPackageSymbol -> analysisSession.useSiteModule
     else -> errorWithAttachment("Unsupported symbol type: ${symbol::class.simpleName}") {
-        withSymbolAttachment("symbol", analysisSession, symbol)
+        withSymbolAttachment("symbol", symbol)
     }
 }
 
-context(relationProvider: KaFirSymbolRelationProvider)
+context(analysisSession: KaFirSession)
 private fun getContainingPsi(symbol: KaSymbol): KtDeclaration? {
     val source = symbol.firSymbol.source
         ?: errorWithAttachment("PSI should present for declaration built by Kotlin code") {
-            withSymbolAttachment("symbolForContainingPsi", analysisSession, symbol)
+            withSymbolAttachment("symbolForContainingPsi", symbol)
         }
 
     getContainingPsiForFakeSource(source)?.let { return it }
 
     val psi = source.psi
-        ?: errorWithAttachment("PSI not found for source kind '${source.kind}'") {
-            withSymbolAttachment("symbolForContainingPsi", analysisSession, symbol)
-        }
 
     if (source.kind != KtRealSourceElementKind) {
         errorWithAttachment("Cannot compute containing PSI for unknown source kind '${source.kind}' (${psi::class.simpleName})") {
-            withSymbolAttachment("symbolForContainingPsi", analysisSession, symbol)
+            withSymbolAttachment("symbolForContainingPsi", symbol)
         }
     }
 
@@ -282,7 +280,7 @@ private fun getContainingPsi(symbol: KaSymbol): KtDeclaration? {
             }
 
             errorWithAttachment("Containing declaration should present for nested declaration ${psi::class}") {
-                withSymbolAttachment("symbolForContainingPsi", analysisSession, symbol)
+                withSymbolAttachment("symbolForContainingPsi", symbol)
             }
         }
 
@@ -290,7 +288,7 @@ private fun getContainingPsi(symbol: KaSymbol): KtDeclaration? {
     }
 
     errorWithAttachment("Unsupported declaration origin ${symbol.origin} ${psi::class}") {
-        withSymbolAttachment("symbolForContainingPsi", analysisSession, symbol)
+        withSymbolAttachment("symbolForContainingPsi", symbol)
     }
 }
 
@@ -318,7 +316,7 @@ private fun getContainingPsiForFakeSource(source: KtSourceElement): KtDeclaratio
     return when (source.kind) {
         KtFakeSourceElementKind.ImplicitConstructor -> source.psi as KtDeclaration
         // A property synthesized from a constructor parameter is still a class member, not a constructor member.
-        KtFakeSourceElementKind.PropertyFromParameter -> source.psi?.parentOfType<KtClassOrObject>()!!
+        KtFakeSourceElementKind.PropertyFromParameter -> source.psi.parentOfType<KtClassOrObject>()!!
         KtFakeSourceElementKind.EnumInitializer -> source.psi as KtEnumEntry
         is KtFakeSourceElementKind.EnumGeneratedDeclaration -> source.psi as KtDeclaration
         is KtFakeSourceElementKind.ScriptParameter -> source.psi as KtScript
@@ -341,12 +339,5 @@ private fun getContainingPsiForFakeSource(source: KtSourceElement): KtDeclaratio
     }
 }
 
-private fun PsiElement.getContainingPsiDeclaration(): KtDeclaration? {
-    for (parent in parents) {
-        if (parent is KtDeclaration && parent !is KtDestructuringDeclaration) {
-            return parent
-        }
-    }
-
-    return null
-}
+private fun PsiElement.getContainingPsiDeclaration(): KtDeclaration? =
+    parentDeclarationsWithFir(withSelf = false).firstOrNull { it !is KtDestructuringDeclaration }

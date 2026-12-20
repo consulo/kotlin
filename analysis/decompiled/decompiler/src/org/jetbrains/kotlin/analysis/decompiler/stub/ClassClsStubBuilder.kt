@@ -86,12 +86,11 @@ private class ClassClsStubBuilder(
     /**
      * The properties written as a `val` parameter of the primary constructor instead of a member, keyed by their name.
      *
-     * The compiler forbids any member but a constructor parameter in an annotation class, so each of its properties
-     * is one of those parameters, and the pair belongs together exactly as it is spelled in the sources.
+     * Does not include `const val` companion block properties.
      */
     private val foldedProperties: Map<Name, ProtoBuf.Property> = computeFoldedProperties()
 
-    private val memberPropertyProtos = classProto.propertyList.filterNot { c.nameResolver.getName(it.name) in foldedProperties }
+    private val memberPropertyProtos = classProto.propertyList.filterNot { it in foldedProperties.values }
 
     private val classOrObjectStub = createClassOrObjectStubAndModifierListStub()
 
@@ -107,7 +106,6 @@ private class ClassClsStubBuilder(
         val classOrObjectStub = doCreateClassOrObjectStub()
         val modifierList = createModifierListForClass(classOrObjectStub)
         createAnnotationStubs(c.components.annotationLoader.loadClassAnnotations(thisAsProtoContainer), modifierList)
-        typeStubBuilder.createContextReceiverStubs(modifierList, classProto.contextReceiverTypes(c.typeTable))
         return classOrObjectStub
     }
 
@@ -120,6 +118,7 @@ private class ClassClsStubBuilder(
             DATA,
             VALUE_CLASS,
             FUN_INTERFACE,
+            RICH_ERROR,
         )
 
         when {
@@ -265,6 +264,7 @@ private class ClassClsStubBuilder(
 
         return buildMap {
             for (propertyProto in classProto.propertyList) {
+                if (Flags.IS_STATIC_PROPERTY.get(propertyProto.flags)) continue
                 val name = c.nameResolver.getName(propertyProto.name)
                 if (name in parameterNames) {
                     put(name, propertyProto)

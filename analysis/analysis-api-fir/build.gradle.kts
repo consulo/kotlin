@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":core:descriptors"))
     implementation(project(":core:language.targets.jvm"))
     implementation(project(":compiler:backend.common.jvm"))
+    implementation(project(":compiler:psi:psi-utils"))
     implementation(project(":compiler:ir.tree"))
     implementation(project(":compiler:cli-base"))
     api(project(":compiler:fir:entrypoint"))
@@ -37,8 +38,8 @@ dependencies {
     implementation(libs.opentelemetry.api)
 
     testFixturesImplementation(testFixtures(project(":analysis:low-level-api-fir")))
+    testFixturesImplementation(project(":analysis:analysis-internal-utils"))
     testFixturesApi(project(":analysis:analysis-api-standalone:analysis-api-standalone-fir"))
-    testFixturesImplementation(testFixtures(project(":compiler:tests-common")))
     testFixturesApi(testFixtures(project(":compiler:test-infrastructure-utils")))
     testFixturesApi(testFixtures(project(":compiler:test-infrastructure")))
     testFixturesImplementation(testFixtures(project(":compiler:tests-common-new")))
@@ -106,8 +107,7 @@ projectTests {
     withDist()
 
     testCodebaseTask(dumpDirs = emptyList()) {
-        // Forward the source-code-update flag (used by the `analysis-api-mark-internal-apis` skill) from a Gradle property to the test
-        // JVM. Combine with `-Pkotlin.test.instrumentation.disable.inputs.check=true` so the test can write to source files.
+        // Forward the source-code-update flag (used by the `analysis-api-mark-internal-apis` skill) from a Gradle property to the test JVM.
         val updateSourceCode = "kotlin.analysis.codebaseTest.internalApi.updateSourceCode"
         systemProperty(updateSourceCode, project.providers.gradleProperty(updateSourceCode).orElse("false").get())
     }

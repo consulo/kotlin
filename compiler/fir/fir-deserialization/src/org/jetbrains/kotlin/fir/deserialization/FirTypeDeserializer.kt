@@ -249,24 +249,30 @@ class FirTypeDeserializer(
             else -> ConeClassLikeTypeImpl(constructor, arguments, isMarkedNullable = proto.nullable, attributes)
         }
 
-        val withAbbreviation = proto.abbreviatedType(typeTable)
-            ?.let { rigidType(it, attributes) }
-            ?.let { classLikeType.withAttributes(classLikeType.attributes.add(AbbreviatedTypeAttribute(it))) }
-            ?: classLikeType
+        return classLikeType
+            .withAbbreviationFrom(proto, attributes, Type::abbreviatedType)
+            .toUnionIfNecessary(proto)
+            .withAbbreviationFrom(proto, attributes, Type::unionAbbreviatedType)
+    }
 
-        return withAbbreviation.toUnionIfNecessary(proto)
+    private inline fun ConeRigidType.withAbbreviationFrom(
+        proto: Type,
+        attributes: ConeAttributes,
+        abbreviationFun: (Type, TypeTable) -> Type?
+    ): ConeRigidType {
+        val abbreviatedType = abbreviationFun(proto, typeTable)?.let { rigidType(it, attributes) } ?: return this
+        return withAttributes(this.attributes.add(AbbreviatedTypeAttribute(abbreviatedType)))
     }
 
     private fun ConeRigidType.toUnionIfNecessary(proto: Type): ConeRigidType {
         val richErrors = proto.richErrors(typeTable)
         return if (richErrors.isNotEmpty()) {
-            @OptIn(DelicateUnionConstructor::class)
-            ConeUnionType(
-                primaryType = this,
-                richErrorTypes = richErrors.map { type(it) },
+            ConeTypeUnionizer.unionize(
+                components = listOf(this) + richErrors.map { type(it) },
                 attributes = loadAnnotationsFromMetadata(moduleData.session, proto.unionTypeAnnotationList, nameResolver)
-                    .computeTypeAttributes(moduleData.session, shouldExpandTypeAliases = false)
-            )
+                    .computeTypeAttributes(moduleData.session, shouldExpandTypeAliases = false),
+                typeContext = moduleData.session.typeContext,
+            ).lowerBoundIfFlexible()
         } else {
             this
         }

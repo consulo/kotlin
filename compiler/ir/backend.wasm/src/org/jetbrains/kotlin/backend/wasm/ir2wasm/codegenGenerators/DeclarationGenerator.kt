@@ -8,19 +8,19 @@
 package org.jetbrains.kotlin.backend.wasm.ir2wasm
 
 import org.jetbrains.kotlin.backend.wasm.WasmBackendContext
+import org.jetbrains.kotlin.backend.wasm.utils.WasmFunctionImport
 import org.jetbrains.kotlin.backend.wasm.utils.buildUnreachableForVerifier
 import org.jetbrains.kotlin.backend.wasm.utils.fitsLatin1
 import org.jetbrains.kotlin.backend.wasm.utils.getFunctionalInterfaceSlot
-import org.jetbrains.kotlin.backend.wasm.utils.getJsBuiltinDescriptor
-import org.jetbrains.kotlin.backend.wasm.utils.getJsFunAnnotation
 import org.jetbrains.kotlin.backend.wasm.utils.getReflectionQualifier
-import org.jetbrains.kotlin.backend.wasm.utils.getWasmImportDescriptor
+import org.jetbrains.kotlin.backend.wasm.utils.getWasmFunctionImport
 import org.jetbrains.kotlin.backend.wasm.utils.hasUnpairedSurrogates
 import org.jetbrains.kotlin.backend.wasm.utils.isAbstractOrSealed
 import org.jetbrains.kotlin.config.AnalysisFlags.allowFullyQualifiedNameInKClass
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.backend.wasm.lower.WasmSuspendLambdaMergingLowering
+import org.jetbrains.kotlin.backend.wasm.lower.propertyReferenceImplClasses
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.backend.js.lower.WebCallableReferenceLowering
@@ -129,32 +129,29 @@ class DeclarationGenerator(
 
     fun generateFunction(declaration: IrFunction) {
         val functionTypeSymbol = typeCodegenContext.referenceFunctionHeapType(declaration.symbol)
-        val wasmImportModule = declaration.getWasmImportDescriptor()
-        val jsBuiltin = declaration.getJsBuiltinDescriptor()
-        val jsCode = declaration.getJsFunAnnotation()
 
-        val importedName = when {
-            wasmImportModule != null -> {
+        val importedName = when (val import = declaration.getWasmFunctionImport()) {
+            is WasmFunctionImport.WasmImport -> {
+                val wasmImportModule = import.descriptor
                 check(declaration.isExternal) { "Non-external fun with @WasmImport ${declaration.fqNameWhenAvailable}"}
                 linkerDataContext.addJsModuleImport(declaration.symbol, wasmImportModule.moduleName)
                 wasmImportModule
             }
-            jsBuiltin != null -> {
+            is WasmFunctionImport.JsBuiltin -> {
+                val jsBuiltin = import.descriptor
                 check(declaration.isExternal) { "Non-external fun with @JsBuiltin ${declaration.fqNameWhenAvailable}"}
                 linkerDataContext.addJsModuleImport(declaration.symbol, jsBuiltin.moduleName)
                 linkerDataContext.addJsBuiltin(jsBuiltin.declarationName, jsBuiltin.polyfillImpl)
                 WasmImportDescriptor(jsBuiltin.moduleName, WasmSymbol(jsBuiltin.declarationName))
             }
-            jsCode != null -> {
+            is WasmFunctionImport.JsFun -> {
                 // check(declaration.isExternal) { "Non-external fun with @JsFun ${declaration.fqNameWhenAvailable}"}
                 require(declaration is IrSimpleFunction)
                 val jsFunName = WasmSymbol(declaration.fqNameWhenAvailable.toString())
-                linkerDataContext.addJsFun(declaration.symbol, jsFunName, jsCode)
+                linkerDataContext.addJsFun(declaration.symbol, jsFunName, import.code)
                 WasmImportDescriptor("js_code", jsFunName)
             }
-            else -> {
-                null
-            }
+            null -> null
         }
 
         val watName = declaration.fqNameWhenAvailable.toString()
@@ -387,11 +384,23 @@ class DeclarationGenerator(
         val symbol = klass.symbol
         val superType = klass.getSuperClass(irBuiltIns)?.symbol
 
-        // For callable reference and merged suspend lambda classes, do not use the FQN to ensure
-        // deterministic names across files during link-time deduplication.
+        // Classes generated for lambdas, callable references, and merged suspend lambdas are named
+        // by a deduplication key (e.g. Function1, KFunction1R, SuspendFunction0) with no source
+        // counterpart, so they must not be exposed by reflection, just like on the JVM.
+        val isSyntheticFunctionImplementationClass =
+            klass.origin == WebCallableReferenceLowering.FUNCTION_REFERENCE_IMPL ||
+                klass.origin == WasmSuspendLambdaMergingLowering.SUSPEND_LAMBDA_MERGING_CLASS
+
+        // Property references are implemented by dedicated stdlib classes, but similarly, only the
+        // compiler instantiates them as runtime carriers for `::property` references.
+        val isPropertyImplementationClass = klass.symbol in backendContext.wasmSymbols.propertyReferenceImplClasses
+
+        // Lambda, callable reference, and merged suspend lambda classes get no qualified names
+        // since compiler-generated classes should not be exposed by reflection (see the anonymous
+        // class flag below). Emitting only the plain deduplication key also keeps their names
+        // deterministic across files, which link-time deduplication relies on.
         val fqnShouldBeEmitted = (backendContext.configuration.languageVersionSettings.getFlag(allowFullyQualifiedNameInKClass) &&
-                                      klass.origin != WebCallableReferenceLowering.FUNCTION_REFERENCE_IMPL &&
-                                      klass.origin != WasmSuspendLambdaMergingLowering.SUSPEND_LAMBDA_MERGING_CLASS)
+                                      !isSyntheticFunctionImplementationClass)
         val originalFqName = klass.originalFqName
         val qualifier =
             if (fqnShouldBeEmitted) {
@@ -424,7 +433,9 @@ class DeclarationGenerator(
 
             buildConstI64(linkerDataContext.referenceTypeId(symbol), location)
 
-            val isAnonymousFlag = if (klass.isAnonymousObject) TYPE_INFO_FLAG_ANONYMOUS_CLASS else 0
+            val isAnonymousFlag =
+                if (klass.isAnonymousObject || isSyntheticFunctionImplementationClass || isPropertyImplementationClass)
+                    TYPE_INFO_FLAG_ANONYMOUS_CLASS else 0
             val isLocalFlag = if (klass.isOriginallyLocalDeclaration) TYPE_INFO_FLAG_LOCAL_CLASS else 0
             buildConstI32(isAnonymousFlag or isLocalFlag, location)
 

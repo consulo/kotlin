@@ -5,6 +5,7 @@
 
 internal const val checkTestDataTaskName = "checkTestData"
 internal const val updateTestDataTaskName = "updateTestData"
+internal const val testDataManagerModuleTaskName = "testDataManagerModule"
 
 /** A never-executed `Test` task configured like `test`, registered by `project-tests-convention`. */
 internal const val testDataManagerWarmupTaskName = "testDataManagerWarmup"
@@ -25,5 +26,12 @@ internal object TestDataManagerOption {
     const val TEST_CLASS_PATTERN = "$testDataManagerOptionsPrefix.testClassPattern"
     const val GOLDEN_ONLY = "$testDataManagerOptionsPrefix.goldenOnly"
     const val INCREMENTAL = "$testDataManagerOptionsPrefix.incremental"
+    const val RUN_ID = "$testDataManagerOptionsPrefix.runId"
+    const val RERUN_ID = "$testDataManagerOptionsPrefix.rerunId"
+    const val OUTPUT = "$testDataManagerOptionsPrefix.output"
     const val PROJECT_NAME = "$testDataManagerOptionsPrefix.projectName"
+    const val PROJECT_DIR = "$testDataManagerOptionsPrefix.projectDir"
+    const val ROOT_DIR = "$testDataManagerOptionsPrefix.rootDir"
+    const val REPORT_DIR = "$testDataManagerOptionsPrefix.reportDir"
+    const val TEST_CLASSES_DIRS = "$testDataManagerOptionsPrefix.testClassesDirs"
 }

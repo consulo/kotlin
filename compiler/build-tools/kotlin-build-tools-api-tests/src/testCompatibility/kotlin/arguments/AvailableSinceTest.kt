@@ -31,6 +31,9 @@ import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmClasspathSnapshotti
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation.Companion.INCREMENTAL_COMPILATION
 import org.jetbrains.kotlin.buildtools.api.jvm.operations.JvmCompilationOperation.Companion.KOTLINSCRIPT_EXTENSIONS
+import org.jetbrains.kotlin.buildtools.api.klib.KlibSnapshotBasedIncrementalCompilationConfiguration
+import org.jetbrains.kotlin.buildtools.api.klib.KlibSnapshotGranularity
+import org.jetbrains.kotlin.buildtools.api.klib.operations.KlibSnapshottingOperation
 import org.jetbrains.kotlin.buildtools.api.trackers.BuildMetricsCollector
 import org.jetbrains.kotlin.buildtools.api.trackers.CompilerLookupTracker
 import org.jetbrains.kotlin.buildtools.api.wasm.WasmHistoryBasedIncrementalCompilationConfiguration
@@ -38,6 +41,7 @@ import org.jetbrains.kotlin.buildtools.api.wasm.WasmPlatformToolchain.Companion.
 import org.jetbrains.kotlin.buildtools.api.wasm.operations.WasmKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.api.wasm.wasmKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.tests.compilation.BaseCompilationTest
+import org.jetbrains.kotlin.buildtools.tests.compilation.model.isKlibSnapshottingSupported
 import org.jetbrains.kotlin.buildtools.tests.compilation.util.btaClassloader
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -326,6 +330,24 @@ class AvailableSinceTest : BaseCompilationTest() {
     }
 
     @Test
+    fun testJsSnapshotBasedIncrementalCompilationConfiguration() {
+        val toolchains = KotlinToolchains.loadImplementation(btaClassloader)
+        assumeTrue(toolchains.isKlibSnapshottingSupported())
+
+        versions.forEach { version ->
+            overrideVersionMethod.invoke(null, version)
+            with(KotlinToolingVersion(version)) {
+                toolchains.js.jsKlibCompilationOperationBuilder(emptyList(), Path(""))
+                    .snapshotBasedIcConfigurationBuilder(Path(""), SourcesChanges.Unknown, emptyList()).apply {
+                        trySet(KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES.availableSinceVersion) {
+                            this[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES] = true
+                        }
+                    }
+            }
+        }
+    }
+
+    @Test
     fun testWasmKlibCompilationOperation() {
         val toolchains = KotlinToolchains.loadImplementation(btaClassloader)
         assumeTrue(toolchains.hasWasmOptionVersionChecking())
@@ -357,6 +379,24 @@ class AvailableSinceTest : BaseCompilationTest() {
                         }
                         trySet(WasmHistoryBasedIncrementalCompilationConfiguration.HISTORY_FILE_DIR.availableSinceVersion) {
                             this[WasmHistoryBasedIncrementalCompilationConfiguration.HISTORY_FILE_DIR] = null
+                        }
+                    }
+            }
+        }
+    }
+
+    @Test
+    fun testWasmSnapshotBasedIncrementalCompilationConfiguration() {
+        val toolchains = KotlinToolchains.loadImplementation(btaClassloader)
+        assumeTrue(toolchains.isKlibSnapshottingSupported())
+
+        versions.forEach { version ->
+            overrideVersionMethod.invoke(null, version)
+            with(KotlinToolingVersion(version)) {
+                toolchains.wasm.wasmKlibCompilationOperationBuilder(emptyList(), Path(""))
+                    .snapshotBasedIcConfigurationBuilder(Path(""), SourcesChanges.Unknown, emptyList()).apply {
+                        trySet(KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES.availableSinceVersion) {
+                            this[KlibSnapshotBasedIncrementalCompilationConfiguration.ASSURED_NO_DEPENDENCY_SNAPSHOT_CHANGES] = true
                         }
                     }
             }
@@ -404,6 +444,23 @@ class AvailableSinceTest : BaseCompilationTest() {
                     }
                     trySet(JsDtsGenerationOperation.MAIN_MODULE_NAME.availableSinceVersion) {
                         this[JsDtsGenerationOperation.MAIN_MODULE_NAME] = "ir-module-name"
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testKlibSnapshottingOperation() {
+        val toolchains = KotlinToolchains.loadImplementation(btaClassloader)
+        assumeTrue(toolchains.isKlibSnapshottingSupported())
+
+        versions.forEach { version ->
+            overrideVersionMethod.invoke(null, version)
+            with(KotlinToolingVersion(version)) {
+                toolchains.js.jsKlibSnapshottingOperationBuilder(Path("")).apply {
+                    trySet(KlibSnapshottingOperation.GRANULARITY.availableSinceVersion) {
+                        this[KlibSnapshottingOperation.GRANULARITY] = KlibSnapshotGranularity.FILE_LEVEL
                     }
                 }
             }
@@ -601,6 +658,8 @@ class AvailableSinceTest : BaseCompilationTest() {
         "org.jetbrains.kotlin.buildtools.api.jvm.JvmSnapshotBasedIncrementalCompilationConfiguration",
         "org.jetbrains.kotlin.buildtools.api.js.operations.JsDtsGenerationOperation",
         "org.jetbrains.kotlin.buildtools.api.js.operations.JsKlibCompilationOperation",
+        "org.jetbrains.kotlin.buildtools.api.klib.operations.KlibSnapshottingOperation",
+        "org.jetbrains.kotlin.buildtools.api.klib.KlibSnapshotBasedIncrementalCompilationConfiguration",
         "org.jetbrains.kotlin.buildtools.api.js.JsHistoryBasedIncrementalCompilationConfiguration",
         "org.jetbrains.kotlin.buildtools.api.wasm.operations.WasmKlibCompilationOperation",
         "org.jetbrains.kotlin.buildtools.api.wasm.WasmHistoryBasedIncrementalCompilationConfiguration",

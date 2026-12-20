@@ -25,13 +25,6 @@ abstract class GeneralTestArgumentProvider @Inject constructor() : CommandLineAr
     @get:Inject
     protected abstract val providers: ProviderFactory
 
-    @get:InputFile
-    @get:Optional
-    @get:PathSensitive(PathSensitivity.NONE)
-    val excludesFile: Provider<File> = providers.environmentVariable("TEAMCITY_PARALLEL_TESTS_ARTIFACT_PATH")
-        .map { File(it) }
-        .filter { it.exists() }
-
     @get:Internal
     abstract val tempDir: DirectoryProperty
 
@@ -47,7 +40,6 @@ abstract class GeneralTestArgumentProvider @Inject constructor() : CommandLineAr
     abstract val javaMajorVersion: Property<Int>
 
     override fun asArguments(): Iterable<String?> = buildList {
-        excludesFile.orNull?.let { add("-Dteamcity.build.parallelTests.excludesFile=${it.path}") }
         tempDir.orNull?.let { add("-Djava.io.tmpdir=${it.asFile.path}") }
         if (javaMajorVersion.get() < 25) {
             // With many concurrent test threads, an allocation stalled by the GC locker (JNI critical sections,
@@ -214,16 +206,6 @@ internal fun Project.createGeneralTestTask(
                 .let { dir ->
                     testArgumentProvider.tempDir.set(Files.createTempDirectory(File(dir).toPath(), prefix).toFile())
                 }
-
-            // workaround for a Gradle bug: https://github.com/gradle/gradle/issues/37539
-            // the tests won't be skipped by Gradle but will be disabled by TCParallelTestsExecutionCondition
-            // this can be removed after Gradle updated to a version with the fix (likely 9.6.0)
-            val excludesFile = testArgumentProvider.excludesFile
-            if (excludesFile.isPresent) {
-                logger.warn("Removing excludes set by TeamCity")
-                val parallelTestsExcludes = File(excludesFile.get().path).readLines().filter { !it.startsWith("#") }.toSet()
-                filter.excludePatterns.removeAll(parallelTestsExcludes)
-            }
         }
 
         val fs = project.serviceOf<FileSystemOperations>()
@@ -243,6 +225,15 @@ internal fun Project.createGeneralTestTask(
                 val jdkHome = project.getToolchainJdkHomeFor(version).orNull ?: error("Can't find toolchain for $version")
                 environment(version.envName, jdkHome)
             }
+            // A run filtered with `--tests` (e.g., from the IDE) is too short for C2 compilations to pay off,
+            // while they compete with the tests for the CPU: C1 alone runs a single diagnostic test ~20% faster,
+            // and ~500-1000 of them 35-50% faster. `--tests` is applied after configuration, so check it here.
+            doFirst {
+                val test = this as Test
+                if (test.commandLineIncludePatterns.isNotEmpty()) {
+                    test.jvmArgs("-XX:TieredStopAtLevel=1")
+                }
+            }
         }
         body()
     }
@@ -257,9 +248,13 @@ internal fun Project.createGeneralTestTask(
                 description = "Carries Test configuration for test-data-manager"
 
                 testTaskInitializer()
-                // The IDE offers every `Test` task whose `testClassesDirs` cover a test source as a gutter run option.
-                // The test data manager reads only `classpath`, so dropping them hides the carrier from the gutter.
-                testClassesDirs = files()
+
+                // The IDE offers every `Test` task whose `testClassesDirs` cover a test source as a gutter run option, reading them
+                // in its sync: dropping them there hides the carrier from the gutter, while the test data manager reads them in a build
+                if (properties.isInIdeaSync.get()) {
+                    testClassesDirs = files()
+                }
+
                 onlyIf("configuration carrier; tests must not be executed") {
                     false
                 }

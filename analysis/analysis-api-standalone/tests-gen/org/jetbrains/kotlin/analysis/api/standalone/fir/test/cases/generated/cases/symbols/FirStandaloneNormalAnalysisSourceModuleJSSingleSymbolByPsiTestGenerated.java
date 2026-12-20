@@ -93,6 +93,12 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
   }
 
   @Test
+  @TestMetadata("anonymousFunctionWithReceiver.kt")
+  public void testAnonymousFunctionWithReceiver() {
+    run("anonymousFunctionWithReceiver.kt");
+  }
+
+  @Test
   @TestMetadata("catchWithName.kt")
   public void testCatchWithName() {
     run("catchWithName.kt");
@@ -904,18 +910,6 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     }
 
     @Test
-    @TestMetadata("annotatedContextParameterOnClass.kt")
-    public void testAnnotatedContextParameterOnClass() {
-      run("annotatedContextParameterOnClass.kt");
-    }
-
-    @Test
-    @TestMetadata("annotatedContextParameterOnClass2.kt")
-    public void testAnnotatedContextParameterOnClass2() {
-      run("annotatedContextParameterOnClass2.kt");
-    }
-
-    @Test
     @TestMetadata("annotatedContextParameterOnFunction.kt")
     public void testAnnotatedContextParameterOnFunction() {
       run("annotatedContextParameterOnFunction.kt");
@@ -964,18 +958,6 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     }
 
     @Test
-    @TestMetadata("classWithContextParameters.kt")
-    public void testClassWithContextParameters() {
-      run("classWithContextParameters.kt");
-    }
-
-    @Test
-    @TestMetadata("classWithContextReceivers.kt")
-    public void testClassWithContextReceivers() {
-      run("classWithContextReceivers.kt");
-    }
-
-    @Test
     @TestMetadata("contextParameterFromFunctionalType.kt")
     public void testContextParameterFromFunctionalType() {
       run("contextParameterFromFunctionalType.kt");
@@ -1012,9 +994,21 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     }
 
     @Test
+    @TestMetadata("contextParameterWithoutNameOnFunction.kt")
+    public void testContextParameterWithoutNameOnFunction() {
+      run("contextParameterWithoutNameOnFunction.kt");
+    }
+
+    @Test
     @TestMetadata("contextParametersInTypes.kt")
     public void testContextParametersInTypes() {
       run("contextParametersInTypes.kt");
+    }
+
+    @Test
+    @TestMetadata("contextReceiverOnFunction.kt")
+    public void testContextReceiverOnFunction() {
+      run("contextReceiverOnFunction.kt");
     }
 
     @Test
@@ -1045,6 +1039,12 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     @TestMetadata("functionWithContextReceivers.kt")
     public void testFunctionWithContextReceivers() {
       run("functionWithContextReceivers.kt");
+    }
+
+    @Test
+    @TestMetadata("functionWithMixedContextList.kt")
+    public void testFunctionWithMixedContextList() {
+      run("functionWithMixedContextList.kt");
     }
 
     @Test
@@ -1259,6 +1259,12 @@ public class FirStandaloneNormalAnalysisSourceModuleJSSingleSymbolByPsiTestGener
     @TestMetadata("entryInDestructuringDeclarationParameterInLambda.kt")
     public void testEntryInDestructuringDeclarationParameterInLambda() {
       run("entryInDestructuringDeclarationParameterInLambda.kt");
+    }
+
+    @Test
+    @TestMetadata("entryInExpressionCodeFragmentDestructuringDeclaration.kt")
+    public void testEntryInExpressionCodeFragmentDestructuringDeclaration() {
+      run("entryInExpressionCodeFragmentDestructuringDeclaration.kt");
     }
 
     @Test

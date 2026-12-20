@@ -40,6 +40,7 @@ dependencies {
     testFixturesApi(project(":kotlin-preloader"))
     testFixturesApi(project(":daemon-common"))
     testFixturesApi(project(":native:frontend.native"))
+    testFixturesApi(project(":compiler:frontend.common-psi"))
 
     testFixturesImplementation(project(":compiler:config.jvm"))
     testFixturesImplementation(project(":native:native.config"))
@@ -50,6 +51,7 @@ dependencies {
     testFixturesApi(kotlinTest())
     testFixturesApi(project(":kotlin-scripting-compiler-impl"))
     testFixturesApi(testFixtures(project(":compiler:test-infrastructure-utils")))
+    testFixturesApi(testFixtures(project(":compiler:test-infrastructure-utils.common")))
     testFixturesApi(commonDependency("com.android.tools:r8"))
     testFixturesCompileOnly(commonDependency("org.jetbrains.kotlin:kotlin-reflect")) { isTransitive = false }
     testFixturesCompileOnly(toolsJarApi())

@@ -11,7 +11,8 @@ import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.analysis.checkers.getModifierList
+import org.jetbrains.kotlin.fir.analysis.checkers.extractModifierList
+import org.jetbrains.kotlin.fir.analysis.checkers.tokenName
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.impl.FirPrimaryConstructor
@@ -20,7 +21,10 @@ import org.jetbrains.kotlin.fir.declarations.utils.nameOrSpecialName
 import org.jetbrains.kotlin.fir.isEnabled
 import org.jetbrains.kotlin.fir.symbols.impl.FirLocalPropertySymbol
 import org.jetbrains.kotlin.fir.syntax.withSyntax
-import org.jetbrains.kotlin.resolve.allowedInContextParameters
+import org.jetbrains.kotlin.name.SpecialNames
+import org.jetbrains.kotlin.resolve.KotlinModifierHelpers.allowedInContextParameters
+import org.jetbrains.kotlin.syntax.KotlinSyntaxTokenIds
+import org.jetbrains.kotlin.syntax.getChild
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
 object FirContextParametersDeclarationChecker : FirBasicDeclarationChecker(MppCheckerKind.Platform) {
@@ -55,7 +59,6 @@ object FirContextParametersDeclarationChecker : FirBasicDeclarationChecker(MppCh
             is FirProperty if declaration.symbol is FirLocalPropertySymbol -> "Context parameters on local properties are unsupported.".takeIf { contextParametersEnabled }
             // Stuff that is unsupported with context parameters
             is FirConstructor -> "Context parameters on constructors are unsupported.".takeIf { contextParametersEnabled }
-            is FirClass -> "Context parameters on classes are unsupported.".takeIf { contextParametersEnabled }
             is FirCallableDeclaration if declaration.isDelegationOperator() -> "Context parameters on delegation operators are unsupported.".takeIf { contextParametersEnabled }
             is FirProperty if declaration.delegate != null -> "Context parameters on delegated properties are unsupported.".takeIf { contextParametersEnabled }
             // Only valid positions
@@ -72,7 +75,7 @@ object FirContextParametersDeclarationChecker : FirBasicDeclarationChecker(MppCh
             )
         }
 
-        val contextParameters = declaration.getContextParameters()
+        val contextParameters = (declaration as? FirCallableDeclaration)?.contextParameters.orEmpty()
         if (contextParameters.isEmpty()) return
 
         if (!contextReceiversEnabled && !contextParametersEnabled) {
@@ -84,15 +87,24 @@ object FirContextParametersDeclarationChecker : FirBasicDeclarationChecker(MppCh
             return
         }
 
-        if (contextParametersEnabled) {
+        // Functions and properties need names for their context parameters even with context parameters disabled, as non-local ones
+        // write them to the metadata, unlike constructors
+        if (contextParametersEnabled || declaration is FirNamedFunction || declaration is FirProperty) {
             for (parameter in contextParameters) {
-                if (parameter.isLegacyContextReceiver()) {
+                // The parser reports a missing name before a colon, as in `context(: String)`
+                if (parameter.name == SpecialNames.NO_NAME_PROVIDED &&
+                    withSyntax { parameter.source?.getChild(KotlinSyntaxTokenIds.COLON, depth = 1) } == null
+                ) {
                     reporter.reportOn(parameter.source, FirErrors.CONTEXT_PARAMETER_WITHOUT_NAME)
                 }
+            }
+        }
 
-                parameter.source?.getModifierList()?.modifiers?.forEach { modifier ->
-                    if (modifier.token !in allowedInContextParameters) {
-                        reporter.reportOn(modifier.source, FirErrors.WRONG_MODIFIER_TARGET, modifier.token, "context parameter")
+        if (contextParametersEnabled) {
+            for (parameter in contextParameters) {
+                parameter.source?.extractModifierList()?.modifiers?.forEach { modifier ->
+                    if (modifier.tokenId !in allowedInContextParameters) {
+                        reporter.reportOn(modifier.source, FirErrors.WRONG_MODIFIER_TARGET, modifier.tokenName, "context parameter")
                     }
                 }
 
@@ -103,13 +115,5 @@ object FirContextParametersDeclarationChecker : FirBasicDeclarationChecker(MppCh
 
     private fun FirCallableDeclaration.isDelegationOperator(): Boolean {
         return this.isOperator && this.nameOrSpecialName in OperatorNameConventions.DELEGATED_PROPERTY_OPERATORS
-    }
-
-    private fun FirDeclaration.getContextParameters(): List<FirValueParameter> {
-        return when (this) {
-            is FirCallableDeclaration -> contextParameters
-            is FirRegularClass -> contextParameters
-            else -> emptyList()
-        }
     }
 }

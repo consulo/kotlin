@@ -7,6 +7,8 @@ plugins {
 
 dependencies {
     api(project(":compiler:config"))
+    api(project(":core:language.syntax"))
+
     api(project(":core:deserialization.common"))
     api(project(":compiler:plugin-api"))
     compileOnly(intellijCore())
@@ -20,3 +22,9 @@ sourceSets {
 
 
 generatedConfigurationKeys("FrontendConfigurationKeys")
+
+generatedSourcesTask(
+    taskName = "generateFeatureToFlagMap",
+    generatorProject = ":compiler:frontend.common:feature-to-flag-map-generator",
+    generatorMainClass = "org.jetbrains.kotlin.diagnostics.rendering.generator.FeatureToFlagMapGeneratorKt",
+)

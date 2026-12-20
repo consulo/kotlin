@@ -119,75 +119,75 @@ public abstract interface I {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class Narrow extends java.lang.Record {
-    private final byte b = 0;
-    private final short s = 0;
-    private final char c = '\u0000';
-    @org.jetbrains.annotations.NotNull()
-    private final java.lang.String name = null;
 
     public Narrow(byte b, short s, char c, @org.jetbrains.annotations.NotNull()
     java.lang.String name) {
     }
 
     public final byte b() {
-        return 0;
+        throw null;
     }
+    private final byte b = 0;
 
     public final short s() {
-        return 0;
+        throw null;
     }
+    private final short s = 0;
 
     public final char c() {
-        return '\u0000';
+        throw null;
     }
+    private final char c = '\u0000';
 
     @org.jetbrains.annotations.NotNull()
     public final java.lang.String name() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.lang.String name = null;
 
     public Narrow(@org.jetbrains.annotations.NotNull()
     java.lang.String name) {
     }
 
     public final byte component1() {
-        return 0;
+        throw null;
     }
 
     public final short component2() {
-        return 0;
+        throw null;
     }
 
     public final char component3() {
-        return '\u0000';
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.lang.String component4() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final Narrow copy(byte b, short s, char c, @org.jetbrains.annotations.NotNull()
     java.lang.String name) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -247,8 +247,6 @@ public final class Plain {
     @kotlin.Metadata()
     @kotlin.jvm.JvmRecord()
     public static final class NestedRecord extends java.lang.Record {
-        @org.jetbrains.annotations.NotNull()
-        private final java.lang.String s = null;
 
         public NestedRecord(@org.jetbrains.annotations.NotNull()
         java.lang.String s) {
@@ -256,35 +254,37 @@ public final class Plain {
 
         @org.jetbrains.annotations.NotNull()
         public final java.lang.String s() {
-            return null;
+            throw null;
         }
+        @org.jetbrains.annotations.NotNull()
+        private final java.lang.String s = null;
 
         @org.jetbrains.annotations.NotNull()
         public final java.lang.String component1() {
-            return null;
+            throw null;
         }
 
         @org.jetbrains.annotations.NotNull()
         public final Plain.NestedRecord copy(@org.jetbrains.annotations.NotNull()
         java.lang.String s) {
-            return null;
+            throw null;
         }
 
         @java.lang.Override()
         public boolean equals(@org.jetbrains.annotations.Nullable()
         java.lang.Object other) {
-            return false;
+            throw null;
         }
 
         @java.lang.Override()
         public int hashCode() {
-            return 0;
+            throw null;
         }
 
         @java.lang.Override()
         @org.jetbrains.annotations.NotNull()
         public java.lang.String toString() {
-            return null;
+            throw null;
         }
     }
 }
@@ -337,47 +337,47 @@ public final class Plain {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class PrivateComponent extends java.lang.Record {
-    private final int x = 0;
-    private final int y = 0;
 
     public PrivateComponent(int x, int y) {
     }
+    private final int x = 0;
 
     public final int y() {
-        return 0;
+        throw null;
     }
+    private final int y = 0;
 
     public PrivateComponent() {
     }
 
     private final int component1() {
-        return 0;
+        throw null;
     }
 
     public final int component2() {
-        return 0;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final PrivateComponent copy(int x, int y) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -419,39 +419,39 @@ public final class PrivateComponent extends java.lang.Record {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class PrivateConstructor extends java.lang.Record {
-    private final int i = 0;
 
     private PrivateConstructor(int i) {
     }
 
     public final int i() {
-        return 0;
+        throw null;
     }
+    private final int i = 0;
 
     public final int component1() {
-        return 0;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final PrivateConstructor copy(int i) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -511,58 +511,58 @@ public final class PrivateConstructor extends java.lang.Record {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class R<T extends java.lang.Object> extends java.lang.Record implements I {
-    private final int x = 0;
-    private final T y = null;
 
     public R(@A()
     int x, T y) {
     }
 
     public final int x() {
-        return 0;
+        throw null;
     }
+    private final int x = 0;
 
     public final T y() {
-        return null;
+        throw null;
     }
+    private final T y = null;
 
     public R(T y) {
     }
 
     @java.lang.Override()
     public int foo() {
-        return 0;
+        throw null;
     }
 
     public final int component1() {
-        return 0;
+        throw null;
     }
 
     public final T component2() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final R<T> copy(@A()
     int x, T y) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 
     @A()
@@ -609,39 +609,39 @@ public final class R<T extends java.lang.Object> extends java.lang.Record implem
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class RecordNamed extends java.lang.Record {
-    private final int record = 0;
 
     public RecordNamed(int record) {
     }
 
     public final int record() {
-        return 0;
+        throw null;
     }
+    private final int record = 0;
 
     public final int component1() {
-        return 0;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final RecordNamed copy(int record) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -688,29 +688,29 @@ public final class SpaceNamed extends java.lang.Record {
     }
 
     public final int component1() {
-        return 0;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final SpaceNamed copy(int p0_359974038) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -758,7 +758,6 @@ public final class SpaceNamed extends java.lang.Record {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class Throwing extends java.lang.Record {
-    private final int i = 0;
 
     @kotlin.jvm.Throws(exceptionClasses = {java.io.IOException.class})
     public Throwing(int i) throws java.io.IOException {
@@ -766,8 +765,9 @@ public final class Throwing extends java.lang.Record {
 
     @kotlin.jvm.Throws(exceptionClasses = {java.io.IOException.class})
     public final int i() throws java.io.IOException {
-        return 0;
+        throw null;
     }
+    private final int i = 0;
 
     @kotlin.jvm.Throws(exceptionClasses = {java.io.IOException.class})
     public Throwing() throws java.io.IOException {
@@ -775,129 +775,33 @@ public final class Throwing extends java.lang.Record {
 
     @kotlin.jvm.Throws(exceptionClasses = {java.io.IOException.class})
     public final int i(int x) throws java.io.IOException {
-        return 0;
+        throw null;
     }
 
     public final int component1() {
-        return 0;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final Throwing copy(int i) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
-    }
-}
-
-////////////////////
-
-
-/**
- * public final data class Varargs : java/lang/Record {
- *
- *   // signature: <init>(I[Ljava/lang/String;)V
- *   public constructor(i: kotlin/Int, vararg xs: kotlin/String (* kotlin/Array<out kotlin/String> *))
- *
- *   // signature: component1()I
- *   public final (* synthesized *) operator fun component1(): kotlin/Int
- *
- *   // signature: component2()Ljava/lang/String;
- *   public final (* synthesized *) operator fun component2(): kotlin/String
- *
- *   // signature: copy(I[Ljava/lang/String;)LVarargs;
- *   public final (* synthesized *) fun copy(i: kotlin/Int (* = ... *), vararg xs: kotlin/String (* kotlin/Array<out kotlin/String> *) (* = ... *)): Varargs
- *
- *   // signature: equals(Ljava/lang/Object;)Z
- *   // must-use return value
- *   public open (* synthesized *) operator fun equals(other: kotlin/Any?): kotlin/Boolean
- *
- *   // signature: hashCode()I
- *   // must-use return value
- *   public open (* synthesized *) fun hashCode(): kotlin/Int
- *
- *   // signature: toString()Ljava/lang/String;
- *   // must-use return value
- *   public open (* synthesized *) fun toString(): kotlin/String
- *
- *   // field: i:I
- *   // getter: i()I
- *   public final val i: kotlin/Int
- *     public final get
- *
- *   // field: xs:[Ljava/lang/String;
- *   // getter: xs()[Ljava/lang/String;
- *   public final val xs: kotlin/Array<out kotlin/String>
- *     public final get
- *
- *   // module name: main
- * }
- */
-@kotlin.Metadata()
-@kotlin.jvm.JvmRecord()
-public final class Varargs extends java.lang.Record {
-    private final int i = 0;
-    @org.jetbrains.annotations.NotNull()
-    private final java.lang.String[] xs = null;
-
-    public Varargs(int i, @org.jetbrains.annotations.NotNull()
-    java.lang.String... xs) {
-    }
-
-    public final int i() {
-        return 0;
-    }
-
-    @org.jetbrains.annotations.NotNull()
-    public final java.lang.String[] xs() {
-        return null;
-    }
-
-    public final int component1() {
-        return 0;
-    }
-
-    @org.jetbrains.annotations.NotNull()
-    public final java.lang.String component2() {
-        return null;
-    }
-
-    @org.jetbrains.annotations.NotNull()
-    public final Varargs copy(int i, @org.jetbrains.annotations.NotNull()
-    java.lang.String... xs) {
-        return null;
-    }
-
-    @java.lang.Override()
-    public boolean equals(@org.jetbrains.annotations.Nullable()
-    java.lang.Object other) {
-        return false;
-    }
-
-    @java.lang.Override()
-    public int hashCode() {
-        return 0;
-    }
-
-    @java.lang.Override()
-    @org.jetbrains.annotations.NotNull()
-    public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -950,10 +854,6 @@ public final class Varargs extends java.lang.Record {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class Variance extends java.lang.Record {
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.List<java.lang.Number> numbers = null;
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.List<java.lang.String> strings = null;
 
     public Variance(@org.jetbrains.annotations.NotNull()
     java.util.List<? extends java.lang.Number> numbers, @org.jetbrains.annotations.NotNull()
@@ -962,49 +862,53 @@ public final class Variance extends java.lang.Record {
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.Number> numbers() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.List<java.lang.Number> numbers = null;
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.String> strings() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.List<java.lang.String> strings = null;
 
     public Variance() {
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.Number> component1() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.String> component2() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final Variance copy(@org.jetbrains.annotations.NotNull()
     java.util.List<? extends java.lang.Number> numbers, @org.jetbrains.annotations.NotNull()
     java.util.List<java.lang.String> strings) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -1065,12 +969,6 @@ public final class Variance extends java.lang.Record {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class Wildcards extends java.lang.Record {
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.List<? extends java.lang.Number> wild = null;
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.List<java.lang.Number> suppressed = null;
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.Map<java.lang.String, java.util.List<java.lang.Number>> nested = null;
 
     public Wildcards(@org.jetbrains.annotations.NotNull()
     java.util.List<? extends java.lang.Number> wild, @org.jetbrains.annotations.NotNull()
@@ -1080,35 +978,41 @@ public final class Wildcards extends java.lang.Record {
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<? extends java.lang.Number> wild() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.List<? extends java.lang.Number> wild = null;
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.Number> suppressed() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.List<java.lang.Number> suppressed = null;
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.Map<java.lang.String, java.util.List<java.lang.Number>> nested() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.Map<java.lang.String, java.util.List<java.lang.Number>> nested = null;
 
     public Wildcards() {
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<? extends java.lang.Number> component1() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.Number> component2() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.Map<java.lang.String, java.util.List<java.lang.Number>> component3() {
-        return null;
+        throw null;
     }
 
     @org.jetbrains.annotations.NotNull()
@@ -1116,24 +1020,24 @@ public final class Wildcards extends java.lang.Record {
     java.util.List<? extends java.lang.Number> wild, @org.jetbrains.annotations.NotNull()
     java.util.List<java.lang.Number> suppressed, @org.jetbrains.annotations.NotNull()
     java.util.Map<java.lang.String, ? extends java.util.List<? extends java.lang.Number>> nested) {
-        return null;
+        throw null;
     }
 
     @java.lang.Override()
     public boolean equals(@org.jetbrains.annotations.Nullable()
     java.lang.Object other) {
-        return false;
+        throw null;
     }
 
     @java.lang.Override()
     public int hashCode() {
-        return 0;
+        throw null;
     }
 
     @java.lang.Override()
     @org.jetbrains.annotations.NotNull()
     public java.lang.String toString() {
-        return null;
+        throw null;
     }
 }
 
@@ -1200,16 +1104,6 @@ public final class Wildcards extends java.lang.Record {
 @kotlin.Metadata()
 @kotlin.jvm.JvmRecord()
 public final class WithCompanion extends java.lang.Record {
-    @F()
-    @org.jetbrains.annotations.Nullable()
-    private final java.lang.String s = null;
-    @org.jetbrains.annotations.NotNull()
-    private final java.util.List<java.lang.String> list = null;
-    @org.jetbrains.annotations.NotNull()
-    private final int[] array = null;
-    public static final int C = 1;
-    @org.jetbrains.annotations.NotNull()
-    public static final WithCompanion.Companion Companion = null;
 
     public WithCompanion(@org.jetbrains.annotations.Nullable()
     java.lang.String s, @org.jetbrains.annotations.NotNull()
@@ -1219,104 +1113,25 @@ public final class WithCompanion extends java.lang.Record {
 
     @org.jetbrains.annotations.Nullable()
     public final java.lang.String s() {
-        return null;
+        throw null;
     }
+    @F()
+    @org.jetbrains.annotations.Nullable()
+    private final java.lang.String s = null;
 
     @org.jetbrains.annotations.NotNull()
     public final java.util.List<java.lang.String> list() {
-        return null;
+        throw null;
     }
+    @org.jetbrains.annotations.NotNull()
+    private final java.util.List<java.lang.String> list = null;
 
     @org.jetbrains.annotations.NotNull()
     public final int[] array() {
-        return null;
+        throw null;
     }
-
-    @org.jetbrains.annotations.Nullable()
-    public final java.lang.String component1() {
-        return null;
-    }
-
     @org.jetbrains.annotations.NotNull()
-    public final java.util.List<java.lang.String> component2() {
-        return null;
-    }
-
-    @org.jetbrains.annotations.NotNull()
-    public final int[] component3() {
-        return null;
-    }
-
-    @org.jetbrains.annotations.NotNull()
-    public final WithCompanion copy(@org.jetbrains.annotations.Nullable()
-    java.lang.String s, @org.jetbrains.annotations.NotNull()
-    java.util.List<java.lang.String> list, @org.jetbrains.annotations.NotNull()
-    int[] array) {
-        return null;
-    }
-
-    @java.lang.Override()
-    public boolean equals(@org.jetbrains.annotations.Nullable()
-    java.lang.Object other) {
-        return false;
-    }
-
-    @java.lang.Override()
-    public int hashCode() {
-        return 0;
-    }
-
-    @java.lang.Override()
-    @org.jetbrains.annotations.NotNull()
-    public java.lang.String toString() {
-        return null;
-    }
-
-    /**
-     * public final companion object WithCompanion.Companion : kotlin/Any {
-     *
-     *   // signature: <init>()V
-     *   private constructor()
-     *
-     *   // field: C:I
-     *   public final const val C: kotlin/Int (* = ... *)
-     *     public final get
-     *
-     *   // module name: main
-     * }
-     */
-    @kotlin.Metadata()
-    public static final class Companion {
-
-        private Companion() {
-            super();
-        }
-    }
-
-    /**
-     * public final inner class WithCompanion.Inner : kotlin/Any {
-     *
-     *   // signature: <init>(LWithCompanion;)V
-     *   public constructor()
-     *
-     *   // signature: s()Ljava/lang/String;
-     *   public final fun s(): kotlin/String?
-     *
-     *   // module name: main
-     * }
-     */
-    @kotlin.Metadata()
-    public final class Inner {
-
-        public Inner() {
-            super();
-        }
-
-        @org.jetbrains.annotations.Nullable()
-        public final java.lang.String s() {
-            return null;
-        }
-    }
+    private final int[] array = null;
 
     /**
      * public final data class WithCompanion.Nested : java/lang/Record {
@@ -1353,39 +1168,128 @@ public final class WithCompanion extends java.lang.Record {
     @kotlin.Metadata()
     @kotlin.jvm.JvmRecord()
     public static final class Nested extends java.lang.Record {
-        private final long i = 0L;
 
         public Nested(long i) {
         }
 
         public final long i() {
-            return 0L;
+            throw null;
         }
+        private final long i = 0L;
 
         public final long component1() {
-            return 0L;
+            throw null;
         }
 
         @org.jetbrains.annotations.NotNull()
         public final WithCompanion.Nested copy(long i) {
-            return null;
+            throw null;
         }
 
         @java.lang.Override()
         public boolean equals(@org.jetbrains.annotations.Nullable()
         java.lang.Object other) {
-            return false;
+            throw null;
         }
 
         @java.lang.Override()
         public int hashCode() {
-            return 0;
+            throw null;
         }
 
         @java.lang.Override()
         @org.jetbrains.annotations.NotNull()
         public java.lang.String toString() {
-            return null;
+            throw null;
         }
+    }
+
+    /**
+     * public final inner class WithCompanion.Inner : kotlin/Any {
+     *
+     *   // signature: <init>(LWithCompanion;)V
+     *   public constructor()
+     *
+     *   // signature: s()Ljava/lang/String;
+     *   public final fun s(): kotlin/String?
+     *
+     *   // module name: main
+     * }
+     */
+    @kotlin.Metadata()
+    public final class Inner {
+
+        public Inner() {
+            super();
+        }
+
+        @org.jetbrains.annotations.Nullable()
+        public final java.lang.String s() {
+            throw null;
+        }
+    }
+
+    /**
+     * public final companion object WithCompanion.Companion : kotlin/Any {
+     *
+     *   // signature: <init>()V
+     *   private constructor()
+     *
+     *   // field: C:I
+     *   public final const val C: kotlin/Int (* = ... *)
+     *     public final get
+     *
+     *   // module name: main
+     * }
+     */
+    @kotlin.Metadata()
+    public static final class Companion {
+
+        private Companion() {
+            super();
+        }
+    }
+    public static final int C = 1;
+    @org.jetbrains.annotations.NotNull()
+    public static final WithCompanion.Companion Companion = null;
+
+    @org.jetbrains.annotations.Nullable()
+    public final java.lang.String component1() {
+        throw null;
+    }
+
+    @org.jetbrains.annotations.NotNull()
+    public final java.util.List<java.lang.String> component2() {
+        throw null;
+    }
+
+    @org.jetbrains.annotations.NotNull()
+    public final int[] component3() {
+        throw null;
+    }
+
+    @org.jetbrains.annotations.NotNull()
+    public final WithCompanion copy(@org.jetbrains.annotations.Nullable()
+    java.lang.String s, @org.jetbrains.annotations.NotNull()
+    java.util.List<java.lang.String> list, @org.jetbrains.annotations.NotNull()
+    int[] array) {
+        throw null;
+    }
+
+    @java.lang.Override()
+    public boolean equals(@org.jetbrains.annotations.Nullable()
+    java.lang.Object other) {
+        throw null;
+    }
+
+    @java.lang.Override()
+    public int hashCode() {
+        throw null;
+    }
+
+    @java.lang.Override()
+    @org.jetbrains.annotations.NotNull()
+    public java.lang.String toString() {
+        throw null;
     }
 }

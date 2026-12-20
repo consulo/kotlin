@@ -29,14 +29,14 @@ dependencies {
     compileOnly(project(":kotlin-scripting-dependencies-maven"))
     runtimeOnly(project(":kotlin-scripting-compiler-embeddable"))
     runtimeOnly(kotlinStdlib())
-    runtimeOnly(commonDependency("org.jetbrains.kotlin:kotlin-reflect")) { isTransitive = false }
+    runtimeOnly(project(":kotlin-reflect"))
     embedded(project(":kotlin-scripting-common")) { isTransitive = false }
     embedded(project(":kotlin-scripting-jvm")) { isTransitive = false }
     embedded(project(":kotlin-scripting-jvm-host-unshaded")) { isTransitive = false }
     embedded(project(":kotlin-scripting-dependencies")) { isTransitive = false }
     embedded(project(":kotlin-scripting-dependencies-maven-all")) { isTransitive = false }
-    embedded("org.slf4j:slf4j-api:1.7.36")
-    embedded("org.slf4j:slf4j-simple:1.7.36")
+    embedded("org.slf4j:slf4j-api:2.0.17")
+    embedded("org.slf4j:slf4j-simple:2.0.17")
     embedded(commonDependency("org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm")) {
         isTransitive = false
         attributes {
@@ -45,7 +45,7 @@ dependencies {
     }
 
     proguardLibraryJars(kotlinStdlib())
-    proguardLibraryJars(commonDependency("org.jetbrains.kotlin:kotlin-reflect")) { isTransitive = false }
+    proguardLibraryJars(project(":kotlin-reflect"))
     proguardLibraryJars(project(":kotlin-compiler"))
     proguardLibraryJars(project(":kotlin-script-runtime")) // legacy compat API referenced from embedded kotlin-scripting-jvm
 

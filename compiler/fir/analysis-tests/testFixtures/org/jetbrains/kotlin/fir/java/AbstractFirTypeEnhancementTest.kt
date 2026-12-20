@@ -8,7 +8,6 @@ package org.jetbrains.kotlin.fir.java
 import com.intellij.lang.java.JavaLanguage
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtilRt
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiFileFactory
@@ -17,7 +16,8 @@ import com.intellij.psi.impl.PsiFileFactoryImpl
 import com.intellij.testFramework.LightVirtualFile
 import org.jetbrains.kotlin.CoreEnvironmentDeprecation
 import org.jetbrains.kotlin.ObsoleteTestInfrastructure
-import org.jetbrains.kotlin.cli.jvm.compiler.*
+import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
+import org.jetbrains.kotlin.cli.jvm.compiler.toVfsBasedProjectEnvironment
 import org.jetbrains.kotlin.codegen.forTestCompile.ForTestCompileRuntime
 import org.jetbrains.kotlin.codegen.forTestCompile.JavaForeignAnnotationType
 import org.jetbrains.kotlin.fir.FirTestSessionFactoryHelper
@@ -33,6 +33,7 @@ import org.jetbrains.kotlin.test.*
 import org.jetbrains.kotlin.test.KotlinTestUtils.newConfiguration
 import org.jetbrains.kotlin.test.testFramework.runWithDisposable
 import org.jetbrains.kotlin.test.util.KtTestUtil.getAnnotationsJar
+import org.jetbrains.kotlin.utils.FileUtilKt
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.TestInfo
@@ -58,16 +59,15 @@ abstract class AbstractFirTypeEnhancementTest {
 
     @AfterEach
     fun tearDown() {
-        FileUtil.delete(javaFilesDir)
+        FileUtilKt.delete(javaFilesDir)
         this::environment.javaField!![this] = null
     }
 
     private fun createJarWithForeignAnnotations(): List<File> {
-        val jsr305Jar =
-            MockLibraryUtilExt.compileJavaFilesLibraryToJar(JavaForeignAnnotationType.Jsr305.path, "jsr305")
+        val jsr305Jar = MockLibraryUtil.compileJavaFilesLibraryToJar(JavaForeignAnnotationType.Jsr305.path, "jsr305")
 
         return listOf(
-            MockLibraryUtilExt.compileJavaFilesLibraryToJar(
+            MockLibraryUtil.compileJavaFilesLibraryToJar(
                 JavaForeignAnnotationType.Annotations.path, "foreign-annotations",
                 extraClasspath = listOf(jsr305Jar.absolutePath),
             ),
@@ -85,12 +85,11 @@ abstract class AbstractFirTypeEnhancementTest {
         }
 
         @OptIn(CoreEnvironmentDeprecation::class)
-        return KotlinCoreEnvironment.createForTests(
+        return KotlinCoreEnvironment.create(
             testRootDisposable,
             newConfiguration(
                 ConfigurationKind.JDK_NO_RUNTIME, TestJdkKind.FULL_JDK, classpath, listOf(javaFilesDir)
-            ),
-            EnvironmentConfigFiles.JVM_CONFIG_FILES
+            )
         )
     }
 
@@ -103,7 +102,7 @@ abstract class AbstractFirTypeEnhancementTest {
 
         try {
             val srcFiles = TestFiles.createTestFiles(
-                javaFile.name, FileUtil.loadFile(javaFile, true),
+                javaFile.name, FileUtilKt.loadFile(javaFile, true),
                 object : TestFiles.TestFileFactoryNoModules<File>() {
                     override fun create(fileName: String, text: String, directives: Directives): File {
                         var currentDir = javaFilesDir
@@ -120,7 +119,7 @@ abstract class AbstractFirTypeEnhancementTest {
                         }
                         val targetFile = File(currentDir, fileName)
                         try {
-                            FileUtil.writeToFile(targetFile, text)
+                            FileUtilKt.writeToFile(targetFile, text)
                         } catch (e: IOException) {
                             throw AssertionError(e)
                         }

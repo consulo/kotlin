@@ -54,6 +54,10 @@ and the revision in `origin/master` it is branched from.
 If you need to define a different base branch, pass `--base $branch`.
 `--base HEAD~5` also works, to review the last five commits.
 
+To review with a non-default model or effort level, set the `kotlin.autoCodeReview.model` and/or
+`kotlin.autoCodeReview.effort` Gradle properties, in `local.properties` in the repository root
+or in `~/.gradle/gradle.properties`, or pass them to a single run with `-P`.
+
 Upon completion, the tool generates a Markdown-formatted report and prints a link to it.
 The report includes rule violations (if any) and some meta-information.
 
@@ -63,12 +67,15 @@ all the links to code and code rules are clickable and open the destinations in 
 
 ## Run for a GitHub PR
 
-JetBrains employees can run the tool for a GitHub pull request
-by posting a comment with the text `/review` in the pull request.
-At the moment this is only supported for pull requests authored by JetBrains employees.
+When a member of the [JetBrains organization on GitHub](https://github.com/JetBrains) creates a new PR to the
+[JetBrains/kotlin repository](https://github.com/JetBrains/kotlin), the tool runs once automatically for that PR.
+If it discovers any rule violations, it posts a comment with the findings.
+If no violations are found, nothing is posted to the PR to avoid unsolicited noise.
 
+A subsequent tool run for such a PR can be requested manually. To do so, an organization member can
+post a comment with the text `/review` in the pull request.
 If the requirements are met and the review is started, the comment gets a 🚀 reaction,
-and the response is posted to the PR after the review is finished.
+and the response is posted to the PR after the review is finished, even if no rule violations are found.
 
 > [!NOTE]
 > The review might take 15 minutes or more.
@@ -78,7 +85,7 @@ and the response is posted to the PR after the review is finished.
 
 ## Run on CI
 
-JetBrains employees can also run the tool on the CI.
+JetBrains employees can run the tool on the CI.
 
 1. Go to [the build configuration](https://kotlinlang.teamcity.com/buildConfiguration/Kotlin_KotlinCloud_Dev_AutoCodeReview).
 2. Select the branch to review in the "Branch" area.

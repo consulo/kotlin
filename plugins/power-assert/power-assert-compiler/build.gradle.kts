@@ -1,5 +1,7 @@
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinUsages
+import org.jetbrains.kotlin.testFederation.Domain.Jvm
+import org.jetbrains.kotlin.testFederation.testFederation
 
 description = "Kotlin Power-Assert Compiler Plugin"
 
@@ -9,6 +11,7 @@ plugins {
     kotlin("jvm")
     id("java-test-fixtures")
     id("test-inputs-check")
+    id("test-data-manager")
 }
 
 val junit5Classpath = configurations.create("junit5Classpath")
@@ -69,6 +72,10 @@ javadocJar()
 
 projectTests {
     testTask {
+        testFederation {
+            contractTestsFor(Jvm)
+        }
+
         addClasspathProperty(junit5Classpath, "junit5.classpath")
         addClasspathProperty(powerAssertJvmRuntimeClasspath, "powerAssertRuntime.jvm.classpath")
         addClasspathProperty(powerAssertJsRuntimeClasspath, "powerAssertRuntime.js.classpath")

@@ -131,10 +131,7 @@ class KaptStubJTreeConverter(
         packageName: String,
         clazz: ClassNode,
     ): KaptStub? {
-        val classDeclaration = convertClass(clazz, lineMappings, packageName)?.second ?: return null
-
-        val firFile = findFirFile(declaration)
-        val imports = convertImports(firFile, classDeclaration.simpleName.toString())
+        val [_, classDeclaration, imports] = convertClassWithImports(clazz, lineMappings, packageName, declaration) ?: return null
 
         val classes = JavacList.of<JCTree>(classDeclaration)
 
@@ -148,8 +145,10 @@ class KaptStubJTreeConverter(
         return JTreeKaptStub(topLevel, lineMappings.serialize())
     }
 
-    override fun makeTypeApply(type: JCExpression, typeArguments: List<JCExpression>): JCExpression =
-        treeMaker.TypeApply(type, JavacList.from(typeArguments))
+    override fun makeTypeApply(type: JCExpression, typeArguments: List<JCExpression>): JCExpression {
+        if (typeArguments.isEmpty()) return type
+        return treeMaker.TypeApply(type, JavacList.from(typeArguments))
+    }
 
     override fun makeField(
         field: FieldNode,
@@ -165,10 +164,7 @@ class KaptStubJTreeConverter(
         name: String,
         type: JCExpression,
         modifiers: JCModifiers,
-        isVararg: Boolean,
-    ): JCVariableDecl {
-        return treeMaker.VarDef(modifiers, treeMaker.name(name), type, null)
-    }
+    ): JCVariableDecl = treeMaker.VarDef(modifiers, treeMaker.name(name), type, null)
 
     override fun makeEnumValueInitializer(
         name: String,
@@ -192,10 +188,8 @@ class KaptStubJTreeConverter(
         genericType: SignatureParser.ClassGenericSignature<JCExpression, JCTypeParameter>,
         superTypes: ClassSupertypes<JCExpression>,
         enumValues: List<JCVariableDecl>,
-        sortedConvertedFields: List<JCVariableDecl>,
-        sortedConvertedMethods: List<JCMethodDecl>,
-        nestedClasses: List<JCClassDecl>,
-        recordComponents: List<JCVariableDecl>?,
+        members: List<ClassMember<JCTree>>,
+        recordComponents: List<JCVariableDecl>?
     ): JCClassDecl {
         return treeMaker.ClassDef(
             modifiers,
@@ -203,10 +197,7 @@ class KaptStubJTreeConverter(
             JavacList.from(genericType.typeParameters),
             superTypes.superClass,
             JavacList.from(superTypes.interfaces),
-            JavacList.from<JCTree>(enumValues) +
-                    JavacList.from(sortedConvertedFields) +
-                    JavacList.from(sortedConvertedMethods) +
-                    JavacList.from(nestedClasses)
+            JavacList.from<JCTree>(enumValues) + JavacList.from(members.map { it.element }),
         ).keepKdocCommentsIfNecessary(clazz)
     }
 
@@ -242,8 +233,8 @@ class KaptStubJTreeConverter(
     override fun makeModifiers(kind: ElementKind, isEnumField: Boolean, flags: Long, annotations: List<JCAnnotation>): JCModifiers =
         treeMaker.Modifiers(flags, JavacList.from(annotations))
 
-    override fun makeTypeParameter(name: String, allBounds: List<JCExpression>): JCTypeParameter =
-        treeMaker.TypeParameter(treeMaker.name(name), JavacList.from(allBounds))
+    override fun makeTypeParameter(name: String, allBounds: List<JCExpression>, annotations: List<JCAnnotation>): JCTypeParameter =
+        treeMaker.TypeParameter(treeMaker.name(name), JavacList.from(allBounds), JavacList.from(annotations))
 
     override fun makeUnboundWildcard(): JCExpression =
         treeMaker.Wildcard(treeMaker.TypeBoundKind(BoundKind.UNBOUND), null)
@@ -256,14 +247,14 @@ class KaptStubJTreeConverter(
     }
 
     override fun makeArrayType(
-        baseType: JCExpression,
-        arrayDimensions: Int,
+        elementType: JCExpression,
+        arrayDimensions: List<List<JCAnnotation>>,
+        isVararg: Boolean,
     ): JCExpression {
-        var resultExpression = baseType
-        var count = arrayDimensions
-        while (count > 0) {
-            resultExpression = treeMaker.TypeArray(resultExpression)
-            count--
+        check(!isVararg || arrayDimensions.isNotEmpty()) { "A vararg parameter must have an array type" }
+        var resultExpression = elementType
+        for (annotations in arrayDimensions.asReversed()) {
+            resultExpression = makeAnnotatedIfNeeded(treeMaker.TypeArray(resultExpression), annotations)
         }
         return resultExpression
     }
@@ -287,9 +278,30 @@ class KaptStubJTreeConverter(
     override fun makeSelect(left: JCExpression, simpleName: String): JCExpression =
         treeMaker.Select(left, treeMaker.name(simpleName))
 
+    override fun makeInnerClassType(
+        outerType: JCExpression,
+        innerClassName: String,
+        annotationsOnInnerClassName: List<JCAnnotation>,
+    ): JCExpression {
+        val innerClassType = treeMaker.Select(outerType, treeMaker.name(innerClassName))
+        return makeAnnotatedIfNeeded(innerClassType, annotationsOnInnerClassName)
+    }
+
     override fun makeType(asmType: Type): JCExpression = treeMaker.Type(asmType)
 
+    override fun makeAnnotatedType(type: JCExpression, annotations: List<JCAnnotation>): JCExpression =
+        treeMaker.AnnotatedType(JavacList.from(annotations), type)
+
     override fun makeQualifiedName(javaName: String): JCExpression = treeMaker.FqName(javaName)
+
+    override fun makeClassType(internalClassName: String, annotationsOnClassName: List<JCAnnotation>): JCExpression {
+        val classType = makeQualifiedName(internalClassName)
+        return makeAnnotatedIfNeeded(classType, annotationsOnClassName)
+    }
+
+    private fun makeAnnotatedIfNeeded(type: JCExpression, annotations: List<JCAnnotation>): JCExpression =
+        if (annotations.isEmpty()) type else makeAnnotatedType(type, annotations)
+
     override fun makeQualifiedName(fqName: FqName): JCExpression = treeMaker.FqName(fqName)
 
     override fun makeArray(expressions: List<JCExpression>): JCExpression =
@@ -364,8 +376,8 @@ class KaptStubJTreeConverter(
         return treeMaker.Exec(call)
     }
 
-    override fun makeReturn(arg: JCExpression): JCStatement =
-        treeMaker.Return(arg)
+    override fun makeThrow(arg: JCExpression): JCStatement =
+        treeMaker.Throw(arg)
 
     override fun makeMethod(
         method: MethodNode,

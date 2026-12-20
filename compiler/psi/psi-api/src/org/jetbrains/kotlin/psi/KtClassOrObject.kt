@@ -51,6 +51,7 @@ abstract class KtClassOrObject :
     /**
      * Returns the colon token separating the declaration from its supertype list, or `null` if there is no supertype list.
      */
+    @Suppress("unused") // Used in IntelliJ IDEA
     fun getColon(): PsiElement? = findChildByType(KtTokens.COLON)
 
     /**
@@ -229,8 +230,12 @@ abstract class KtClassOrObject :
                 !another.isLocal() &&
                 getClassId() == another.getClassId()
 
-    override fun getContextReceivers(): List<KtContextReceiver> =
-        modifierList?.contextParameterList?.contextReceivers().orEmpty()
+    @Deprecated(
+        message = "Use 'KtModifierList.getContextParameterList()' instead. Context receivers are parsed as context parameters without names.",
+        level = DeprecationLevel.WARNING,
+    )
+    @Suppress("DEPRECATION")
+    override fun getContextReceivers(): List<KtContextReceiver> = emptyList()
 }
 
 

@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.testFederation.testFederation
+
 plugins {
     id("common-configuration")
     id("com.autonomousapps.dependency-analysis")
@@ -6,6 +8,7 @@ plugins {
     id("java-test-fixtures")
     id("test-inputs-check")
     id("test-coverage-convention")
+    id("test-data-manager")
 }
 
 dependencies {
@@ -13,10 +16,11 @@ dependencies {
     testFixturesApi(testFixtures(project(":compiler:test-infrastructure-utils")))
     testFixturesApi(testFixtures(project(":compiler:tests-compiler-utils")))
     testFixturesApi(testFixtures(project(":compiler:tests-common-new")))
+    testFixturesApi(testFixtures(project(":analysis:test-data-manager")))
     testFixturesApi(project(":compiler:config.jvm"))
     testFixturesApi(project(":core:language.targets.jvm"))
     testFixturesImplementation(testFixtures(project(":generators:test-generator")))
-    testFixturesImplementation(testFixtures(project(":compiler:tests-spec")))
+    testFixturesImplementation(project(":compiler:frontend.common-psi"))
     testFixturesImplementation(project(":compiler:fir:fir2ir"))
     testFixturesImplementation(project(":compiler:backend.jvm.entrypoint"))
     testFixturesImplementation(project(":compiler:backend.jvm.lower"))
@@ -69,13 +73,16 @@ projectTests {
     testData(project(":compiler").isolated, "testData/writeFlags")
     testData(project(":compiler").isolated, "testData/loadJava")
     testData(project(":compiler").isolated, "testData/compileJavaAgainstKotlin")
-    testData(project(":compiler:tests-spec").isolated, "testData")
 
     val environment = listOf(JdkMajorVersion.JDK_1_8, JdkMajorVersion.JDK_11_0, JdkMajorVersion.JDK_17_0, JdkMajorVersion.JDK_21_0, JdkMajorVersion.JDK_25_0)
     testTask(
         defineJDKEnvVariables = environment,
         maxHeapSize = testMaxHeapSizeLarge,
-    )
+    ) {
+        testFederation {
+            smokeTests()
+        }
+    }
 
     testTask(
         "aggregateTests",
@@ -84,7 +91,11 @@ projectTests {
         maxHeapSize = testMaxHeapSizeLarge,
     ) {
         useJUnitPlatform {
-            excludeTags("FirPsiCodegenTest")
+            excludeTags("FirPsiCodegenTest", "FirKmpTreeCodegenTest")
+        }
+
+        testFederation {
+            smokeTests()
         }
     }
 
@@ -94,7 +105,7 @@ projectTests {
         skipInLocalBuild = true,
     ) {
         useJUnitPlatform {
-            includeTags("FirPsiCodegenTest")
+            includeTags("FirPsiCodegenTest", "FirKmpTreeCodegenTest")
         }
     }
 

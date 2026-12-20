@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.fir.diagnostics.ConeRecursiveTypeParameterDuringEras
 import org.jetbrains.kotlin.fir.expressions.ExplicitTypeArgumentIfMadeFlexibleSyntheticallyTypeAttribute
 import org.jetbrains.kotlin.fir.isEnabled
 import org.jetbrains.kotlin.fir.languageVersionSettings
+import org.jetbrains.kotlin.fir.resolve.fullyExpandedClassLikeType
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.substitution.substitutorByMap
 import org.jetbrains.kotlin.fir.resolve.substitution.wrapProjection
@@ -218,7 +219,7 @@ fun <T : ConeKotlinType> T.withAttributes(attributes: ConeAttributes): T {
         // TODO: Consider correct application of attributes to ConeIntersectionType
         // Currently, ConeAttributes.union works a bit strange, because it lefts only `other` parts
         is ConeIntersectionType -> this
-        is ConeUnionType -> ConeUnionType(primaryType, richErrorTypes, attributes)
+        is ConeUnionType -> ConeUnionType(components, attributes)
         // Attributes for stub types are not supported, and it's not obvious if it should
         is ConeStubType -> this
         is ConeIntegerLiteralType -> this
@@ -314,14 +315,12 @@ fun <T : ConeKotlinType> T.withNullability(
             }
         }
 
-        is ConeUnionType -> {
-            @OptIn(DelicateUnionConstructor::class)
-            ConeUnionType(
-                primaryType.withNullability(nullable, typeContext, preserveAttributes = preserveAttributes),
-                richErrorTypes,
-                attributes
-            )
-        }
+        is ConeUnionType -> ConeTypeUnionizer.unionize(
+            listOf(components.first().withNullability(nullable, typeContext, preserveAttributes = preserveAttributes)) +
+                    components.drop(1),
+            theAttributes,
+            typeContext,
+        )
 
         is ConeStubTypeForTypeVariableInSubtyping -> ConeStubTypeForTypeVariableInSubtyping(constructor, nullable)
         is ConeDefinitelyNotNullType -> when (nullable) {
@@ -829,6 +828,17 @@ private class CapturedArguments(val capturedArguments: Array<out ConeTypeProject
     }
 }
 
+context(holder: SessionHolder)
+fun ConeKotlinType.isSubtypeOf(superType: ConeKotlinType, errorTypesEqualToAnything: Boolean = false): Boolean {
+    return isSubtypeOf(superType, holder.session, errorTypesEqualToAnything)
+}
+
+@Deprecated("Use contextual overload", ReplaceWith("isSubtypeOf(superType)"))
+context(_: SessionHolder)
+fun ConeKotlinType.isSubtypeOf(superType: ConeKotlinType, session: FirSession): Boolean {
+    return isSubtypeOf(superType, session, errorTypesEqualToAnything = false)
+}
+
 fun ConeKotlinType.isSubtypeOf(superType: ConeKotlinType, session: FirSession, errorTypesEqualToAnything: Boolean = false): Boolean =
     AbstractTypeChecker.isSubtypeOf(
         session.typeContext.newTypeCheckerState(errorTypesEqualToAnything, stubTypesEqualToAnything = false),
@@ -855,9 +865,6 @@ fun FirCallableDeclaration.isSubtypeOf(
 fun ConeKotlinType.canHaveSubtypesAccordingToK1(session: FirSession): Boolean =
     hasSubtypesAboveNothingAccordingToK1(session)
 
-/**
- * The original K1 function: [org.jetbrains.kotlin.types.TypeUtils.canHaveSubtypes].
- */
 private fun ConeKotlinType.hasSubtypesAboveNothingAccordingToK1(session: FirSession): Boolean {
     val expandedType = fullyExpandedType(session)
     if (expandedType.isMarkedNullable) {
@@ -898,7 +905,6 @@ private fun ConeKotlinType.hasSubtypesAboveNothingAccordingToK1(session: FirSess
 }
 
 /**
- * The original K1 function: [org.jetbrains.kotlin.types.TypeUtils.lowerThanBound].
  * This function returns `true` if `argument` suits any bound rather than the
  * intersection of them all, and it expects there to be at least a single bound.
  */
@@ -1081,7 +1087,7 @@ fun ConeKotlinType.canBeNull(
         }
         is ConeStubType -> isMarkedNullable || constructor.variable.defaultType.canBeNull(session, considerTypeVariableBounds, visited)
         is ConeIntersectionType -> intersectedTypes.all { it.canBeNull(session, considerTypeVariableBounds, visited) }
-        is ConeUnionType -> primaryType.canBeNull(session, considerTypeVariableBounds, visited)
+        is ConeUnionType -> components.first().canBeNull(session, considerTypeVariableBounds, visited)
         is ConeCapturedType -> isMarkedNullable || constructor.supertypes?.all { it.canBeNull(session, considerTypeVariableBounds, visited) } == true
         is ConeErrorType -> nullable != false
         is ConeLookupTagBasedType -> isMarkedNullable || fullyExpandedType(session).isMarkedNullable
@@ -1143,7 +1149,7 @@ inline fun outerType(
     session: FirSession,
     outerClass: (FirClassLikeSymbol<*>) -> FirClassLikeSymbol<*>?,
 ): ConeClassLikeType? {
-    val fullyExpandedType = classLikeType.fullyExpandedType(session)
+    val fullyExpandedType = classLikeType.fullyExpandedClassLikeType(session) ?: return null
 
     val symbol = fullyExpandedType.lookupTag.toSymbol(session) ?: return null
 
@@ -1163,4 +1169,25 @@ inline fun outerType(
  */
 fun FirTypeRef.toRegularClassSymbol(session: FirSession): FirRegularClassSymbol? {
     return coneType.toRegularClassSymbol(session)
+}
+
+fun ConeKotlinType.unionSuperTypeOrNull(session: FirSession): ConeUnionType? {
+    val expandedType = fullyExpandedType(session)
+    if (expandedType is ConeUnionType) return expandedType
+
+    session.typeContext.newTypeCheckerState(
+        errorTypesEqualToAnything = false,
+        stubTypesEqualToAnything = true,
+        dnnTypesEqualToFlexible = false
+    ).anySupertype(
+        expandedType.lowerBoundIfFlexible(),
+        predicate = {
+            if (it is ConeUnionType) return it
+            false
+        },
+        // Optimization: if we encounter a class-like type, we can stop looking.
+        supertypesPolicy = { if (it is ConeClassLikeType) None else LowerIfFlexible }
+    )
+
+    return null
 }

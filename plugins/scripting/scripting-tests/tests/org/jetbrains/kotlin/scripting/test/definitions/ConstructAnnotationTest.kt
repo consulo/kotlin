@@ -8,7 +8,6 @@ package org.jetbrains.kotlin.scripting.test.definitions
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import org.jetbrains.kotlin.CoreEnvironmentDeprecation
-import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
 import org.jetbrains.kotlin.cli.jvm.config.addJvmClasspathRoots
 import org.jetbrains.kotlin.cli.jvm.config.jvmClasspathRoots
@@ -47,6 +46,9 @@ private const val testDataPath = "plugins/scripting/scripting-tests/testData/def
 @Repeatable
 @Retention(AnnotationRetention.SOURCE)
 annotation class TestAnnotation(vararg val options: String)
+
+// an annotation argument for the scripts, resolved from the classpath through the package-part mapping of the compilation
+const val testAnnotationConstOption = "optionFromConstant"
 
 @Target(AnnotationTarget.FILE)
 @Repeatable
@@ -234,10 +236,9 @@ class ConstructAnnotationTest {
             loadScriptingPlugin(this, testRootDisposable)
         }
         val messageCollector = ScriptDiagnosticsMessageCollector(null)
+
         @OptIn(CoreEnvironmentDeprecation::class)
-        val environment = KotlinCoreEnvironment.createForTests(
-            testRootDisposable, compilationConfiguration, EnvironmentConfigFiles.JVM_CONFIG_FILES
-        )
+        val environment = KotlinCoreEnvironment.create(testRootDisposable, compilationConfiguration)
         val context = createCompilationContextFromEnvironment(configuration, environment, messageCollector)
         val ktFile = getScriptKtFile(source, configuration, context.environment.project, messageCollector).valueOr { return it }
         if (messageCollector.hasErrors()) {

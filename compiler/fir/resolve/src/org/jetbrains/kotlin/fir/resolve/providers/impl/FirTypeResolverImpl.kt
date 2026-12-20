@@ -13,7 +13,6 @@ import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
 import org.jetbrains.kotlin.fir.declarations.utils.isInner
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
-import org.jetbrains.kotlin.fir.declarations.utils.isRichError
 import org.jetbrains.kotlin.fir.diagnostics.*
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
@@ -31,20 +30,19 @@ import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.*
 import org.jetbrains.kotlin.fir.types.*
 import org.jetbrains.kotlin.fir.types.builder.buildUserTypeRef
-import org.jetbrains.kotlin.fir.types.ConeClassLikeTypeImpl
 import org.jetbrains.kotlin.fir.types.impl.FirQualifierPartImpl
 import org.jetbrains.kotlin.fir.types.impl.FirTypeArgumentListImpl
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.resolve.calls.tower.CandidateApplicability
+import org.jetbrains.kotlin.util.OnlyForDefaultLanguageFeatureDisabled
 import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.addToStdlib.applyIf
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
 
 @ThreadSafeMutableState
-class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
+class FirTypeResolverImpl(override val session: FirSession) : FirTypeResolver(), SessionHolder {
     private val aliasedTypeExpansionGloballyDisabled: Boolean =
         !session.languageVersionSettings.getFlag(AnalysisFlags.expandTypeAliasesInTypeResolution)
 
@@ -349,19 +347,15 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
         val explicitTypeArgumentsNumber = size
         var diagnostic: ConeDiagnostic? = null
 
-        // Inside a companion block, we don't capture type parameters from outside the companion block.
-        val excludedTypeParameterOwners by lazy(NONE) {
-            configuration.lastCompanionBlockOwner?.typeParameters?.mapTo(mutableSetOf()) { it.symbol.containingDeclarationSymbol }
-                ?: emptySet()
-        }
-
         fun addImplicitTypeArgument(typeParameter: FirTypeParameterRef) {
+            @OptIn(OnlyForDefaultLanguageFeatureDisabled::class)
             if (typeParameter !is FirOuterClassTypeParameterRef
+                || LanguageFeature.ImprovedTypeParameterCapturing.isEnabled()
                 || isValidTypeParameterFromOuterDeclaration(
                     typeParameter.symbol,
                     configuration.topContainer ?: configuration.containingClassDeclarations.lastOrNull(),
                     session,
-                ) && typeParameter.symbol.containingDeclarationSymbol !in excludedTypeParameterOwners
+                )
             ) {
                 val substituted = substitutor?.substituteOrNull(typeParameter.symbol.defaultType)
                 if (substituted != null) {
@@ -390,7 +384,7 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
     private fun createFunctionType(typeRef: FirFunctionTypeRef): FirTypeResolutionResult {
         val parameters =
             buildList {
-                typeRef.contextParameterTypeRefs.mapTo(this) { it.coneType }
+                typeRef.contextParameters.mapTo(this) { it.returnTypeRef.coneType }
                 addIfNotNull(typeRef.receiverTypeRef?.coneType)
                 typeRef.parameters.mapTo(this) { it.returnTypeRef.coneType.withParameterNameAnnotation(it) }
                 add(typeRef.returnTypeRef.coneType)
@@ -405,6 +399,10 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                 FunctionTypeKind.Function
             }
         }
+        val arity = typeRef.parametersCount
+        if (arity > kind.maxArity && diagnostic == null) {
+            diagnostic = ConeFunctionWithTooLargeArity(arity, kind)
+        }
 
         val classId = kind.numberedClassId(typeRef.parametersCount)
 
@@ -415,8 +413,8 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                     add(CompilerConeAttributes.ExtensionFunctionType)
                 }
 
-                if (typeRef.contextParameterTypeRefs.isNotEmpty()) {
-                    add(CompilerConeAttributes.ContextFunctionTypeParams(typeRef.contextParameterTypeRefs.size))
+                if (typeRef.contextParameters.isNotEmpty()) {
+                    add(CompilerConeAttributes.ContextFunctionTypeParams(typeRef.contextParameters.size))
                 }
             },
             shouldExpandTypeAliases = true
@@ -589,7 +587,7 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
 
         return when {
             aliasedTypeExpansionGloballyDisabled -> unexpandedType
-            else -> unexpandedType.fullyExpandedType(session)
+            else -> unexpandedType.fullyExpandedType()
         }
     }
 
@@ -620,7 +618,8 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                     else -> expandIfTypeAlias(
                         resolvedType,
                         resolvedTypeSymbol,
-                        expandNonLibraryTypeAlias = expandTypeAliases
+                        supertypeSupplier,
+                        expandNonLibraryTypeAlias = expandTypeAliases,
                     )
                 }
 
@@ -647,40 +646,17 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
                 }
             }
             is FirUnionTypeRef -> {
-                val coneTypes = typeRef.types.mapTo(mutableListOf()) { it.coneType }
-
-                val firstType = coneTypes.first()
-                val primaryType = if (firstType.isNonRichError()) {
-                    coneTypes.removeAt(0)
-                    firstType.applyIf(typeRef.isMarkedNullable) {
-                        withNullability(true, session.typeContext)
-                    }
-                } else if (typeRef.isMarkedNullable) {
-                    StandardTypes.NullableNothing
-                } else {
-                    StandardTypes.Nothing
-                }
+                // The components are taken as written. Their well-formedness (e.g., that only the first component is a non-error type)
+                // is checked by FirResolvedUnionTypeRefChecker once all type aliases and type parameter bounds are resolved.
                 val attributes = typeRef.annotations.computeTypeAttributes(
                     session,
                     shouldExpandTypeAliases = true,
                     allowExtensionFunctionType = false,
                 )
-                val unionType = ConeTypeUnifier.unify(primaryType, coneTypes, attributes, session.typeContext)
-                FirTypeResolutionResult(
-                    if (coneTypes.any { it.isNonRichError() }) {
-                        ConeErrorType(
-                            ConeSimpleDiagnostic(
-                                "Non-error component must appear first",
-                                NonErrorComponentWrongPositionInUnionType
-                            ),
-                            delegatedType = unionType,
-                            attributes = attributes,
-                        )
-                    } else {
-                        unionType
-                    },
-                    null,
-                )
+                val unionType = ConeTypeUnionizer.unionize(typeRef.types.map { it.coneType }, attributes, session.typeContext)
+                    // The nullability of a union type is the nullability of its first component.
+                    .applyIf(typeRef.isMarkedNullable) { withNullability(true, session.typeContext) }
+                FirTypeResolutionResult(unionType, null)
             }
             else -> error(typeRef.render())
         }.also {
@@ -691,12 +667,13 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
     private fun expandIfTypeAlias(
         resolvedType: ConeKotlinType,
         resolvedTypeSymbol: FirBasedSymbol<*>?,
+        supertypeSupplier: SupertypeSupplier,
         expandNonLibraryTypeAlias: Boolean,
     ): ConeKotlinType {
         if (resolvedTypeSymbol !is FirTypeAliasSymbol) return resolvedType
 
         val session = resolvedTypeSymbol.sessionForExpansionOrNull(expandNonLibraryTypeAlias) ?: return resolvedType
-        return resolvedType.fullyExpandedType(session)
+        return resolvedType.fullyExpandedType(session) { supertypeSupplier.expansionForTypeAlias(it, session) }
     }
 
     private fun FirTypeAliasSymbol.sessionForExpansionOrNull(expandNonLibraryTypeAlias: Boolean): FirSession? {
@@ -711,33 +688,6 @@ class FirTypeResolverImpl(private val session: FirSession) : FirTypeResolver() {
             isFromLibraryDependency -> moduleData.session
             !expandNonLibraryTypeAlias -> null
             else -> session
-        }
-    }
-
-    private fun ConeKotlinType.isNonRichError(): Boolean {
-        return unwrapToSimpleTypeUsingLowerBound().toSymbol(session).let { it != null && !it.isBoundedByRichError() }
-    }
-
-    private fun FirClassifierSymbol<*>.isBoundedByRichError(): Boolean {
-        return when (this) {
-            is FirRegularClassSymbol -> isRichError || classId == StandardClassIds.RichError
-            is FirTypeAliasSymbol -> fullyExpandedClass(sessionForExpansionOrNull(expandNonLibraryTypeAlias = true)!!)?.isBoundedByRichError() == true
-            // It's safe to access fir because own type parameters and containing class type parameter bounds are guaranteed to be resolved
-            // before resolving the rest of callable signatures.
-            is FirTypeParameterSymbol -> fir.bounds.any {
-                // We can only encounter unresolved bounds during the first round of type parameter bound resolution,
-                // and even in the second round in red code like `T : T | RichError`.
-                // When the bound is unresolved,
-                // we return true so that we don't produce error types (Non-rich error component must appear first).
-                // Otherwise, the topological sort could be incorrect as we'd miss dependencies in error types.
-                val coneType = it.coneTypeOrNull ?: return@any true
-                if (coneType is ConeUnionType) {
-                    coneType.primaryType.isNothing
-                } else {
-                    !coneType.isNonRichError()
-                }
-            }
-            is FirAnonymousObjectSymbol -> false
         }
     }
 

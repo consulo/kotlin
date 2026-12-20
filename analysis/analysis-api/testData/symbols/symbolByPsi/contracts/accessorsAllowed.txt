@@ -8,7 +8,7 @@ KaAnonymousFunctionSymbol:
   isActual: false
   isCompanion: false
   isExpect: false
-  isExtension: false
+  isExtension: true
   isExternal: false
   location: LOCAL
   modality: FINAL
@@ -71,7 +71,7 @@ KaAnonymousFunctionSymbol:
   isActual: false
   isCompanion: false
   isExpect: false
-  isExtension: false
+  isExtension: true
   isExternal: false
   location: LOCAL
   modality: FINAL
@@ -338,7 +338,7 @@ KaKotlinPropertySymbol:
       typeParameters: []
       visibility: PUBLIC
       getContainingFileSymbol: KaFileSymbol(accessorsAllowed.kt)
-      getContainingJvmClassName: null
+      getContainingJvmClassName: AccessorsAllowedKt
       getContainingModule: KaSourceModule "Sources of main"
       deprecation: null
       importableFqName: null
@@ -416,7 +416,7 @@ KaKotlinPropertySymbol:
         typeParameters: []
         visibility: PUBLIC
         getContainingFileSymbol: KaFileSymbol(accessorsAllowed.kt)
-        getContainingJvmClassName: null
+        getContainingJvmClassName: AccessorsAllowedKt
         getContainingModule: KaSourceModule "Sources of main"
         deprecation: null
         importableFqName: null
@@ -625,7 +625,7 @@ KaAnonymousFunctionSymbol:
   isActual: false
   isCompanion: false
   isExpect: false
-  isExtension: false
+  isExtension: true
   isExternal: false
   location: LOCAL
   modality: FINAL
@@ -860,7 +860,7 @@ KaAnonymousFunctionSymbol:
   isActual: false
   isCompanion: false
   isExpect: false
-  isExtension: false
+  isExtension: true
   isExternal: false
   location: LOCAL
   modality: FINAL

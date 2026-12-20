@@ -93,6 +93,18 @@ public class FirIdeNormalAnalysisLibrarySourceModuleCompilerFacilityTestGenerate
   }
 
   @Test
+  @TestMetadata("companionBlocks.kt")
+  public void testCompanionBlocks() {
+    run("companionBlocks.kt");
+  }
+
+  @Test
+  @TestMetadata("companionBlocksFromLibrary.kt")
+  public void testCompanionBlocksFromLibrary() {
+    run("companionBlocksFromLibrary.kt");
+  }
+
+  @Test
   @TestMetadata("defaultImpls.kt")
   public void testDefaultImpls() {
     run("defaultImpls.kt");
@@ -502,6 +514,18 @@ public class FirIdeNormalAnalysisLibrarySourceModuleCompilerFacilityTestGenerate
     }
 
     @Test
+    @TestMetadata("insideCompanionBlockFunction.kt")
+    public void testInsideCompanionBlockFunction() {
+      run("insideCompanionBlockFunction.kt");
+    }
+
+    @Test
+    @TestMetadata("insideCompanionExtension.kt")
+    public void testInsideCompanionExtension() {
+      run("insideCompanionExtension.kt");
+    }
+
+    @Test
     @TestMetadata("insideLocalObject.kt")
     public void testInsideLocalObject() {
       run("insideLocalObject.kt");
@@ -511,6 +535,18 @@ public class FirIdeNormalAnalysisLibrarySourceModuleCompilerFacilityTestGenerate
     @TestMetadata("intersectionOverrideFromSourceSession.kt")
     public void testIntersectionOverrideFromSourceSession() {
       run("intersectionOverrideFromSourceSession.kt");
+    }
+
+    @Test
+    @TestMetadata("javaModuleDoesNotReadSourceModule.kt")
+    public void testJavaModuleDoesNotReadSourceModule() {
+      run("javaModuleDoesNotReadSourceModule.kt");
+    }
+
+    @Test
+    @TestMetadata("javaModuleReadsSourceModule.kt")
+    public void testJavaModuleReadsSourceModule() {
+      run("javaModuleReadsSourceModule.kt");
     }
 
     @Test
@@ -580,6 +616,12 @@ public class FirIdeNormalAnalysisLibrarySourceModuleCompilerFacilityTestGenerate
     }
 
     @Test
+    @TestMetadata("privateMemberAccessWithArguments.kt")
+    public void testPrivateMemberAccessWithArguments() {
+      run("privateMemberAccessWithArguments.kt");
+    }
+
+    @Test
     @TestMetadata("privateTopLevelNameClash.kt")
     public void testPrivateTopLevelNameClash() {
       run("privateTopLevelNameClash.kt");
@@ -607,6 +649,12 @@ public class FirIdeNormalAnalysisLibrarySourceModuleCompilerFacilityTestGenerate
     @TestMetadata("resultNothingSmartCast.kt")
     public void testResultNothingSmartCast() {
       run("resultNothingSmartCast.kt");
+    }
+
+    @Test
+    @TestMetadata("similarOverloadsFromDifferentLibraries.kt")
+    public void testSimilarOverloadsFromDifferentLibraries() {
+      run("similarOverloadsFromDifferentLibraries.kt");
     }
 
     @Test

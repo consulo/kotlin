@@ -69,6 +69,10 @@ open annotation class kotlin.experimental/ExperimentalObjCRefinement : kotlin/An
     constructor <init>() // kotlin.experimental/ExperimentalObjCRefinement.<init>|<init>(){}[0]
 }
 
+open annotation class kotlin.experimental/ExperimentalRichErrors : kotlin/Annotation { // kotlin.experimental/ExperimentalRichErrors|null[0]
+    constructor <init>() // kotlin.experimental/ExperimentalRichErrors.<init>|<init>(){}[0]
+}
+
 open annotation class kotlin.experimental/ExperimentalTypeInference : kotlin/Annotation { // kotlin.experimental/ExperimentalTypeInference|null[0]
     constructor <init>() // kotlin.experimental/ExperimentalTypeInference.<init>|<init>(){}[0]
 }
@@ -3249,6 +3253,13 @@ final class kotlin/FloatArray { // kotlin/FloatArray|null[0]
     final fun iterator(): kotlin.collections/FloatIterator // kotlin/FloatArray.iterator|iterator(){}[0]
     final fun set(kotlin/Int, kotlin/Float) // kotlin/FloatArray.set|set(kotlin.Int;kotlin.Float){}[0]
     final inline fun of(kotlin/FloatArray...): kotlin/FloatArray // kotlin/FloatArray.of|of#static(kotlin.FloatArray...){}[0]
+}
+
+final class kotlin/InitializedPropertyAssignmentException : kotlin/RuntimeException { // kotlin/InitializedPropertyAssignmentException|null[0]
+    constructor <init>() // kotlin/InitializedPropertyAssignmentException.<init>|<init>(){}[0]
+    constructor <init>(kotlin/String?) // kotlin/InitializedPropertyAssignmentException.<init>|<init>(kotlin.String?){}[0]
+    constructor <init>(kotlin/String?, kotlin/Throwable?) // kotlin/InitializedPropertyAssignmentException.<init>|<init>(kotlin.String?;kotlin.Throwable?){}[0]
+    constructor <init>(kotlin/Throwable?) // kotlin/InitializedPropertyAssignmentException.<init>|<init>(kotlin.Throwable?){}[0]
 }
 
 final class kotlin/Int : kotlin/Comparable<kotlin/Int>, kotlin/Number { // kotlin/Int|null[0]
@@ -6926,6 +6937,8 @@ final fun <#A: kotlin/Comparable<#A>> kotlin.comparisons/minOf(#A, kotlin/Array<
 final fun <#A: kotlin/Comparable<#A>> kotlin.comparisons/naturalOrder(): kotlin/Comparator<#A> // kotlin.comparisons/naturalOrder|naturalOrder(){0§<kotlin.Comparable<0:0>>}[0]
 final fun <#A: kotlin/Comparable<#A>> kotlin.comparisons/reverseOrder(): kotlin/Comparator<#A> // kotlin.comparisons/reverseOrder|reverseOrder(){0§<kotlin.Comparable<0:0>>}[0]
 final fun <#A: kotlin/Comparable<*>> kotlin.comparisons/compareValues(#A?, #A?): kotlin/Int // kotlin.comparisons/compareValues|compareValues(0:0?;0:0?){0§<kotlin.Comparable<*>>}[0]
+final fun <#A: kotlin/Enum<#A>> (kotlin.enums/EnumEntries<#A>).kotlin.enums/valueOf(kotlin/String): #A // kotlin.enums/valueOf|valueOf@kotlin.enums.EnumEntries<0:0>(kotlin.String){0§<kotlin.Enum<0:0>>}[0]
+final fun <#A: kotlin/Enum<#A>> (kotlin.enums/EnumEntries<#A>).kotlin.enums/valueOfOrNull(kotlin/String): #A? // kotlin.enums/valueOfOrNull|valueOfOrNull@kotlin.enums.EnumEntries<0:0>(kotlin.String){0§<kotlin.Enum<0:0>>}[0]
 final fun <#A: kotlin/Enum<#A>> kotlin.enums/enumEntries(kotlin/Array<#A>): kotlin.enums/EnumEntries<#A> // kotlin.enums/enumEntries|enumEntries(kotlin.Array<0:0>){0§<kotlin.Enum<0:0>>}[0]
 final fun <#A: kotlin/Enum<#A>> kotlin.enums/enumEntries(kotlin/Function0<kotlin/Array<#A>>): kotlin.enums/EnumEntries<#A> // kotlin.enums/enumEntries|enumEntries(kotlin.Function0<kotlin.Array<0:0>>){0§<kotlin.Enum<0:0>>}[0]
 final fun <#A: kotlin/Enum<#A>> kotlin.enums/enumEntriesIntrinsic(): kotlin.enums/EnumEntries<#A> // kotlin.enums/enumEntriesIntrinsic|enumEntriesIntrinsic(){0§<kotlin.Enum<0:0>>}[0]
@@ -6976,6 +6989,7 @@ final fun kotlin.math/abs(kotlin/Int): kotlin/Int // kotlin.math/abs|abs(kotlin.
 final fun kotlin.math/abs(kotlin/Long): kotlin/Long // kotlin.math/abs|abs(kotlin.Long){}[0]
 final fun kotlin.math/log(kotlin/Double, kotlin/Double): kotlin/Double // kotlin.math/log|log(kotlin.Double;kotlin.Double){}[0]
 final fun kotlin.math/round(kotlin/Double): kotlin/Double // kotlin.math/round|round(kotlin.Double){}[0]
+final fun kotlin.properties.internal/getUninitializedSentinelObject(): kotlin/Any // kotlin.properties.internal/getUninitializedSentinelObject|getUninitializedSentinelObject(){}[0]
 final fun kotlin.random/Random(kotlin/Int): kotlin.random/Random // kotlin.random/Random|Random(kotlin.Int){}[0]
 final fun kotlin.random/Random(kotlin/Long): kotlin.random/Random // kotlin.random/Random|Random(kotlin.Long){}[0]
 final fun kotlin.text/String(kotlin/CharArray): kotlin/String // kotlin.text/String|String(kotlin.CharArray){}[0]

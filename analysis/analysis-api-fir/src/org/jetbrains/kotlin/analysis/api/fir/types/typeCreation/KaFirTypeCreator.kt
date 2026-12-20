@@ -1,28 +1,31 @@
 /*
- * Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
  * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
  */
 
 package org.jetbrains.kotlin.analysis.api.fir.types.typeCreation
 
 import org.jetbrains.kotlin.analysis.api.fir.KaFirSession
+import org.jetbrains.kotlin.analysis.api.fir.KaFirSessionBoundOwner
+import org.jetbrains.kotlin.analysis.api.fir.entryPointImplementation
 import org.jetbrains.kotlin.analysis.api.fir.types.KaFirStarTypeProjection
 import org.jetbrains.kotlin.analysis.api.fir.types.KaFirTypeArgumentWithVariance
+import org.jetbrains.kotlin.analysis.api.fir.types.qualifiers.UsualClassTypeQualifierBuilder
 import org.jetbrains.kotlin.analysis.api.fir.utils.asKaType
 import org.jetbrains.kotlin.analysis.api.fir.utils.coneType
 import org.jetbrains.kotlin.analysis.api.fir.utils.coneTypeProjection
 import org.jetbrains.kotlin.analysis.api.fir.utils.firSymbol
-import org.jetbrains.kotlin.analysis.api.lifetime.KaLifetimeToken
-import org.jetbrains.kotlin.analysis.api.lifetime.withValidityAssertion
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaTypeParameterSymbol
 import org.jetbrains.kotlin.analysis.api.types.*
 import org.jetbrains.kotlin.analysis.api.types.typeCreation.*
-import org.jetbrains.kotlin.builtins.StandardNames
+import org.jetbrains.kotlin.builtins.functions.FunctionTypeKind
 import org.jetbrains.kotlin.descriptors.isAnnotationClass
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
 import org.jetbrains.kotlin.fir.computeTypeAttributes
+import org.jetbrains.kotlin.fir.diagnostics.ConeFunctionWithTooLargeArity
+import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.impl.FirEmptyAnnotationArgumentMapping
@@ -30,8 +33,10 @@ import org.jetbrains.kotlin.fir.getPrimaryConstructorSymbol
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.diagnostics.ConeUnresolvedSymbolError
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
+import org.jetbrains.kotlin.fir.resolve.toSymbol
 import org.jetbrains.kotlin.fir.resolve.withParameterNameAnnotation
 import org.jetbrains.kotlin.fir.scopes.impl.toConeType
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.types.*
 import org.jetbrains.kotlin.fir.types.builder.buildResolvedTypeRef
 import org.jetbrains.kotlin.name.ClassId
@@ -42,88 +47,143 @@ import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.addToStdlib.butIf
 
 internal class KaFirTypeCreator(
-    val analysisSession: KaFirSession,
-) : KaTypeCreator {
-    override val token: KaLifetimeToken
-        get() = analysisSession.token
+    override val analysisSession: KaFirSession,
+) : KaTypeCreator, KaFirSessionBoundOwner {
 
     override fun typeProjection(
         variance: Variance,
         type: KaType,
-    ): KaTypeArgumentWithVariance = withValidityAssertion {
-        KaFirTypeArgumentWithVariance(type, variance, token)
+    ): KaTypeArgumentWithVariance = entryPointImplementation {
+        KaFirTypeArgumentWithVariance(type, variance, this.token)
     }
 
     override fun typeProjection(
         variance: Variance,
         type: KaTypeCreator.() -> KaType,
-    ): KaTypeArgumentWithVariance = withValidityAssertion {
-        KaFirTypeArgumentWithVariance(type(), variance, token)
+    ): KaTypeArgumentWithVariance = entryPointImplementation {
+        KaFirTypeArgumentWithVariance(type(), variance, this.token)
     }
 
-    override fun starTypeProjection(): KaStarTypeProjection = withValidityAssertion {
-        KaFirStarTypeProjection(token)
+    override fun starTypeProjection(): KaStarTypeProjection = entryPointImplementation {
+        KaFirStarTypeProjection(this.token)
     }
 
-    override fun arrayType(elementType: KaType, init: KaArrayTypeBuilder.() -> Unit): KaType = withValidityAssertion {
-        with(analysisSession) {
-            val builder = KaFirArrayTypeBuilder(this@KaFirTypeCreator).apply(init)
+    override fun arrayType(elementType: KaType, init: KaArrayTypeBuilder.() -> Unit): KaType = entryPointImplementation {
+        val builder = KaFirArrayTypeBuilder(this@KaFirTypeCreator).apply(init)
 
-            if (elementType is KaClassType && builder.shouldPreferPrimitiveTypes && !elementType.isMarkedNullable) {
-                val classId = elementType.classId
-                val primitiveArrayId =
-                    StandardClassIds.primitiveArrayTypeByElementType[classId]
-                        ?: StandardClassIds.unsignedArrayTypeByElementType[classId]
-                if (primitiveArrayId != null) {
-                    return classType(primitiveArrayId) {
-                        isMarkedNullable = builder.isMarkedNullable
-                        annotations(builder.annotations)
-                    }
+        if (elementType is KaClassType && builder.shouldPreferPrimitiveTypes && !elementType.isMarkedNullable) {
+            val classId = elementType.classId
+            val primitiveArrayId =
+                StandardClassIds.primitiveArrayTypeByElementType[classId]
+                    ?: StandardClassIds.unsignedArrayTypeByElementType[classId]
+            if (primitiveArrayId != null) {
+                return classType(primitiveArrayId) {
+                    isMarkedNullable = builder.isMarkedNullable
+                    annotations(builder.annotations)
                 }
             }
+        }
 
-            return classType(StandardClassIds.Array) {
-                isMarkedNullable = builder.isMarkedNullable
-                typeArgument(builder.variance, elementType)
-                annotations(builder.annotations)
-            }
+        return classType(StandardClassIds.Array) {
+            isMarkedNullable = builder.isMarkedNullable
+            typeArgument(builder.variance, elementType)
+            annotations(builder.annotations)
         }
     }
 
-    override fun varargArrayType(elementType: KaType): KaType = withValidityAssertion {
+    override fun varargArrayType(elementType: KaType): KaType = entryPointImplementation {
         arrayType(elementType) {
             variance = Variance.OUT_VARIANCE
         }
     }
 
-    override fun classType(classId: ClassId, init: KaClassTypeBuilder.() -> Unit): KaType = withValidityAssertion {
-        val builder = KaFirClassTypeBuilder(this).apply(init)
+    override fun classType(classId: ClassId, init: KaClassTypeBuilder.() -> Unit): KaType = entryPointImplementation {
         val classSymbol = rootModuleSession.symbolProvider.getClassLikeSymbolByClassId(classId)
-            ?: return ConeErrorType(
-                ConeUnresolvedSymbolError(classId)
-            ).withAnnotationAttributes(builder.annotations).asKaType()
-        val lookupTag = classSymbol.toLookupTag()
+            ?: return buildUnresolvedClassType(classId, init)
 
-        return buildClassType(lookupTag, builder)
+        return buildClassType(classSymbol.toLookupTag(), classSymbol, capturedTypeArguments = emptyList(), init)
     }
 
-    override fun classType(symbol: KaClassLikeSymbol, init: KaClassTypeBuilder.() -> Unit): KaType = withValidityAssertion {
-        val symbol = symbol
+    override fun classType(symbol: KaClassLikeSymbol, init: KaClassTypeBuilder.() -> Unit): KaType = entryPointImplementation {
+        classType(symbol, capturedTypeArguments = emptyList(), init)
+    }
+
+    /**
+     * Same as [classType], but uses [capturedTypeArguments] as the arguments of the type parameters captured by a local class
+     * from its containing declarations, which cannot be provided via [KaClassTypeBuilder].
+     * Missing arguments default to the type parameters themselves.
+     */
+    internal fun classType(
+        symbol: KaClassLikeSymbol,
+        capturedTypeArguments: List<ConeTypeProjection>,
+        init: KaClassTypeBuilder.() -> Unit,
+    ): KaType = entryPointImplementation {
         val lookupTag = symbol.classId?.toLookupTag() ?: symbol.firSymbol.toLookupTag()
-        return buildClassType(lookupTag, KaFirClassTypeBuilder(this).apply(init))
+
+        // The class ID of `symbol` might not be resolvable from the use-site session, e.g., when `symbol` comes from a module
+        // which the use-site module does not depend on.
+        // It might also be resolved to a different class with the same class ID, so the resolved class is used instead of `symbol`
+        // to build the type. Otherwise, the type arguments would not match the type parameters of the class of the type.
+        val classSymbol = lookupTag.toSymbol(rootModuleSession)
+            ?: return buildUnresolvedClassType(lookupTag.classId, init)
+
+        return buildClassType(lookupTag, classSymbol, capturedTypeArguments, init)
     }
 
-    private fun buildClassType(lookupTag: ConeClassLikeLookupTag, builder: KaFirClassTypeBuilder): KaType {
-        val expectedNumberOfParameters = with(analysisSession.firSession.typeContext) { lookupTag.parametersCount() }
-        val builderTypeArguments = builder.typeArguments
-        val arguments = List(expectedNumberOfParameters) { index ->
-            when (val builderArgument = builderTypeArguments.getOrNull(index)) {
-                null -> ConeStarProjection
-                else -> builderArgument.coneTypeProjection
+    private fun buildUnresolvedClassType(classId: ClassId, init: KaClassTypeBuilder.() -> Unit): KaType {
+        val builder = KaFirClassTypeBuilder(this, outerClassSymbolsProvider = ::emptyList).apply(init)
+        return ConeErrorType(
+            diagnostic = ConeUnresolvedSymbolError(classId),
+            attributes = constructAnnotationAttributes(builder.annotations, allowExtensionFunctionType = false),
+            nullable = builder.isMarkedNullable
+        ).asKaType()
+    }
+
+    context(analysisSession: KaFirSession)
+    private fun buildClassType(
+        lookupTag: ConeClassLikeLookupTag,
+        classSymbol: FirClassLikeSymbol<*>,
+        capturedTypeArguments: List<ConeTypeProjection>,
+        init: KaClassTypeBuilder.() -> Unit,
+    ): KaType {
+        val designation = UsualClassTypeQualifierBuilder.collectDesignation(classSymbol)
+
+        val builder = KaFirClassTypeBuilder(this) {
+            designation.dropLast(1).map { outerClass ->
+                analysisSession.firSymbolBuilder.classifierBuilder.buildClassLikeSymbol(outerClass.symbol)
+            }
+        }.apply(init)
+
+        val expectedNumberOfArgumentsWithSynthetics = with(typeContext) { lookupTag.parametersCount() }
+        val expectedNumberOfArgumentsByQualifier = UsualClassTypeQualifierBuilder.countOwnTypeParametersByDesignation(designation)
+        val expectedNumberOfOwnArguments = expectedNumberOfArgumentsByQualifier.last()
+        val expectedNumbersOfOuterArguments = expectedNumberOfArgumentsByQualifier.dropLast(1)
+        val expectedNumberOfSyntheticArguments = expectedNumberOfArgumentsWithSynthetics - expectedNumberOfArgumentsByQualifier.sum()
+
+        val arguments = buildList {
+            fun addTypeArguments(typeArguments: List<KaTypeProjection>?, count: Int) {
+                repeat(count) { index -> add(typeArguments?.getOrNull(index)?.coneTypeProjection ?: ConeStarProjection) }
+            }
+
+            addTypeArguments(builder.typeArguments, expectedNumberOfOwnArguments)
+
+            val builderOuterArgumentsIfInitialized = builder.outerTypeArgumentsIfInitialized
+
+            if (builderOuterArgumentsIfInitialized == null) {
+                addTypeArguments(null, expectedNumbersOfOuterArguments.sum())
+            } else {
+                for (index in expectedNumbersOfOuterArguments.indices.reversed()) {
+                    addTypeArguments(builderOuterArgumentsIfInitialized.getOrNull(index), expectedNumberOfArgumentsByQualifier[index])
+                }
+            }
+
+            val defaultTypeSyntheticArguments = classSymbol.defaultType().typeArguments.takeLast(expectedNumberOfSyntheticArguments)
+            repeat(expectedNumberOfSyntheticArguments) { index ->
+                val syntheticArgument = capturedTypeArguments.getOrNull(index) ?: defaultTypeSyntheticArguments[index]
+                add(syntheticArgument)
             }
         }
 
-        val typeContext = rootModuleSession.typeContext
         val coneType = typeContext.createSimpleType(
             lookupTag,
             arguments,
@@ -133,63 +193,59 @@ internal class KaFirTypeCreator(
         return coneType.withAnnotationAttributes(builder.annotations).asKaType()
     }
 
-    override fun typeParameterType(symbol: KaTypeParameterSymbol, init: KaTypeParameterTypeBuilder.() -> Unit): KaTypeParameterType =
-        withValidityAssertion {
-            val builder = KaFirTypeParameterTypeBuilder(this).apply(init)
-            val coneType = symbol.firSymbol.toConeType()
-                .withNullability(nullable = builder.isMarkedNullable, typeContext = analysisSession.firSession.typeContext)
-            return coneType.withAnnotationAttributes(builder.annotations).asKaType() as KaTypeParameterType
-        }
+    override fun typeParameterType(
+        symbol: KaTypeParameterSymbol,
+        init: KaTypeParameterTypeBuilder.() -> Unit,
+    ): KaTypeParameterType = entryPointImplementation {
+        val builder = KaFirTypeParameterTypeBuilder(this).apply(init)
+        val coneType = symbol.firSymbol.toConeType()
+            .withNullability(nullable = builder.isMarkedNullable, typeContext = analysisSession.firSession.typeContext)
+        coneType.withAnnotationAttributes(builder.annotations).asKaType() as KaTypeParameterType
+    }
 
     override fun capturedType(
         type: KaCapturedType,
         init: KaCapturedTypeBuilder.() -> Unit,
-    ): KaCapturedType {
-        withValidityAssertion {
-            val builder = KaFirCapturedTypeBuilder(this).apply(init)
-            return type.coneType.withAnnotationAttributes(builder.annotations)
-                .withNullability(builder.isMarkedNullable, typeContext = analysisSession.firSession.typeContext)
-                .asKaType() as KaCapturedType
-        }
+    ): KaCapturedType = entryPointImplementation {
+        val builder = KaFirCapturedTypeBuilder(this).apply(init)
+        type.coneType.withAnnotationAttributes(builder.annotations)
+            .withNullability(builder.isMarkedNullable, typeContext = analysisSession.firSession.typeContext)
+            .asKaType() as KaCapturedType
     }
 
     override fun capturedType(
         projection: KaTypeProjection,
         init: KaCapturedTypeBuilder.() -> Unit,
-    ): KaCapturedType? {
-        withValidityAssertion {
-            with(analysisSession) {
-                if ((projection as? KaTypeArgumentWithVariance)?.variance == Variance.INVARIANT) {
-                    return null
-                }
-
-                val builder = KaFirCapturedTypeBuilder(this@KaFirTypeCreator).apply(init)
-                val capturedType = firSession.typeContext.createCapturedType(
-                    projection.coneTypeProjection,
-                    projection.type?.directSupertypes?.map { it.coneType }?.toList() ?: emptyList(),
-                    lowerType = null,
-                    CaptureStatus.FROM_EXPRESSION
-                )
-
-                return capturedType
-                    .withNullability(builder.isMarkedNullable, typeContext = analysisSession.firSession.typeContext)
-                    .withAnnotationAttributes(builder.annotations)
-                    .asKaType() as KaCapturedType
-            }
+    ): KaCapturedType? = entryPointImplementation {
+        if ((projection as? KaTypeArgumentWithVariance)?.variance == Variance.INVARIANT) {
+            return null
         }
+
+        val builder = KaFirCapturedTypeBuilder(this@KaFirTypeCreator).apply(init)
+        val capturedType = analysisSession.firSession.typeContext.createCapturedType(
+            projection.coneTypeProjection,
+            projection.type?.directSupertypes?.map { it.coneType }?.toList() ?: emptyList(),
+            lowerType = null,
+            CaptureStatus.FROM_EXPRESSION
+        )
+
+        capturedType
+            .withNullability(builder.isMarkedNullable, typeContext = analysisSession.firSession.typeContext)
+            .withAnnotationAttributes(builder.annotations)
+            .asKaType() as KaCapturedType
     }
 
     override fun definitelyNotNullType(
         type: KaTypeParameterType,
         init: KaDefinitelyNotNullTypeBuilder.() -> Unit,
-    ): KaType = withValidityAssertion {
+    ): KaType = entryPointImplementation {
         buildDefinitelyNotNullType(type, KaFirDefinitelyNotNullTypeBuilder(this).apply(init))
     }
 
     override fun definitelyNotNullType(
         type: KaCapturedType,
         init: KaDefinitelyNotNullTypeBuilder.() -> Unit,
-    ): KaType = withValidityAssertion {
+    ): KaType = entryPointImplementation {
         buildDefinitelyNotNullType(type, KaFirDefinitelyNotNullTypeBuilder(this).apply(init))
     }
 
@@ -204,100 +260,86 @@ internal class KaFirTypeCreator(
     override fun flexibleType(
         type: KaFlexibleType,
         init: KaFlexibleTypeBuilder.() -> Unit,
-    ): KaType? {
-        withValidityAssertion {
-            val builder = KaFirFlexibleTypeBuilder(
-                type.lowerBound,
-                type.upperBound,
-                this
-            ).apply(init)
-            return buildFlexibleType(builder)
-        }
+    ): KaType? = entryPointImplementation {
+        val builder = KaFirFlexibleTypeBuilder(
+            type.lowerBound,
+            type.upperBound,
+            this
+        ).apply(init)
+
+        buildFlexibleType(builder)
     }
 
     override fun flexibleType(
         init: KaFlexibleTypeBuilder.() -> Unit,
-    ): KaType? {
-        withValidityAssertion {
-            with(analysisSession) {
-                val builder = KaFirFlexibleTypeBuilder(
-                    lowerBound = builtinTypes.nothing,
-                    upperBound = builtinTypes.nullableAny,
-                    this@KaFirTypeCreator
-                ).apply(init)
-                return buildFlexibleType(builder)
-            }
-        }
+    ): KaType? = entryPointImplementation {
+        val builder = KaFirFlexibleTypeBuilder(
+            lowerBound = builtinTypes.nothing,
+            upperBound = builtinTypes.nullableAny,
+            this@KaFirTypeCreator
+        ).apply(init)
+
+        buildFlexibleType(builder)
     }
 
     override fun flexibleType(
         lowerBound: KaType,
         upperBound: KaType,
-    ): KaType? {
-        withValidityAssertion {
-            val builder = KaFirFlexibleTypeBuilder(
-                lowerBound,
-                upperBound,
-                this
-            )
-            return buildFlexibleType(builder)
-        }
+    ): KaType? = entryPointImplementation {
+        val builder = KaFirFlexibleTypeBuilder(
+            lowerBound,
+            upperBound,
+            this
+        )
+
+        buildFlexibleType(builder)
     }
 
-    private fun buildFlexibleType(builder: KaFlexibleTypeBuilder): KaType? {
-        withValidityAssertion {
-            with(analysisSession) {
-                val lowerBound = builder.lowerBound.coneType.lowerBoundIfFlexible()
-                val upperBound = builder.upperBound.coneType.upperBoundIfFlexible()
+    private fun buildFlexibleType(builder: KaFlexibleTypeBuilder): KaType? = entryPointImplementation {
+        val lowerBound = builder.lowerBound.coneType.lowerBoundIfFlexible()
+        val upperBound = builder.upperBound.coneType.upperBoundIfFlexible()
 
-                if (lowerBound == upperBound) {
-                    return lowerBound.withAnnotationAttributes(builder.annotations).asKaType()
-                }
-
-                if (!lowerBound.isSubtypeOf(upperBound, firSession)) {
-                    return null
-                }
-
-                val coneType = typeContext.createFlexibleType(lowerBound, upperBound)
-                return coneType.withAnnotationAttributes(builder.annotations).asKaType() as KaFlexibleType
-            }
+        if (lowerBound == upperBound) {
+            return lowerBound.withAnnotationAttributes(builder.annotations).asKaType()
         }
+
+        if (!lowerBound.isSubtypeOf(upperBound, analysisSession.firSession)) {
+            return null
+        }
+
+        val coneType = typeContext.createFlexibleType(lowerBound, upperBound)
+        coneType.withAnnotationAttributes(builder.annotations).asKaType() as KaFlexibleType
     }
 
     override fun intersectionType(
         init: KaIntersectionTypeBuilder.() -> Unit,
-    ): KaType {
-        withValidityAssertion {
-            with(analysisSession) {
-                val builder = KaFirIntersectionTypeBuilder(this@KaFirTypeCreator).apply(init)
-                val conjuncts = builder.conjuncts
+    ): KaType = entryPointImplementation {
+        val builder = KaFirIntersectionTypeBuilder(this@KaFirTypeCreator).apply(init)
+        val conjuncts = builder.conjuncts
 
-                if (conjuncts.isEmpty()) {
-                    return builtinTypes.nullableAny.coneType.asKaType()
-                }
-
-                val coneType = ConeTypeIntersector.intersectTypes(
-                    firSession.typeContext,
-                    conjuncts.map { it.coneType }
-                )
-                return coneType.asKaType()
-            }
+        if (conjuncts.isEmpty()) {
+            return builtinTypes.nullableAny.coneType.asKaType()
         }
+
+        val coneType = ConeTypeIntersector.intersectTypes(
+            analysisSession.firSession.typeContext,
+            conjuncts.map { it.coneType }
+        )
+
+        coneType.asKaType()
     }
 
-    override fun dynamicType(init: KaDynamicTypeBuilder.() -> Unit): KaDynamicType {
-        withValidityAssertion {
-            val builder = KaFirDynamicTypeBuilder(this).apply(init)
-            val attributes = constructAnnotationAttributes(builder.annotations, allowExtensionFunctionType = false)
-            val coneType = ConeDynamicType.create(rootModuleSession, attributes = attributes)
-            return coneType.asKaType() as KaDynamicType
-        }
+    override fun dynamicType(init: KaDynamicTypeBuilder.() -> Unit): KaDynamicType = entryPointImplementation {
+        val builder = KaFirDynamicTypeBuilder(this).apply(init)
+        val attributes = constructAnnotationAttributes(builder.annotations, allowExtensionFunctionType = false)
+        val coneType = ConeDynamicType.create(rootModuleSession, attributes = attributes)
+        coneType.asKaType() as KaDynamicType
     }
 
     override fun functionType(
         init: KaFunctionTypeBuilder.() -> Unit,
-    ): KaFunctionType = withValidityAssertion {
-        return buildFunctionType(KaFirFunctionTypeBuilder(this, analysisSession).apply(init)) as KaFunctionType
+    ): KaType = entryPointImplementation {
+        buildFunctionType(KaFirFunctionTypeBuilder(this, defaultReturnType = builtinTypes.unit).apply(init))
     }
 
 
@@ -309,20 +351,30 @@ internal class KaFirTypeCreator(
                     (builder.contextParameters.size.takeIf { !isReflect } ?: 0) +
                     (builder.receiverType?.let { 1 } ?: 0)
 
-        val baseClassId = when {
-            isSuspend && isReflect -> StandardNames.getKSuspendFunctionClassId(numberOfParameters)
-            isSuspend -> StandardNames.getSuspendFunctionClassId(numberOfParameters)
-            isReflect -> StandardNames.getKFunctionClassId(numberOfParameters)
-            else -> StandardNames.getFunctionClassId(numberOfParameters)
+        val baseFunctionKind = when {
+            isSuspend && isReflect -> FunctionTypeKind.KSuspendFunction
+            isSuspend -> FunctionTypeKind.SuspendFunction
+            isReflect -> FunctionTypeKind.KFunction
+            else -> FunctionTypeKind.Function
         }
+        val baseClassId = baseFunctionKind.numberedClassId(numberOfParameters)
 
         val firAnnotations = builder.annotations.mapNotNull(::constructAnnotation)
-
-        val refinedClassId =
+        val attributes = firAnnotations.computeTypeAttributes(rootModuleSession, shouldExpandTypeAliases = false)
+        val refinedFunctionKind =
             analysisSession.firSession.functionTypeService.extractSingleExtensionKindForDeserializedConeType(baseClassId, firAnnotations)
-                ?.let { functionClassKind ->
-                    ClassId(functionClassKind.packageFqName, functionClassKind.numberedClassName(numberOfParameters))
-                } ?: baseClassId
+                ?: baseFunctionKind
+
+        if (numberOfParameters > refinedFunctionKind.maxArity) {
+            val diagnostic = ConeFunctionWithTooLargeArity(numberOfParameters, refinedFunctionKind)
+            return ConeErrorType(
+                diagnostic = diagnostic,
+                nullable = builder.isMarkedNullable,
+                attributes = attributes
+            ).asKaType()
+        }
+
+        val refinedClassId = refinedFunctionKind.numberedClassId(numberOfParameters)
 
         val classSymbol = rootModuleSession.symbolProvider.getClassLikeSymbolByClassId(refinedClassId)
             ?: return ConeErrorType(ConeUnresolvedSymbolError(refinedClassId)).asKaType()
@@ -356,7 +408,7 @@ internal class KaFirTypeCreator(
             nullable = builder.isMarkedNullable,
             isExtensionFunction = builder.receiverType != null,
             contextParameterCount = contextParameters.size,
-            attributes = firAnnotations.computeTypeAttributes(rootModuleSession, shouldExpandTypeAliases = false).toList()
+            attributes = attributes.toList()
         ) as ConeClassLikeType
 
         return coneType.asKaType()
@@ -401,10 +453,7 @@ internal class KaFirTypeCreator(
     }
 
 
-    private fun ConeKotlinType.asKaType(): KaType = asKaType(analysisSession)
-
-    private val KaTypeProjection.coneTypeProjection: ConeTypeProjection
-        get() = coneTypeProjection(analysisSession)
+    private fun ConeKotlinType.asKaType(): KaType = asKaType(analysisSession = analysisSession)
 
     private val rootModuleSession: FirSession get() = analysisSession.resolutionFacade.useSiteFirSession
     private val typeContext: ConeInferenceContext get() = rootModuleSession.typeContext

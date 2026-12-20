@@ -54,12 +54,6 @@ public class SourceLikeLazyTypeAnnotationsTestGenerated extends AbstractSourceLi
     }
 
     @Test
-    @TestMetadata("contextReceiver.kt")
-    public void testContextReceiver() {
-      run("contextReceiver.kt");
-    }
-
-    @Test
     @TestMetadata("delegateFieldWithAnnotationClash.kt")
     public void testDelegateFieldWithAnnotationClash() {
       run("delegateFieldWithAnnotationClash.kt");
@@ -227,24 +221,6 @@ public class SourceLikeLazyTypeAnnotationsTestGenerated extends AbstractSourceLi
     @TestMetadata("callWithConstructorScript.kts")
     public void testCallWithConstructorScript() {
       run("callWithConstructorScript.kts");
-    }
-
-    @Test
-    @TestMetadata("contextReceiverExplicitPrimaryConstructor.kt")
-    public void testContextReceiverExplicitPrimaryConstructor() {
-      run("contextReceiverExplicitPrimaryConstructor.kt");
-    }
-
-    @Test
-    @TestMetadata("contextReceiverImplicitPrimaryConstructor.kt")
-    public void testContextReceiverImplicitPrimaryConstructor() {
-      run("contextReceiverImplicitPrimaryConstructor.kt");
-    }
-
-    @Test
-    @TestMetadata("contextReceiverSecondaryConstructor.kt")
-    public void testContextReceiverSecondaryConstructor() {
-      run("contextReceiverSecondaryConstructor.kt");
     }
 
     @Test
@@ -1006,6 +982,12 @@ public class SourceLikeLazyTypeAnnotationsTestGenerated extends AbstractSourceLi
     }
 
     @Test
+    @TestMetadata("unionType.kt")
+    public void testUnionType() {
+      run("unionType.kt");
+    }
+
+    @Test
     @TestMetadata("unresolvedAnnotations.kt")
     public void testUnresolvedAnnotations() {
       run("unresolvedAnnotations.kt");
@@ -1649,6 +1631,12 @@ public class SourceLikeLazyTypeAnnotationsTestGenerated extends AbstractSourceLi
     @TestMetadata("simpleScript.kts")
     public void testSimpleScript() {
       run("simpleScript.kts");
+    }
+
+    @Test
+    @TestMetadata("unionType.kt")
+    public void testUnionType() {
+      run("unionType.kt");
     }
 
     @Test

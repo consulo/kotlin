@@ -9,7 +9,6 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.components.resolveToCall
 import org.jetbrains.kotlin.analysis.api.resolution.singleFunctionCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
-import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.analysis.api.symbols.KaDebugRenderer
 import org.jetbrains.kotlin.analysis.api.symbols.KaSamConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.functionalInterface
@@ -25,23 +24,24 @@ import org.jetbrains.kotlin.test.services.assertions
 abstract class AbstractFunctionalInterfaceBySamConstructorTest : AbstractAnalysisApiBasedTest() {
     override fun doTestByMainFile(mainFile: KtFile, mainModule: KtTestModule, testServices: TestServices) {
         val actual = executeOnPooledThreadInReadAction {
-            val symbolRenderer = KaDebugRenderer(renderExtra = true, renderTypeByProperties = true, renderExpandedTypes = true)
+            val symbolRenderer = KaDebugRenderer(renderExtra = true, renderTypeByProperties = true)
             copyAwareAnalyzeForTest(mainFile) { contextFile ->
                 val samConstructorSymbol = getSamConstructorSymbol(contextFile, testServices)
                 val functionalInterface = samConstructorSymbol?.functionalInterface
 
                 buildString {
                     appendLine("CONSTRUCTOR:")
-                    appendLine("  ${samConstructorSymbol?.let { symbolRenderer.render(useSiteSession, it) }}")
+                    appendLine("  ${samConstructorSymbol?.let { symbolRenderer.render(it) }}")
                     appendLine()
                     appendLine("FUNCTIONAL INTERFACE:")
-                    appendLine("  ${functionalInterface?.let { symbolRenderer.render(useSiteSession, it) }}")
+                    appendLine("  ${functionalInterface?.let { symbolRenderer.render(it) }}")
                 }
             }
         }
         testServices.assertions.assertEqualsToTestOutputFile(actual)
     }
 
+    @Suppress("DEPRECATION") // The old resolution API has no 1:1 replacement; drop this together with it.
     context(_: KaSession)
     private fun getSamConstructorSymbol(mainFile: KtFile, testServices: TestServices): KaSamConstructorSymbol? {
         val callExpression = testServices.expressionMarkerProvider.getBottommostElementOfTypeAtCaretOrNull<KtCallExpression>(mainFile)

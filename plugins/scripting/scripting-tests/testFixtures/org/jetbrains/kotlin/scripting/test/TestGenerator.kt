@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.generators.util.TestGeneratorUtil
 import org.jetbrains.kotlin.generators.util.TestGeneratorUtil.canFreezeIDE
 import org.jetbrains.kotlin.scripting.test.definitions.AbstractScriptWithCustomDefBlackBoxCodegenTest
 import org.jetbrains.kotlin.scripting.test.definitions.AbstractScriptWithCustomDefDiagnosticsTestBase
+import org.jetbrains.kotlin.scripting.test.definitions.AbstractScriptWithCustomDefKmpTreeBlackBoxCodegenTest
 import org.jetbrains.kotlin.scripting.test.repl.AbstractReplViaApiDiagnosticsTest
 import org.jetbrains.kotlin.scripting.test.repl.AbstractReplViaApiEvaluationTest
 import org.jetbrains.kotlin.scripting.test.repl.AbstractReplWithTestExtensionsCodegenTest
@@ -19,9 +20,8 @@ import org.jetbrains.kotlin.scripting.test.repl.AbstractReplWithTestExtensionsDi
 import org.jetbrains.kotlin.scripting.test.runners.AbstractFirLightTreeCustomScriptCodegenTest
 import org.jetbrains.kotlin.scripting.test.runners.AbstractFirPsiCustomScriptCodegenTest
 import org.jetbrains.kotlin.scripting.test.runners.AbstractFirScriptCodegenTest
-import org.jetbrains.kotlin.test.runners.AbstractPhasedJvmDiagnosticPsiTest
-import org.jetbrains.kotlin.test.runners.codegen.AbstractFirPsiBlackBoxCodegenTest
-import org.jetbrains.kotlin.test.utils.CUSTOM_TEST_DATA_EXTENSION_PATTERN
+import org.jetbrains.kotlin.test.runners.AbstractPhasedJvmDiagnosticLightTreeTest
+import org.jetbrains.kotlin.test.runners.codegen.AbstractFirLightTreeBlackBoxCodegenTest
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 
@@ -40,14 +40,13 @@ fun main(args: Array<String>) {
                 model("testData/diagnostics/scriptsWithCustomDefinitions", extension = "kts")
             }
 
-            testClass<AbstractPhasedJvmDiagnosticPsiTest>(
-                "org.jetbrains.kotlin.scripting.test.runners.PhasedScriptingPsiTestGenerated"
+            testClass<AbstractPhasedJvmDiagnosticLightTreeTest>(
+                "org.jetbrains.kotlin.scripting.test.runners.PhasedScriptingLightTreeTestGenerated"
             ) {
                 model(
                     "testData/diagnostics/general",
                     skipTestAllFilesCheck = true,
                     pattern = TestGeneratorUtil.KT_OR_KTS.canFreezeIDE,
-                    excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN,
                 )
             }
 
@@ -55,14 +54,18 @@ fun main(args: Array<String>) {
                 model("testData/codegen/scriptsWithCustomDefinitions", extension = "kts")
             }
 
-            testClass<AbstractFirPsiBlackBoxCodegenTest>(
-                "org.jetbrains.kotlin.scripting.test.runners.FirScriptingPsiBlackBoxCodegenTestGenerated"
+            testClass<AbstractScriptWithCustomDefKmpTreeBlackBoxCodegenTest> {
+                model("testData/codegen/scriptsWithCustomDefinitions", extension = "kts")
+            }
+
+            testClass<AbstractFirLightTreeBlackBoxCodegenTest>(
+                "org.jetbrains.kotlin.scripting.test.runners.FirScriptingLightTreeBlackBoxCodegenTestGenerated"
             ) {
                 model("testData/codegen/regularBox")
             }
 
             testClass<AbstractFirScriptCodegenTest> {
-                model("testData/codegen/scripting", pattern = "^(.*)\\.kts?$", excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN)
+                model("testData/codegen/scripting", pattern = "^(.*)\\.kts?$")
             }
 
             testClass<AbstractFirPsiCustomScriptCodegenTest> {
@@ -77,7 +80,6 @@ fun main(args: Array<String>) {
                 model(
                     "testData/diagnostics/repl",
                     extension = "kts",
-                    excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN,
                 )
             }
 
@@ -85,7 +87,6 @@ fun main(args: Array<String>) {
                 model(
                     "testData/diagnostics/repl",
                     extension = "kts",
-                    excludedPattern = CUSTOM_TEST_DATA_EXTENSION_PATTERN,
                 )
             }
 

@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.buildtools.tests.compilation.scenario.jsScenario
 import org.jetbrains.kotlin.buildtools.tests.compilation.scenario.jvmScenario
 import org.jetbrains.kotlin.buildtools.tests.compilation.scenario.wasmScenario
 import org.jetbrains.kotlin.buildtools.tests.compilation.util.btaClassloader
+import org.jetbrains.kotlin.buildtools.tests.compilation.util.isKotlinNativeCompilerAvailable
 import org.jetbrains.kotlin.buildtools.tests.compilation.util.unwrap
 import org.jetbrains.kotlin.testFederation.testFederationAllTestsRequested
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
@@ -22,6 +23,8 @@ import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.ArgumentsProvider
 import org.junit.jupiter.params.support.ParameterDeclarations
+import java.net.URL
+import java.util.*
 import java.util.stream.Stream
 
 class BtaV2StrategyAgnosticCompilationTestArgumentProvider : ArgumentsProvider {
@@ -114,14 +117,25 @@ class BtaV2PlatformAgnosticCompilationTestArgumentProvider : ArgumentsProvider {
                 named("$labelPrefix[JVM]") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
                     baseTest.jvmProject(toolchain, policy, action)
                 },
-                if (toolchain.supportsJs()) named("$labelPrefix[JS]") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
-                    baseTest.jsProject(toolchain, policy, action)
-                } else null,
-                if (toolchain.supportsWasm()) named("$labelPrefix[Wasm]") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
-                    baseTest.wasmProject(toolchain, policy, action)
-                } else null,
+                *(if (toolchain.supportsJs()) {
+                    toolchain.klibIcModes().map { icMode ->
+                        named("$labelPrefix[JS]${icMode.label}") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
+                            baseTest.jsProject(toolchain, policy, icMode = icMode, action = action)
+                        }
+                    }
+                } else emptyList()).toTypedArray(),
+                *(if (toolchain.supportsWasm()) {
+                    toolchain.klibIcModes().map { icMode ->
+                        named("$labelPrefix[Wasm]${icMode.label}") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
+                            baseTest.wasmProject(toolchain, policy, icMode, action)
+                        }
+                    }
+                } else emptyList()).toTypedArray(),
                 if (toolchain.supportsMetadata()) named("$labelPrefix[Metadata]") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
                     baseTest.metadataProject(toolchain, policy, action)
+                } else null,
+                if (toolchain.supportsNative()) named("$labelPrefix[Native]") { baseTest: BaseCompilationTest, policy: ExecutionPolicy, action: ProjectAction ->
+                    baseTest.nativeProject(toolchain, policy, action)
                 } else null,
             )
         }
@@ -145,30 +159,44 @@ class DefaultStrategyAndPlatformAgnosticProjectTestArgumentProvider : ArgumentsP
                                 baseTest.jvmProject(executionStrategyConfiguration.payload(), testAction)
                             }
                         },
-                        if (temporaryKotlinToolchains.supportsJs()) {
-                            named(
-                                "${executionStrategyConfiguration.name}[JS]"
-                            ) {
-                                { baseTest: BaseCompilationTest, testAction: ProjectAction ->
-                                    baseTest.jsProject(executionStrategyConfiguration.payload(), testAction)
+                        *(if (temporaryKotlinToolchains.supportsJs()) {
+                            temporaryKotlinToolchains.klibIcModes().map { icMode ->
+                                named(
+                                    "${executionStrategyConfiguration.name}[JS]${icMode.label}"
+                                ) {
+                                    { baseTest: BaseCompilationTest, testAction: ProjectAction ->
+                                        baseTest.jsProject(executionStrategyConfiguration.payload(), icMode = icMode, action = testAction)
+                                    }
                                 }
                             }
-                        } else null,
-                        if (temporaryKotlinToolchains.supportsWasm()) {
-                            named(
-                                "${executionStrategyConfiguration.name}[Wasm]"
-                            ) {
-                                { baseTest: BaseCompilationTest, testAction: ProjectAction ->
-                                    baseTest.wasmProject(executionStrategyConfiguration.payload(), testAction)
+                        } else emptyList()).toTypedArray(),
+                        *(if (temporaryKotlinToolchains.supportsWasm()) {
+                            temporaryKotlinToolchains.klibIcModes().map { icMode ->
+                                named(
+                                    "${executionStrategyConfiguration.name}[Wasm]${icMode.label}"
+                                ) {
+                                    { baseTest: BaseCompilationTest, testAction: ProjectAction ->
+                                        baseTest.wasmProject(executionStrategyConfiguration.payload(), icMode, testAction)
+                                    }
                                 }
                             }
-                        } else null,
+                        } else emptyList()).toTypedArray(),
                         if (temporaryKotlinToolchains.supportsMetadata()) {
                             named(
                                 "${executionStrategyConfiguration.name}[Metadata]"
                             ) {
                                 { baseTest: BaseCompilationTest, testAction: ProjectAction ->
                                     baseTest.metadataProject(executionStrategyConfiguration.payload(), testAction)
+                                }
+                            }
+                        } else null,
+                        // Kotlin/Native compilation is not supported via the daemon yet, so only the in-process variants get [Native]
+                        if (temporaryKotlinToolchains.supportsNative() && executionStrategyConfiguration.payload().second is ExecutionPolicy.InProcess) {
+                            named(
+                                "${executionStrategyConfiguration.name}[Native]"
+                            ) {
+                                { baseTest: BaseCompilationTest, testAction: ProjectAction ->
+                                    baseTest.nativeProject(executionStrategyConfiguration.payload(), testAction)
                                 }
                             }
                         } else null,
@@ -195,24 +223,29 @@ class DefaultStrategyAndPlatformAgnosticScenarioTestArgumentProvider : Arguments
                             { baseTest: BaseCompilationTest, testAction: ScenarioAction ->
                                 baseTest.jvmScenario(executionStrategyConfiguration.payload(), testAction)
                             }
-                        }, if (temporaryKotlinToolchains.supportsJs()) {
-                            named(
-                                "${executionStrategyConfiguration.name}[JS]"
-                            ) {
-                                { baseTest: BaseCompilationTest, testAction: ScenarioAction ->
-                                    baseTest.jsScenario(executionStrategyConfiguration.payload(), testAction)
+                        },
+                        *(if (temporaryKotlinToolchains.supportsJs()) {
+                            temporaryKotlinToolchains.klibIcModes().map { icMode ->
+                                named(
+                                    "${executionStrategyConfiguration.name}[JS]${icMode.label}"
+                                ) {
+                                    { baseTest: BaseCompilationTest, testAction: ScenarioAction ->
+                                        baseTest.jsScenario(executionStrategyConfiguration.payload(), icMode, testAction)
+                                    }
                                 }
                             }
-                        } else null,
-                        if (temporaryKotlinToolchains.supportsWasm()) {
-                            named(
-                                "${executionStrategyConfiguration.name}[Wasm]"
-                            ) {
-                                { baseTest: BaseCompilationTest, testAction: ScenarioAction ->
-                                    baseTest.wasmScenario(executionStrategyConfiguration.payload(), testAction)
+                        } else emptyList()).toTypedArray(),
+                        *(if (temporaryKotlinToolchains.supportsWasm()) {
+                            temporaryKotlinToolchains.klibIcModes().map { icMode ->
+                                named(
+                                    "${executionStrategyConfiguration.name}[Wasm]${icMode.label}"
+                                ) {
+                                    { baseTest: BaseCompilationTest, testAction: ScenarioAction ->
+                                        baseTest.wasmScenario(executionStrategyConfiguration.payload(), icMode, testAction)
+                                    }
                                 }
                             }
-                        } else null
+                        } else emptyList()).toTypedArray(),
                     )
                 }
         }
@@ -230,18 +263,9 @@ class BtaVersionsCompilationTestArgumentProvider : ArgumentsProvider {
                 val temporaryKotlinToolchains = kotlinToolchainsProvider()
                 val version = temporaryKotlinToolchains.getCompilerVersion()
 
-                @Suppress("DEPRECATION_ERROR") val kotlinToolchainV1Adapter =
+                val kotlinToolchainV1Adapter =
                     if (KotlinToolingVersion(version) < KotlinToolingVersion(2, 4, 0, null)) {
-                        {
-                            val asKotlinToolchainsMethod =
-                                btaClassloader.loadClass("org.jetbrains.kotlin.buildtools.internal.compat.KotlinToolchainsV1AdapterKt")
-                                    .getDeclaredMethod("asKotlinToolchains", CompilationService::class.java)
-                            asKotlinToolchainsMethod.invoke(
-                                null, CompilationService.loadImplementation(
-                                    btaClassloader
-                                )
-                            ) as KotlinToolchains
-                        }
+                        { KotlinToolchains.loadImplementation(btaClassloader.withoutV2Implementation()) }
                     } else null
                 if (kotlinToolchainV1Adapter != null) {
                     add(
@@ -258,6 +282,11 @@ class BtaVersionsCompilationTestArgumentProvider : ArgumentsProvider {
     }
 }
 
+private fun ClassLoader.withoutV2Implementation(): ClassLoader = object : ClassLoader(this) {
+    override fun getResources(name: String): Enumeration<URL> =
+        if (name == "META-INF/services/${KotlinToolchains::class.java.name}") Collections.emptyEnumeration() else super.getResources(name)
+}
+
 typealias ProjectCreator = BaseCompilationTest.(ProjectAction) -> Unit
 typealias ProjectWithPolicyCreator = BaseCompilationTest.(ExecutionPolicy, ProjectAction) -> Unit
 typealias ProjectAction = AbstractProject<out BaseCompilationOperation, out BaseCompilationOperation.Builder, out BaseIncrementalCompilationConfiguration.Builder>.() -> Unit
@@ -265,6 +294,22 @@ typealias ProjectAction = AbstractProject<out BaseCompilationOperation, out Base
 typealias ScenarioCreator = BaseCompilationTest.(ScenarioAction) -> Unit
 typealias ScenarioAction = Scenario<out BaseCompilationOperation.Builder, out BaseIncrementalCompilationConfiguration.Builder>.() -> Unit
 
+/**
+ * The incremental compilation modes that the platform-agnostic tests run a klib-producing platform in.
+ */
+private fun KotlinToolchains.klibIcModes(): List<KlibIcMode> =
+    if (isKlibSnapshottingSupported()) KlibIcMode.entries else listOf(KlibIcMode.HISTORY)
+
+private val KlibIcMode.label: String
+    get() = "[${name.lowercase()}]"
+
 fun KotlinToolchains.supportsJs() = KotlinToolingVersion(getCompilerVersion()).toKotlinVersion() >= KotlinVersion(2, 4, 20)
 fun KotlinToolchains.supportsWasm() = KotlinToolingVersion(getCompilerVersion()).toKotlinVersion() >= KotlinVersion(2, 4, 20)
 fun KotlinToolchains.supportsMetadata() = KotlinToolingVersion(getCompilerVersion()).toKotlinVersion() >= KotlinVersion(2, 4, 20)
+
+/**
+ * Kotlin/Native is only included when the Kotlin/Native compiler is on the classpath of the implementation under test,
+ * see [isKotlinNativeCompilerAvailable].
+ */
+fun KotlinToolchains.supportsNative() =
+    KotlinToolingVersion(getCompilerVersion()).toKotlinVersion() >= KotlinVersion(2, 5, 20) && isKotlinNativeCompilerAvailable

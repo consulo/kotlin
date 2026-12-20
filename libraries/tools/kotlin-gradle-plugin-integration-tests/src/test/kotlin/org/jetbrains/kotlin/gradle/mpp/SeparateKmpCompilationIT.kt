@@ -8,7 +8,6 @@ package org.jetbrains.kotlin.gradle.mpp
 import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.Project
 import org.gradle.api.logging.LogLevel
-import org.gradle.api.logging.configuration.WarningMode
 import org.gradle.kotlin.dsl.get
 import org.gradle.kotlin.dsl.invoke
 import org.gradle.kotlin.dsl.kotlin
@@ -20,7 +19,6 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilerArgumentsProducer
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.testbase.*
 import org.jetbrains.kotlin.gradle.testing.prettyPrinted
-import org.jetbrains.kotlin.gradle.uklibs.*
 import org.jetbrains.kotlin.gradle.util.capitalize
 import org.jetbrains.kotlin.gradle.util.computeTransformedLibraryVersionChecksum
 import org.jetbrains.kotlin.gradle.util.resolveRepoArtifactPath
@@ -352,8 +350,6 @@ class SeparateKmpCompilationIT : KGPBaseTest() {
                 buildOptions = buildOptions.copy(
                     continueAfterFailure = true,
                     separateCompilation = true,
-                    // FIXME: KT-89618
-                    warningMode = WarningMode.Summary,
                 )
             ) {
                 // ensures no unexpected task dependencies are added
@@ -445,17 +441,39 @@ class SeparateKmpCompilationIT : KGPBaseTest() {
                     ":compileKotlinLinuxX64",
                 )
                 val specificSourceSets = sourceSetNames - "commonMain"
-                val outputPerTask = compileTasks.associateWith { getOutputForTask(it, logLevel = LogLevel.INFO) }
-                for ((task, taskOutput) in outputPerTask) {
-                    assertFalse(
-                        taskOutput.contains("generatedSource_commonMain_\\d+.kt:\\d+:\\d+ Unresolved reference 'commonMain'".toRegex()),
-                        "$task should be able to resolve `commonMain()`\n$taskOutput"
-                    )
-                    for (sourceSet in specificSourceSets) {
-                        assertTrue(
-                            taskOutput.contains("generatedSource_commonMain_\\d+.kt:\\d+:\\d+ Unresolved reference '$sourceSet'".toRegex()),
-                            "`$sourceSet()` should be unresolvable for $task\n$taskOutput"
+                val tasksReportingViaProblemsApi = if (gradleVersion >= GradleVersion.version(TestVersions.Gradle.G_9_3)) {
+                    setOf(":compileKotlinJvm", ":compileKotlinJs")
+                } else {
+                    emptySet()
+                }
+                for (task in compileTasks) {
+                    if (task in tasksReportingViaProblemsApi) {
+                        assertProblemsReportDoesNotContainDiagnostic(
+                            compilerProblemName("UNRESOLVED_REFERENCE", gradleVersion),
+                            "Unresolved reference 'commonMain'",
+                            gradleVersion,
+                            taskPath = task,
                         )
+                        for (sourceSet in specificSourceSets) {
+                            assertProblemsReportContainsDiagnostic(
+                                compilerProblemName("UNRESOLVED_REFERENCE", gradleVersion),
+                                "Unresolved reference '$sourceSet'",
+                                gradleVersion,
+                                taskPath = task,
+                            )
+                        }
+                    } else {
+                        val taskOutput = getOutputForTask(task, logLevel = LogLevel.INFO)
+                        assertFalse(
+                            taskOutput.contains("generatedSource_commonMain_\\d+.kt:\\d+:\\d+ Unresolved reference 'commonMain'".toRegex()),
+                            "$task should be able to resolve `commonMain()`\n$taskOutput"
+                        )
+                        for (sourceSet in specificSourceSets) {
+                            assertTrue(
+                                taskOutput.contains("generatedSource_commonMain_\\d+.kt:\\d+:\\d+ Unresolved reference '$sourceSet'".toRegex()),
+                                "`$sourceSet()` should be unresolvable for $task\n$taskOutput"
+                            )
+                        }
                     }
                 }
             }
@@ -702,7 +720,6 @@ class SeparateKmpCompilationIT : KGPBaseTest() {
     fun jvmIcEnabledWithSeparateCompilation(gradleVersion: GradleVersion) {
         defaultProject(
             gradleVersion,
-            buildOptions = defaultBuildOptions.copy(enableJvmIncrementalCompilationOfCommonSources = true),
             targetsToInclude = listOf("jvm", "js"),
         ) {
             kotlinSourcesDir("commonMain").source("common.kt") {

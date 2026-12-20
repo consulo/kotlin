@@ -1,3 +1,8 @@
+/*
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
+ */
+
 package org.jetbrains.kotlin.objcexport
 
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
@@ -20,12 +25,12 @@ private val initAttribute = swiftNameAttribute("init()")
 internal fun ObjCExportContext.addInitIfNeeded(symbol: KaClassSymbol, members: List<ObjCExportStub>): ObjCMethod? {
 
     val hasInit = members.any { it is ObjCMethod && it.attributes.contains(initAttribute) }
-    val isObject = symbol.classKind == KaClassKind.OBJECT
+    val isObject = symbol.classKind == KaClassKind.OBJECT || symbol.classKind == KaClassKind.COMPANION_OBJECT
 
     return if (!hasInit || isObject) {
         ObjCMethod(
             comment = null,
-            origin = analysisSession.getObjCExportStubOrigin(symbol),
+            origin = getObjCExportStubOrigin(symbol, session = analysisSession),
             isInstanceMethod = false,
             returnType = ObjCInstanceType,
             selectors = listOf(getObjectInstanceSelector(symbol)),

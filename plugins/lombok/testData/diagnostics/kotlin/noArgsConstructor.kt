@@ -117,10 +117,10 @@ class StaticNameTakenByExtensionOnly(val x: Int) {
 
 const val myStaticName: String = "make"
 
-@NoArgsConstructor(staticName = myStaticName) // TODO: KT-86816
+@NoArgsConstructor(staticName = <!LOMBOK_ANNOTATION_ARGUMENT_IS_NOT_STRING_LITERAL!>myStaticName<!>)
 class K(var k: Int)
 
-@NoArgsConstructor(staticName = "!@#$%^&*()") // TODO: KT-86816
+@NoArgsConstructor(staticName = <!LOMBOK_ANNOTATION_ARGUMENT_IS_NOT_JAVA_IDENTIFIER!>"!@#$%^&*()"<!>)
 class L(var l: Int)
 
 @NoArgsConstructor(
@@ -245,8 +245,8 @@ fun testLocal() {
 // The static factory `staticName` asks for goes into a companion object, and a nested class of that name leaves
 // nowhere to put it, KT-88276.
 @NoArgsConstructor(staticName = "make")
-class WithNestedCompanionClass(var x: Int) {
-    class <!COMPANION_OBJECT_IS_NOT_GENERATED!>Companion<!>
+class <!COMPILER_PLUGIN_REDECLARATION!>WithNestedCompanionClass<!>(var x: Int) {
+    class <!REDECLARATION!>Companion<!>
 }
 
 /* GENERATED_FIR_TAGS: annotationDeclaration, assignment, classDeclaration, collectionLiteral, companionObject, const,

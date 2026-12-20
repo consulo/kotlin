@@ -34,7 +34,7 @@ open class FirRegularClassBuilder : FirClassBuilder, FirTypeParameterRefsOwnerBu
     override lateinit var origin: FirDeclarationOrigin
     override var attributes: FirDeclarationAttributes = FirDeclarationAttributes()
     override val typeParameters: MutableList<FirTypeParameterRef> = []
-    override lateinit var status: FirDeclarationStatus
+    override lateinit var status: FirClassLikeDeclarationStatus
     override var deprecationsProvider: DeprecationsProvider = UnresolvedDeprecationProvider
     override lateinit var scopeProvider: FirScopeProvider
     override lateinit var classKind: ClassKind
@@ -45,7 +45,6 @@ open class FirRegularClassBuilder : FirClassBuilder, FirTypeParameterRefsOwnerBu
     open lateinit var symbol: FirRegularClassSymbol
     open var companionObjectSymbol: FirRegularClassSymbol? = null
     override val superTypeRefs: MutableList<FirTypeRef> = []
-    open val contextParameters: MutableList<FirValueParameter> = []
 
     override fun build(): FirRegularClass {
         return FirRegularClassImpl(
@@ -66,7 +65,6 @@ open class FirRegularClassBuilder : FirClassBuilder, FirTypeParameterRefsOwnerBu
             symbol,
             companionObjectSymbol,
             superTypeRefs.toMutableOrEmpty(),
-            contextParameters.toMutableOrEmpty(),
         )
     }
 

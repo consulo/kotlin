@@ -35,8 +35,11 @@ private class KotlinStandaloneAnnotationsResolver(
     private val allDeclarations: List<KtDeclaration> by lazy {
         val result = mutableListOf<KtDeclaration>()
 
-        val visitor = declarationRecursiveVisitor {
-            result += it
+        val visitor = object : KtTreeVisitorVoid() {
+            override fun visitDeclaration(declaration: KtDeclaration) {
+                super.visitDeclaration(declaration)
+                result += declaration
+            }
         }
 
         filesInScope.forEach { it.accept(visitor) }
@@ -82,11 +85,11 @@ private class KotlinStandaloneAnnotationsResolver(
         }
 
         val targetName = referencedName.shortName()
-        for (import in containingKtFile.importDirectives) {
-            val importedName = import.importedFqName ?: continue
+        for (importDirective in containingKtFile.importDirectives) {
+            val importedName = importDirective.importedFqName ?: continue
             when {
-                import.isAllUnder -> importedName.child(targetName).resolveToClassIds(candidates)
-                importedName.shortName() == targetName -> importedName.resolveToClassIds(candidates)
+                importDirective.isAllUnder -> importedName.child(targetName).resolveToClassIds(candidates)
+                importDirective.importedName == targetName -> importedName.resolveToClassIds(candidates)
             }
         }
 

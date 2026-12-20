@@ -95,6 +95,9 @@ abstract class ComplexCInteropTestBase : AbstractNativeSimpleTest() {
     @Test
     @TestMetadata("embedStaticLibraries.kt")
     fun testNativeLibraries() {
+        // KT-89938:-native-library flag doesn't work with caches
+        Assumptions.assumeFalse(testRunSettings.get<CacheMode>().useIncrementalCompilation)
+
         // Reuse the test data from the previous test for simplicity.
         val embedStaticLibrariesDir = interopDir.resolve("embedStaticLibraries")
         val bcFiles = (1..4).map {
@@ -259,6 +262,21 @@ abstract class ComplexCInteropTestBase : AbstractNativeSimpleTest() {
             listOf(TestName("interop_objc_tests"))
         )
         runExecutableAndVerify(testCase, testExecutable)
+    }
+
+    @Test
+    @TestMetadata("collectionLiteralVarargs")
+    fun testObjCCollectionLiteralVarargs() {
+        testDylibCinteropExe(
+            testName = "collectionLiteralVarargs",
+            hFile = "../tests/varargs.h",
+            mFile = "../tests/varargs.m",
+            defFile = "collectionLiteralVarargs.def",
+            ktFile = "collectionLiteralVarargs.kt",
+            // KT-81722: Exercise the Array.of lowering while collection literals are experimental.
+            // Remove these flags once that lowering is available with the default language settings.
+            extraCompilerOpts = listOf("-XXLanguage:+CollectionLiterals", "-XXLanguage:+CompanionBlocks"),
+        )
     }
 
     @Test

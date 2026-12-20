@@ -381,14 +381,14 @@ open class KaptIT : KaptBaseIT() {
     }
 
     @TestMetadata("kapt/simple")
-    @DisplayName("Kapt direct stub generation mode")
+    @DisplayName("Kapt jtree stub generation mode")
     @GradleTest
-    fun testDirectGenerationMode(gradleVersion: GradleVersion) {
+    fun testJTreeGenerationMode(gradleVersion: GradleVersion) {
         project("simple".withPrefix, gradleVersion) {
 
             buildScriptInjection {
                 val kaptExtension = project.extensions.getByType<KaptExtensionConfig>()
-                kaptExtension.stubGenerationScheme.set(KaptStubGenerationScheme.DIRECT)
+                kaptExtension.stubGenerationScheme.set(KaptStubGenerationScheme.JTREE)
             }
 
             build("build") {
@@ -745,7 +745,7 @@ open class KaptIT : KaptBaseIT() {
             buildAndFail("build") {
                 val actual = getErrorMessages()
                 assertEquals(
-                    expected = genJavaErrorString(7, 19),
+                    expected = genJavaErrorString(10, 17),
                     actual = actual
                 )
             }
@@ -947,6 +947,22 @@ open class KaptIT : KaptBaseIT() {
             assertEquals(ISOLATED_PROBES, buildAndReadProbes(isolationEnabled = true))
             assertEquals(true, buildAndReadProbes(isolationEnabled = false)[JAVAC_PROBE])
             assertEquals(ISOLATED_PROBES, buildAndReadProbes(isolationEnabled = true))
+        }
+    }
+
+    @TestMetadata("kapt/simple")
+    @MustRunOnChangesInBuildToolsApi
+    @DisplayName("KT-92598: Default detectMemoryLeaks works with compilers before and after 'default' was renamed to 'standard'")
+    @GradleWithCompilerVersionTest
+    @CompilerVersions(versions = ["2.5.0-Beta2", "2.4.20"])
+    fun testDefaultDetectMemoryLeaksWithOlderCompilers(gradleVersion: GradleVersion, compilerVersion: String) {
+        project("simple".withPrefix, gradleVersion) {
+            chooseCompilerVersion(compilerVersion)
+
+            build("build") {
+                assertTasksExecuted(":kaptGenerateStubsKotlin", ":kaptKotlin")
+                assertOutputDoesNotContain("The 'default' value for 'detectMemoryLeaks' is deprecated")
+            }
         }
     }
 

@@ -7,7 +7,8 @@ package org.jetbrains.kotlin.buildtools.tests.compilation.model
 
 import org.jetbrains.kotlin.buildtools.api.ExecutionPolicy
 import org.jetbrains.kotlin.buildtools.api.KotlinToolchains
-import org.jetbrains.kotlin.buildtools.api.js.JsHistoryBasedIncrementalCompilationConfiguration
+import org.jetbrains.kotlin.buildtools.api.UnsupportedToolchainException
+import org.jetbrains.kotlin.buildtools.api.BaseIncrementalCompilationConfiguration
 import org.jetbrains.kotlin.buildtools.api.js.JsPlatformToolchain.Companion.js
 import org.jetbrains.kotlin.buildtools.api.js.operations.JsKlibCompilationOperation
 import org.jetbrains.kotlin.buildtools.tests.CompilerExecutionStrategyConfiguration
@@ -22,7 +23,8 @@ class JsProject(
     defaultStrategyConfig: ExecutionPolicy,
     projectDirectory: Path,
     val useRichDtsGenerator: Boolean = false,
-) : AbstractProject<JsKlibCompilationOperation, JsKlibCompilationOperation.Builder, JsHistoryBasedIncrementalCompilationConfiguration.Builder>(
+    val icMode: KlibIcMode = KlibIcMode.HISTORY,
+) : AbstractProject<JsKlibCompilationOperation, JsKlibCompilationOperation.Builder, BaseIncrementalCompilationConfiguration.Builder>(
     kotlinToolchain,
     defaultStrategyConfig,
     projectDirectory,
@@ -54,6 +56,8 @@ class JsProject(
             ),
             registeredModules = registeredModules,
             useRichDtsGenerator = useRichDtsGenerator,
+            icMode = icMode,
+            snapshotConfig = snapshotConfig,
         )
         registeredModules.add(module)
         initModule(module, moduleName)
@@ -62,40 +66,40 @@ class JsProject(
 }
 
 fun BaseCompilationTest.jsProject(kotlinToolchain: KotlinToolchains, strategyConfig: ExecutionPolicy, action: JsProject.() -> Unit) {
-    jsProject(kotlinToolchain, strategyConfig, useRichDtsGenerator = false, action)
+    jsProject(kotlinToolchain, strategyConfig, useRichDtsGenerator = false, action = action)
 }
 
 fun BaseCompilationTest.jsProject(
     kotlinToolchain: KotlinToolchains,
     strategyConfig: ExecutionPolicy,
-    useRichDtsGenerator: Boolean,
+    useRichDtsGenerator: Boolean = false,
+    icMode: KlibIcMode = KlibIcMode.HISTORY,
     action: JsProject.() -> Unit,
 ) {
     kotlinToolchain.assumeJsIsSupported()
-    JsProject(kotlinToolchain, strategyConfig, workingDirectory, useRichDtsGenerator).use { project ->
+    JsProject(kotlinToolchain, strategyConfig, workingDirectory, useRichDtsGenerator, icMode).use { project ->
         project.action()
     }
 }
 
 fun BaseCompilationTest.jsProject(executionStrategy: CompilerExecutionStrategyConfiguration, action: JsProject.() -> Unit) {
-    jsProject(executionStrategy.first, executionStrategy.second, useRichDtsGenerator = false, action)
+    jsProject(executionStrategy.first, executionStrategy.second, useRichDtsGenerator = false, action = action)
 }
 
 fun BaseCompilationTest.jsProject(
     executionStrategy: CompilerExecutionStrategyConfiguration,
-    useRichDtsGenerator: Boolean,
+    useRichDtsGenerator: Boolean = false,
+    icMode: KlibIcMode = KlibIcMode.HISTORY,
     action: JsProject.() -> Unit,
 ) {
-    jsProject(executionStrategy.first, executionStrategy.second, useRichDtsGenerator, action)
+    jsProject(executionStrategy.first, executionStrategy.second, useRichDtsGenerator, icMode, action)
 }
 
 fun KotlinToolchains.assumeJsIsSupported() {
     try {
         js
-    } catch (e: Throwable) {
-        if (e.message?.startsWith("Unsupported") == true) {
-            assumeTrue(false) { "Kotlin/JS is not supported on this version" }
-        } else throw e
+    } catch (_: UnsupportedToolchainException) {
+        assumeTrue(false) { "Kotlin/JS is not supported on this version" }
     }
 }
 

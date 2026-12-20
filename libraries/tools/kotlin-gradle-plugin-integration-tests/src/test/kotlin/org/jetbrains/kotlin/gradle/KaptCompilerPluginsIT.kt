@@ -8,7 +8,7 @@ package org.jetbrains.kotlin.gradle
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.testbase.*
-import org.jetbrains.kotlin.gradle.uklibs.applyJvm
+import org.jetbrains.kotlin.gradle.testbase.applyJvm
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInCompilerPlugins
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.junit.jupiter.api.DisplayName
@@ -106,7 +106,7 @@ class KaptCompilerPluginsIT : KaptBaseIT() {
                 )
                 assertFileInProjectContains(
                     interfaceStub,
-                    "kotlin.coroutines.Continuation<kotlin.jvm.functions.Function0<kotlin.Unit>>",
+                    "kotlin.coroutines.Continuation<? super kotlin.jvm.functions.Function0<kotlin.Unit>>",
                 )
 
                 val classStub = "example/build/tmp/kapt3/stubs/main/repro/TestClass.java"

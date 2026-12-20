@@ -9,7 +9,9 @@ dependencies {
     api(project(":compiler:util"))
     api(project(":compiler:cli-base"))
     implementation(project(":compiler:psi:psi-frontend-utils"))
+    implementation(project(":compiler:frontend.common-psi"))
     implementation(project(":compiler:config.jvm"))
+    implementation(project(":core:language.targets.common"))
     implementation(project(":core:descriptors"))
     implementation(project(":core:descriptors.jvm"))
     api(project(":compiler:ir.backend.common"))
@@ -27,6 +29,7 @@ dependencies {
     implementation(project(":native:native.config"))
     implementation(project(":wasm:wasm.config"))
     implementation(project(":wasm:wasm.frontend"))
+    api(project(":compiler:incremental-compilation-klib:api"))
 
     compileOnly(toolsJarApi())
     compileOnly(intellijCore())

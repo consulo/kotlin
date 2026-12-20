@@ -1,6 +1,7 @@
 import com.github.gradle.node.npm.task.NpmTask
 import org.gradle.kotlin.dsl.support.serviceOf
 import org.gradle.internal.os.OperatingSystem
+import org.jetbrains.kotlin.testFederation.Domain.CommonBackend
 import org.jetbrains.kotlin.testFederation.testFederation
 import java.util.*
 
@@ -101,6 +102,7 @@ val jsShellVersion = libs.versions.jsShell
 val jsShellSuffix = when (currentOsType) {
     OsType(OsName.LINUX, OsArch.X86_32) -> "linux-i686"
     OsType(OsName.LINUX, OsArch.X86_64) -> "linux-x86_64"
+    OsType(OsName.LINUX, OsArch.ARM64) -> "linux-aarch64"
     OsType(OsName.MAC, OsArch.X86_64),
     OsType(OsName.MAC, OsArch.ARM64) -> "mac"
     OsType(OsName.WINDOWS, OsArch.X86_32) -> "win32"
@@ -154,6 +156,7 @@ dependencies {
     testFixturesApi(testFixtures(project(":js:js.tests")))
     testFixturesImplementation(intellijCore())
     testFixturesImplementation(project(":wasm:wasm.frontend"))
+    testFixturesImplementation(project(":core:compiler.common.wasm"))
     testFixturesApi(platform(libs.junit.bom))
     testFixturesApi(libs.junit.jupiter.api)
     testImplementation(project(":wasm:wasm.frontend"))
@@ -168,6 +171,7 @@ dependencies {
 
     implicitDependencies("org.mozilla:jsshell:${jsShellVersion.get()}:win64@zip")
     implicitDependencies("org.mozilla:jsshell:${jsShellVersion.get()}:linux-x86_64@zip")
+    implicitDependencies("org.mozilla:jsshell:${jsShellVersion.get()}:linux-aarch64@zip")
     implicitDependencies("org.mozilla:jsshell:${jsShellVersion.get()}:mac@zip")
 
     jsc("org.jsc:jsc:$jscOsDependentRevision:$jscOsDependentClassifier")
@@ -388,6 +392,7 @@ projectTests {
             smokeTests {
                 includeAutoSamples(percentage = 1)
             }
+            contractTestsFor(CommonBackend)
         }
     }
 
@@ -395,15 +400,27 @@ projectTests {
     // Tests without any of the group tags are run by the `wasmMiscTest` task.
     // The `wasmFirCompilerExtraTest` task is excluded from aggregate `wasmFirCompilerTest` task.
     wasmProjectTest("wasmFirCompilerExtraTest", tags = extraTag)
-    wasmProjectTest("wasmJsBoxTest", tags = jsBoxTag)
+    wasmProjectTest("wasmJsBoxTest", tags = jsBoxTag) {
+        testFederation {
+            smokeTests()
+        }
+    }
     wasmProjectTest("wasmJsBoxWithJscOnWindows", tags = jsBoxTag) {
         systemProperty("javascript.engine.JavaScriptCore.EnableOnWindows", "true")
+
+        testFederation {
+            smokeTests()
+        }
     }
     wasmProjectTest("wasmJsSplittingTest", tags = jsSplittingTag)
     wasmProjectTest("wasmJsMultiModuleTest", tags = jsMultiModuleTag)
     wasmProjectTest("wasmWasiBoxTest", tags = wasiBoxTag)
     wasmProjectTest("wasmIcTest", tags = "$icTag & !$extraTag")
-    wasmProjectTest("wasmMiscTest", tags = allTags.joinToString(" & ") { "!$it" })
+    wasmProjectTest("wasmMiscTest", tags = allTags.joinToString(" & ") { "!$it" }) {
+        testFederation {
+            contractTestsFor(CommonBackend)
+        }
+    }
 
     testData(project(":compiler").isolated, "testData/diagnostics")
     testData(project(":compiler").isolated, "testData/codegen")

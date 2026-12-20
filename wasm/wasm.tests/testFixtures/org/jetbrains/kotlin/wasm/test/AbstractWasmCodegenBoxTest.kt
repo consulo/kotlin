@@ -13,12 +13,14 @@ import org.jetbrains.kotlin.test.Constructor
 import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.TargetBackend
 import org.jetbrains.kotlin.test.TestInfrastructureInternals
+import org.jetbrains.kotlin.test.backend.BlackBoxCodegenSuppressor
 import org.jetbrains.kotlin.test.backend.handlers.NoIrCompilationErrorsHandler
 import org.jetbrains.kotlin.test.builders.TwoStageTestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
 import org.jetbrains.kotlin.test.builders.configureLoweredIrHandlersStep
 import org.jetbrains.kotlin.test.builders.klibArtifactsHandlersStep
 import org.jetbrains.kotlin.test.configuration.commonCodegenConfiguration
+import org.jetbrains.kotlin.test.configuration.defaultDiagnosticsDirectivesForCodegenTest
 import org.jetbrains.kotlin.test.directives.CodegenTestDirectives
 import org.jetbrains.kotlin.test.directives.DiagnosticsDirectives.DIAGNOSTICS
 import org.jetbrains.kotlin.test.directives.FirDiagnosticsDirectives
@@ -76,8 +78,6 @@ abstract class AbstractWasmCodegenBoxTest(
                 targetPlatform = platform,
                 wasmTarget = wasmTarget,
                 additionalSourceProvider = null,
-                customIgnoreDirective,
-                additionalIgnoreDirectives,
             )
             defaultDirectives {
                 +LanguageSettingsDirectives.ALLOW_KOTLIN_PACKAGE
@@ -89,6 +89,7 @@ abstract class AbstractWasmCodegenBoxTest(
             configureIgnoredTestSuppressor()
             useFailureSuppressors(
                 ::FirMetaInfoDiffSuppressor,
+                ::BlackBoxCodegenSuppressor.bind(customIgnoreDirective, additionalIgnoreDirectives)
             )
         }
         nonGroupingStage {
@@ -121,15 +122,7 @@ abstract class AbstractWasmCodegenBoxTest(
                 pathToTestDir,
                 testGroupOutputDirPrefix = this@AbstractWasmCodegenBoxTest::class.java.simpleName,
             )
-
-            forTestsNotMatching(
-                "compiler/testData/codegen/box/diagnostics/functions/tailRecursion/*" or
-                        "compiler/testData/diagnostics/*"
-            ) {
-                defaultDirectives {
-                    DIAGNOSTICS with "-warnings"
-                }
-            }
+            defaultDiagnosticsDirectivesForCodegenTest()
         }
         groupingStage {
             facadeStep(WasmInProcessSecondStageFacade::Grouping)

@@ -2,7 +2,9 @@
 
 Automated system for managing test data files across multiple test configurations.
 
-It supports only tests which implement `ManagedTest` interface and are generated (`*Generated` suffix).
+It supports only tests which implement `ManagedTest` interface and are generated (`*Generated` suffix). It discovers them in
+the test classes of the module, as its `test` task does (see the
+[convention plugin](../../repo/gradle-build-conventions/test-data-manager-convention/README.md#test-discovery)).
 
 ## Core Concepts
 
@@ -11,7 +13,7 @@ It supports only tests which implement `ManagedTest` interface and are generated
 Tests declare `TestVariantChain` via `ManagedTest.variantChain`:
 - `[]` (empty) — golden configuration, writes to `.txt` files
 - `["js"]` — writes to `.js.txt` files
-- `["knm", "wasm"]` — writes to `.js.txt` files (only the **last** variant determines the output file)
+- `["knm", "wasm"]` — writes to `.wasm.txt` files (only the **last** variant determines the output file)
 
 **Priority rule**: Tests are grouped by variant chain **depth**. Fewer variants = higher priority.
 - Depth 0 (golden) runs first
@@ -105,21 +107,124 @@ Why this hierarchy?
    In most cases the output is the same as the golden one, so there is no need to share it with `lib`. `[kmp]` could be used as the shared variant,
    but effectively there are no such cases that it would help to deduplicate the data.
 
+#### Compiler tests with inline diagnostics
+
+A compiler test ([AbstractKotlinCompilerTest](../../compiler/tests-common-new/testFixtures/org/jetbrains/kotlin/test/runners/AbstractKotlinCompilerTest.kt))
+implementing `ManagedTest` gets [ManagedTestData](../../compiler/test-infrastructure/testFixtures/org/jetbrains/kotlin/test/services/ManagedTestData.kt):
+its test data file is both the input and the expected output, so the variants go before the extension of the test data (`foo.ll.kt`,
+`foo.ll.test.kts`), and the test reads the expected file of its chain. The compiler's phased light tree diagnostic test is the golden one
+(`[]`), the LL diagnostic tests are `[ll]`, `[ll, reversed]` and `[ll, partialBody]`; the chains of all configurations are in
+[compiler/testData/diagnostics/AGENTS.md](../../compiler/testData/diagnostics/AGENTS.md#variant-files).
+
+The dumps of such a test (`foo.fir.txt`, `foo.dot`, …) are managed with the same chain, the variant before the dump extension
+(`foo.reversed.fir.txt` → `foo.ll.fir.txt` → `foo.fir.txt`), via `ManagedTestData.assertEqualsToDump`.
+
 ### Convergence Loop
 
 Within each group, tests may update files that other tests depend on.
 The runner executes passes until no more updates occur (max 10 passes).
+`checkTestData` writes no files, so it runs a single pass, and a flaky failure is not retried.
 
 ## Modes
 
-- `CHECK` — fail on mismatch (default, for CI)
-- `UPDATE` — silently update files on mismatch
+- `CHECK` — fail on mismatch, never write (`checkTestData`, CI)
+- `UPDATE` — silently update files on mismatch (`updateTestData`)
 
-Set via `-Dkotlin.test.data.manager.mode=check|update` (managed by Gradle tasks automatically)
+Set via `-Dorg.jetbrains.kotlin.testDataManager.options.mode=check|update` (managed by Gradle tasks automatically).
+These are the only two modes. A plain test run, started without the mode (the `test` task, the IDE gutter), is not
+`checkTestData`: it fails on mismatch like CHECK, but locally it still creates a missing golden file and deletes
+redundant ones; see the behavior matrix in [AGENTS.md](AGENTS.md).
 
 ## Usage
 
-### Global Execution (Recommended)
+### Wrapper (recommended for agents and scripts)
+
+[`test-data-manager`](test-data-manager) (`test-data-manager.bat` on Windows) runs the wrapper of
+[`test-data-manager-cli`](test-data-manager-cli): it runs `checkTestData` or `updateTestData` in the modules with
+managed test data in one Gradle build with a shared run id, passes the options to the runner as is, and aggregates the
+reports the modules print into one summary:
+
+```bash
+# Check test data under a directory
+analysis/test-data-manager/test-data-manager check --path compiler/psi/psi-impl/testData/psi/annotation
+
+# Update it; the summary lists the created, updated and deleted files
+analysis/test-data-manager/test-data-manager update --path compiler/psi/psi-impl/testData/psi/annotation
+
+# Several paths go into one --path, separated by commas, as in the testDataPath option of the tasks
+analysis/test-data-manager/test-data-manager check \
+    --path compiler/psi/psi-impl/testData/psi/annotation,compiler/psi/psi-impl/testData/psi/examples
+
+# Limit the modules, print the summary as JSON
+analysis/test-data-manager/test-data-manager check --path analysis/analysis-api/testData/components \
+    --module :analysis:analysis-api-fir --json
+```
+
+`--help` lists the options; `--gradle-arg` passes an argument to both builds of a run, except those the Tooling API doesn't take, like
+`--no-daemon` or `--stop`, which fail the run. On top of the module reports, it fails when a module wrote no report for the run (the task
+didn't run, or its JVM crashed) and when no test in any module matches the filters. The Gradle output goes to
+`build/test-data-manager/<runId>.gradle.log` and the summary to `build/test-data-manager/<runId>.summary.json`. Both
+paths are printed to stderr, each on its own line, before Gradle starts, so a long run can be followed. The summary path
+is also the last line of the output (`--json` prints the file instead of the text). The summary is written at once
+when the run ends, so it is never read half-written. Whether the run is over is told by the process exit, not by the
+file: a killed wrapper writes none. The summary is an index: the status, the run errors, the totals, the
+counts of problems and changed files by kind, and the module reports, which hold the entries themselves. The text output
+lists at most 50 entries of each kind. The 5 most recent runs are kept. `--run-id` sets the id, and so the paths of the
+log, the summary and the module reports, in advance. When Gradle fails for another reason than a failing module report
+(a compilation error, a configuration failure, an unknown module), the summary lists its failures as the console shows
+them under `What went wrong`, and the compiler errors from the log (`gradleFailures` and `compilerErrors`).
+
+`--rerun <runId>` runs, instead of `--path`, the test data files of the tests that failed in that run with a problem or
+a test error, so `update --rerun <runId>` after a `check` updates just what failed. All the variants of these files run
+again, as they depend on each other. The rerun is a run of its own, with its own id; the run it reruns is kept as long
+as it runs, its module reports included (the `rerunId` option). It fails before Gradle when a test data file is gone
+since, and it fails when the failures of the run aren't all known: a module without a report, a failure without a test
+data path.
+
+Compared with calling Gradle directly, the command is much shorter, a mistyped option fails instead of being ignored
+(Gradle silently ignores an unknown `-P` property, so a misspelled `testDataPath` would run every test), and the output
+is a few lines however many modules run.
+
+With `--path`, it runs only the modules whose declared test data (`projectTests { testData(...) }`) is in or under the
+paths, so the others aren't even built. The declarations are complete: a module with managed test data must apply
+`test-inputs-check`, which fails its tests on any test data they read without declaring it. A path that doesn't exist
+fails the run before the tests are built, and so does a path outside the test data of every module, while the modules
+of the other paths still run. A module runs for any path in its test data, even one none of its tests has, like an
+output file (`foo.txt`) or a new test data file before `./gradlew generateTests`. Each module reports the paths none of
+its tests is in (`unmatchedTestDataPaths`), and a path no module that ran has a test of fails the run, with a hint on both
+causes, while the other paths still run their tests.
+The summary lists the skipped modules. `--module` runs the given modules as is.
+It takes a project path, with or without the leading `:`, or the module directory (`analysis/stubs`).
+
+Exit codes: `0` passed, `1` test data problems or test errors, `2` the run itself failed (run errors of a module, a
+missing report, Gradle failing without a failing report), `130` interrupted with Ctrl+C. An interrupt asks Gradle to
+cancel the build and waits for it; a second Ctrl+C stops waiting, and the daemon cancels the build once the wrapper is
+gone. The summary is still written, with `"interrupted": true` and the reports of the modules that finished.
+
+#### How it runs
+
+The launcher builds the wrapper with Gradle (`:analysis:test-data-manager:test-data-manager-cli:installCli`) on the
+first run and whenever the sources of the test data manager or the versions of the dependencies change, and keeps each
+build in `build/test-data-manager/cli/<key>`, named by the git trees of `analysis/test-data-manager` and
+`gradle/libs.versions.toml`: switching branches back and forth doesn't rebuild it. With uncommitted changes there, each
+run asks Gradle whether to rebuild, a few seconds, and runs the wrapper from the build directory of the module. Otherwise, the start costs about 0.1 s.
+It needs Java 17 or newer from `JAVA_HOME` or the `PATH`, as `gradlew` does.
+
+Each run first asks Gradle for the modules with managed test data, their directories and their declared test data
+(`./gradlew -q testDataManagerModule`): about a second when the configuration cache has the build, a configuration of
+the build after a change of the build scripts. Then it runs the tests of the selected modules in a second build. It
+runs both through the Gradle Tooling API, with the Gradle of the wrapper and the daemons `./gradlew` uses: the failures of the tasks and of the build come as data instead of being
+read from the console, and the build is cancelled the same way on every platform. The rules it shares with the runner
+(the option names, the run ids, how a `testDataPath` entry resolves and which tests it includes) and the model of the
+module reports, which both write and read with kotlinx.serialization, are in the main source set of this module.
+
+Its tests run in temporary directories with a fake Gradle:
+
+```bash
+./gradlew :analysis:test-data-manager:test-data-manager-cli:test -q
+```
+
+### Global Execution
 
 Run across all modules with the test-data-manager plugin:
 

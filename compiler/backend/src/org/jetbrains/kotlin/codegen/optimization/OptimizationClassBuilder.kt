@@ -35,10 +35,12 @@ class OptimizationClassBuilder(private val delegate: ClassBuilder, private val g
         signature: String?,
         exceptions: Array<out String>?
     ): MethodVisitor {
+        val mandatoryTransformationsOnly =
+            name.endsWith(FOR_INLINE_SUFFIX) || origin != null && generationState.isInlineVersionOfSuspendFunction(origin)
+
         return OptimizationMethodVisitor(
             super.newMethod(origin, access, name, desc, signature, exceptions),
-            name.endsWith(FOR_INLINE_SUFFIX),
-            generationState, access, name, desc, signature, exceptions
+            generationState, mandatoryTransformationsOnly, access, name, desc, signature, exceptions
         )
     }
 }

@@ -21,7 +21,7 @@ import org.jetbrains.kotlin.cli.CliDiagnostics.ROOTS_RESOLUTION_ERROR
 import org.jetbrains.kotlin.cli.common.CLIConfigurationKeys
 import org.jetbrains.kotlin.cli.common.config.ContentRoot
 import org.jetbrains.kotlin.cli.common.config.KotlinSourceRoot
-import org.jetbrains.kotlin.cli.jvm.modules.CoreJrtFileSystem
+import org.jetbrains.kotlin.cli.jvm.modules.JrtFileSystems
 import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.JVMConfigurationKeys
@@ -75,7 +75,13 @@ fun CompilerConfiguration.precompiledOutputRoots(): List<JvmClasspathRootId> =
 
 data class JavaSourceRoot(override val file: File, val packagePrefix: String?) : JvmContentRoot
 
-data class JvmModulePathRoot(override val file: File) : JvmContentRoot
+/**
+ * [isFromClasspath] is `true` for a classpath root that is also added to the module path, as it is when a named module is compiled.
+ */
+data class JvmModulePathRoot @JvmOverloads constructor(
+    override val file: File,
+    val isFromClasspath: Boolean = false,
+) : JvmContentRoot
 
 fun CompilerConfiguration.addJvmClasspathRoot(file: File) {
     add(CLIConfigurationKeys.CONTENT_ROOTS, JvmClasspathRoot(file))
@@ -131,7 +137,7 @@ fun CompilerConfiguration.configureJdkClasspathRoots() {
     val javaRoot = get(JVMConfigurationKeys.JDK_HOME) ?: File(System.getProperty("java.home"))
     val classesRoots = PathUtil.getJdkClassesRootsFromJdkOrJre(javaRoot)
 
-    if (!CoreJrtFileSystem.isModularJdk(javaRoot)) {
+    if (!JrtFileSystems.isModularJdk(javaRoot.toPath())) {
         if (classesRoots.isEmpty()) {
             this.report(ROOTS_RESOLUTION_ERROR, "No class roots are found in the JDK path: $javaRoot")
         } else {

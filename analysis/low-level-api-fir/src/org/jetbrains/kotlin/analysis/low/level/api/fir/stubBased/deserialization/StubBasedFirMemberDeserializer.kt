@@ -37,19 +37,14 @@ import org.jetbrains.kotlin.fir.utils.exceptions.withFirSymbolEntry
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.*
 import org.jetbrains.kotlin.psi.*
-import org.jetbrains.kotlin.psi.KtImplementationDetail
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
 import org.jetbrains.kotlin.psi.psiUtil.isFromCompanionBlock
 import org.jetbrains.kotlin.psi.stubs.KotlinConstructorStub
 import org.jetbrains.kotlin.psi.stubs.KotlinModifierListStub
-import org.jetbrains.kotlin.psi.stubs.impl.KotlinEnumEntryStubImpl
-import org.jetbrains.kotlin.psi.stubs.impl.KotlinModifierListStubImpl
-import org.jetbrains.kotlin.psi.stubs.impl.KotlinParameterStubImpl
-import org.jetbrains.kotlin.psi.stubs.impl.KotlinPropertyAccessorStubImpl
-import org.jetbrains.kotlin.psi.stubs.impl.KotlinPropertyStubImpl
-import org.jetbrains.kotlin.psi.stubs.impl.KotlinTypeAliasStubImpl
+import org.jetbrains.kotlin.psi.stubs.impl.*
 import org.jetbrains.kotlin.resolve.ReturnValueStatus
 import org.jetbrains.kotlin.serialization.deserialization.descriptors.DeserializedContainerSource
+import org.jetbrains.kotlin.util.OnlyForDefaultLanguageFeatureDisabled
 import org.jetbrains.kotlin.utils.addToStdlib.runIf
 import org.jetbrains.kotlin.utils.addToStdlib.runUnless
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
@@ -208,7 +203,7 @@ internal class StubBasedFirMemberDeserializer(
             this.scopeProvider = scopeProvider
             this.name = name
             val visibility = typeAlias.visibility
-            status = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+            status = FirResolvedClassLikeDeclarationStatusWithLazyEffectiveVisibility(
                 visibility,
                 Modality.FINAL,
                 visibility.toLazyEffectiveVisibility(owner = null)
@@ -241,7 +236,7 @@ internal class StubBasedFirMemberDeserializer(
         propertySymbol: FirPropertySymbol,
         local: StubBasedFirDeserializationContext,
         propertySource: KtSourceElement?,
-        propertyStatus: FirResolvedDeclarationStatusWithLazyEffectiveVisibility,
+        propertyStatus: FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility,
         isStatic: Boolean,
     ): FirPropertyAccessor = loadPropertyAccessor(
         psiPropertyAccessor = getter,
@@ -270,7 +265,7 @@ internal class StubBasedFirMemberDeserializer(
         propertySymbol: FirPropertySymbol,
         local: StubBasedFirDeserializationContext,
         propertySource: KtSourceElement?,
-        propertyStatus: FirResolvedDeclarationStatusWithLazyEffectiveVisibility,
+        propertyStatus: FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility,
         isStatic: Boolean,
     ): FirPropertyAccessor = loadPropertyAccessor(
         psiPropertyAccessor = setter,
@@ -292,7 +287,7 @@ internal class StubBasedFirMemberDeserializer(
         propertySymbol: FirPropertySymbol,
         local: StubBasedFirDeserializationContext,
         propertySource: KtSourceElement?,
-        propertyStatus: FirResolvedDeclarationStatusWithLazyEffectiveVisibility,
+        propertyStatus: FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility,
         isStatic: Boolean,
     ): FirPropertyAccessor {
         val accessor = if (psiPropertyAccessor?.hasBody() == true) {
@@ -303,7 +298,7 @@ internal class StubBasedFirMemberDeserializer(
                 this.returnTypeRef = if (isGetter) returnTypeRef else FirImplicitUnitTypeRef(source)
                 resolvePhase = FirResolvePhase.ANALYZED_DEPENDENCIES
                 this.isGetter = isGetter
-                status = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+                status = FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility(
                     psiPropertyAccessor.visibility,
                     psiPropertyAccessor.modality,
                     psiPropertyAccessor.visibility.toLazyEffectiveVisibility(classSymbol),
@@ -329,7 +324,7 @@ internal class StubBasedFirMemberDeserializer(
             }
 
             @OptIn(FirImplementationDetail::class)
-            val status = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+            val status = FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility(
                 visibility = propertyStatus.visibility,
                 modality = propertyStatus.modality,
                 lazyEffectiveVisibility = propertyStatus.lazyEffectiveVisibility,
@@ -346,6 +341,7 @@ internal class StubBasedFirMemberDeserializer(
                     origin = initialOrigin,
                     propertyTypeRef = propertyTypeRef,
                     propertySymbol = propertySymbol,
+                    symbol = FirPropertyAccessorSymbol(),
                     status = status,
                     resolvePhase = FirResolvePhase.ANALYZED_DEPENDENCIES,
                 )
@@ -356,6 +352,7 @@ internal class StubBasedFirMemberDeserializer(
                     origin = initialOrigin,
                     propertyTypeRef = propertyTypeRef,
                     propertySymbol = propertySymbol,
+                    propertyAccessorSymbol = FirPropertyAccessorSymbol(),
                     status = status,
                     resolvePhase = FirResolvePhase.ANALYZED_DEPENDENCIES,
                 )
@@ -409,12 +406,12 @@ internal class StubBasedFirMemberDeserializer(
             this.symbol = symbol
             dispatchReceiverType = c.dispatchReceiver
             val visibility = parameter.visibility
-            val resolvedStatus = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+            val resolvedStatus = FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility(
                 visibility,
                 parameter.modality,
                 visibility.toLazyEffectiveVisibility(classSymbol),
             ).apply {
-                setPropertyModifiers(parameter, isStatic)
+                setPropertyModifiers(parameter, isStatic = false)
             }
 
             status = resolvedStatus
@@ -437,8 +434,9 @@ internal class StubBasedFirMemberDeserializer(
                 ).toMutableList(),
                 returnTypeRef.copyWithNewSourceKind(KtFakeSourceElementKind.DefaultAccessor.BackingField),
                 isVar,
-                symbol,
-                status,
+                symbol = FirBackingFieldSymbol(),
+                propertySymbol = symbol,
+                status = status,
             ).apply {
                 containingClassForStaticMemberAttr = c.dispatchReceiver?.lookupTag
             }
@@ -478,7 +476,7 @@ internal class StubBasedFirMemberDeserializer(
             @OptIn(FirImplementationDetail::class)
             hasBackingFieldAttr = false
 
-            isDeserializedPropertyFromAnnotation = true
+            isDeserializedMemberPropertyFromAnnotation = true
 
             setLazyPublishedVisibility(c.session)
             this.getter?.setLazyPublishedVisibility(annotations, this, c.session)
@@ -496,7 +494,7 @@ internal class StubBasedFirMemberDeserializer(
         propertySymbol: FirPropertySymbol,
         local: StubBasedFirDeserializationContext,
         propertySource: KtSourceElement?,
-        propertyStatus: FirResolvedDeclarationStatusWithLazyEffectiveVisibility,
+        propertyStatus: FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility,
     ): FirPropertyAccessor {
         val accessor = loadPropertyAccessor(
             psiPropertyAccessor = null,
@@ -543,6 +541,7 @@ internal class StubBasedFirMemberDeserializer(
         val propertyModality = property.modality
         val isVar = property.isVar
         val isStatic = property.hasModifier(KtTokens.COMPANION_KEYWORD) || property.isFromCompanionBlock
+        val isAnnotationPropertyParameter = isFromAnnotation && !isStatic
 
         val propertyStub: KotlinPropertyStubImpl = property.compiledStub
 
@@ -557,7 +556,7 @@ internal class StubBasedFirMemberDeserializer(
             this.symbol = symbol
             dispatchReceiverType = runUnless(isStatic) { c.dispatchReceiver }
             val visibility = property.visibility
-            val resolvedStatus = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+            val resolvedStatus = FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility(
                 visibility,
                 propertyModality,
                 visibility.toLazyEffectiveVisibility(classSymbol)
@@ -583,8 +582,9 @@ internal class StubBasedFirMemberDeserializer(
                 backingFieldAnnotations.toMutableList(),
                 returnTypeRef.copyWithNewSourceKind(KtFakeSourceElementKind.DefaultAccessor.BackingField),
                 isVar,
-                symbol,
-                status,
+                symbol = FirBackingFieldSymbol(),
+                propertySymbol = symbol,
+                status = status,
             ).apply {
                 containingClassForStaticMemberAttr = c.dispatchReceiver?.lookupTag
             }
@@ -620,12 +620,8 @@ internal class StubBasedFirMemberDeserializer(
             this.initializer = c.annotationDeserializer.loadConstant(
                 property,
                 type = returnTypeRef.coneType,
-                isFromAnnotation,
+                isAnnotationPropertyParameter,
             )
-
-            property.contextReceivers.mapTo(contextParameters) {
-                local.memberDeserializer.loadContextReceiver(it, symbol)
-            }
 
             property.contextParameters.mapTo(contextParameters) {
                 local.memberDeserializer.loadContextParameter(it, symbol)
@@ -638,8 +634,8 @@ internal class StubBasedFirMemberDeserializer(
                 hasBackingFieldAttr = hasBackingField
             }
 
-            if (isFromAnnotation) {
-                isDeserializedPropertyFromAnnotation = true
+            if (isAnnotationPropertyParameter) {
+                isDeserializedMemberPropertyFromAnnotation = true
             }
 
             if (propertyStub.hasDelegate) {
@@ -663,7 +659,7 @@ internal class StubBasedFirMemberDeserializer(
         }
     }
 
-    private fun FirResolvedDeclarationStatusWithLazyEffectiveVisibility.setPropertyModifiers(
+    private fun FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility.setPropertyModifiers(
         modifierListOwner: KtModifierListOwner,
         isStatic: Boolean,
     ) {
@@ -677,23 +673,6 @@ internal class StubBasedFirMemberDeserializer(
         setSpecialFlags(modifierListOwner.modifierList)
     }
 
-    private fun loadContextReceiver(contextReceiver: KtContextReceiver, containingDeclarationSymbol: FirBasedSymbol<*>): FirValueParameter {
-        return buildValueParameter {
-            this.source = KtRealPsiSourceElement(contextReceiver)
-            this.moduleData = c.moduleData
-            this.origin = initialOrigin
-            this.name = SpecialNames.UNDERSCORE_FOR_UNUSED_VAR
-            this.symbol = FirValueParameterSymbol()
-            this.returnTypeRef = contextReceiver.typeReference()?.toTypeRef(c) ?: errorWithAttachment("KtParameter doesn't have type") {
-                withPsiEntry("contextReceiver", contextReceiver)
-                withFirSymbolEntry("functionSymbol", containingDeclarationSymbol)
-            }
-            this.containingDeclarationSymbol = containingDeclarationSymbol
-            this.valueParameterKind = FirValueParameterKind.LegacyContextReceiver
-            this.resolvePhase = FirResolvePhase.ANALYZED_DEPENDENCIES
-        }
-    }
-
     private fun loadContextParameter(
         parameter: KtParameter,
         containingDeclarationSymbol: FirCallableSymbol<*>,
@@ -702,25 +681,6 @@ internal class StubBasedFirMemberDeserializer(
         containingSymbol = containingDeclarationSymbol,
         kind = FirValueParameterKind.ContextParameter,
     )
-
-    internal fun createContextReceiversForClass(
-        classOrObject: KtClassOrObject,
-        containingDeclarationSymbol: FirBasedSymbol<*>,
-    ): List<FirValueParameter> {
-        return classOrObject.contextReceivers.mapNotNull { it.typeReference() }.map {
-            buildValueParameter {
-                this.source = KtRealPsiSourceElement(it)
-                this.moduleData = c.moduleData
-                this.origin = initialOrigin
-                this.name = SpecialNames.UNDERSCORE_FOR_UNUSED_VAR
-                this.symbol = FirValueParameterSymbol()
-                this.returnTypeRef = it.toTypeRef(c)
-                this.containingDeclarationSymbol = containingDeclarationSymbol
-                this.valueParameterKind = FirValueParameterKind.ContextParameter
-                this.resolvePhase = FirResolvePhase.ANALYZED_DEPENDENCIES
-            }
-        }
-    }
 
     private fun loadReceiverParameter(
         receiverTypeReference: KtTypeReference,
@@ -760,7 +720,7 @@ internal class StubBasedFirMemberDeserializer(
             receiverParameter = function.receiverTypeReference?.let { loadReceiverParameter(it, local, symbol) }
             name = callableName
             val visibility = function.visibility
-            status = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+            status = FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility(
                 visibility,
                 function.modality,
                 visibility.toLazyEffectiveVisibility(classSymbol)
@@ -789,10 +749,6 @@ internal class StubBasedFirMemberDeserializer(
             annotations += c.annotationDeserializer.loadAnnotations(function)
             deprecationsProvider = annotations.getDeprecationsProviderFromAnnotations(c.session, fromJava = false)
             this.containerSource = c.containerSource
-
-            function.contextReceivers.mapTo(contextParameters) {
-                local.memberDeserializer.loadContextReceiver(it, symbol)
-            }
 
             function.contextParameters.mapTo(contextParameters) {
                 local.memberDeserializer.loadContextParameter(it, symbol)
@@ -845,7 +801,7 @@ internal class StubBasedFirMemberDeserializer(
             returnTypeRef = delegatedSelfType
             val visibility = constructor.visibility
             val isInner = classBuilder.status.isInner
-            status = FirResolvedDeclarationStatusWithLazyEffectiveVisibility(
+            status = FirResolvedCallableDeclarationStatusWithLazyEffectiveVisibility(
                 visibility,
                 Modality.FINAL,
                 visibility.toLazyEffectiveVisibility(classBuilder.symbol)
@@ -853,7 +809,6 @@ internal class StubBasedFirMemberDeserializer(
                 isExpect = constructor.hasExpectModifier() || classOrObject.hasExpectModifier()
                 isActual = false
                 isOverride = false
-                this.isInner = isInner
                 setSpecialFlags(constructor.modifierList)
             }
             isLocal = false
@@ -877,7 +832,9 @@ internal class StubBasedFirMemberDeserializer(
             containerSource = c.containerSource
             deprecationsProvider = annotations.getDeprecationsProviderFromAnnotations(c.session, fromJava = false)
 
-            contextParameters.addAll(local.memberDeserializer.createContextReceiversForClass(classOrObject, symbol))
+            constructor.contextParameters.mapTo(contextParameters) {
+                local.memberDeserializer.loadContextParameter(it, symbol)
+            }
 
             val constructorStub: KotlinConstructorStub<*> = when (constructor) {
                 is KtPrimaryConstructor -> constructor.compiledStub
@@ -892,7 +849,7 @@ internal class StubBasedFirMemberDeserializer(
         }
     }
 
-    private fun FirDeclarationStatusImpl.setSpecialFlags(modifierList: KtModifierList?) {
+    private fun FirCallableDeclarationStatusImpl.setSpecialFlags(modifierList: KtModifierList?) {
         if (modifierList == null) return
         val modifierListStub: KotlinModifierListStubImpl = modifierList.compiledStub
         val hasMustUse = modifierListStub.hasSpecialFlag(KotlinModifierListStub.SpecialFlag.MustUseReturnValue)
@@ -937,7 +894,9 @@ internal class StubBasedFirMemberDeserializer(
         }
 
         val name = parameter.name
-        this.name = if (name == "_") {
+        // Unnamed context parameters are serialized as `<unused var>`, which stubs show as `_`;
+        // a regular parameter `_` keeps its name, as in `FirMemberDeserializer`
+        this.name = if (kind == FirValueParameterKind.ContextParameter && name == "_") {
             SpecialNames.UNDERSCORE_FOR_UNUSED_VAR
         } else {
             KtPsiUtil.safeName(name)
@@ -960,7 +919,7 @@ internal class StubBasedFirMemberDeserializer(
     }.also { valueParameter ->
         val parameterStub: KotlinParameterStubImpl = parameter.compiledStub
         parameterStub.equalityBoundType?.let { typeBean ->
-            valueParameter.equalityBoundType = c.typeDeserializer.type(typeBean)
+            valueParameter.equalityBoundType = c.typeDeserializer.type(typeBean, parameter)
         }
     }
 
@@ -985,7 +944,7 @@ internal class StubBasedFirMemberDeserializer(
             returnTypeRef = buildResolvedTypeRef { coneType = enumType }
             name = Name.identifier(enumEntryName)
             this.symbol = FirEnumEntrySymbol(CallableId(classId, name))
-            this.status = FirResolvedDeclarationStatusImpl(
+            this.status = FirResolvedCallableDeclarationStatusImpl(
                 Visibilities.Public,
                 Modality.FINAL,
                 EffectiveVisibility.Public
@@ -1000,6 +959,14 @@ internal class StubBasedFirMemberDeserializer(
             attributes.applyKDoc(enumEntryStub.kdocText)
         }.apply {
             containingClassForStaticMemberAttr = c.dispatchReceiver!!.lookupTag
+
+            val deprecationsProvider = getDeprecationsProvider(c.session)
+            if (deprecationsProvider !is EmptyDeprecationsProvider) {
+                @OptIn(OnlyForDefaultLanguageFeatureDisabled::class)
+                isDeserializedEnumEntryWithDeprecations = true
+            }
+
+            replaceDeprecationsProvider(deprecationsProvider)
         }
         return enumEntry
     }

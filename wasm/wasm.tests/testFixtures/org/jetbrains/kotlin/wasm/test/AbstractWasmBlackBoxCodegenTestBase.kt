@@ -18,7 +18,7 @@ import org.jetbrains.kotlin.test.backend.ir.IrDiagnosticsHandler
 import org.jetbrains.kotlin.test.builders.*
 import org.jetbrains.kotlin.test.configuration.commonCodegenConfiguration
 import org.jetbrains.kotlin.test.configuration.commonIrHandlersForCodegenTest
-import org.jetbrains.kotlin.test.directives.DiagnosticsDirectives.DIAGNOSTICS
+import org.jetbrains.kotlin.test.configuration.defaultDiagnosticsDirectivesForCodegenTest
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.LANGUAGE
 import org.jetbrains.kotlin.test.directives.WasmEnvironmentConfigurationDirectives
 import org.jetbrains.kotlin.test.directives.model.ValueDirective
@@ -65,8 +65,6 @@ abstract class AbstractWasmBlackBoxCodegenTestBase<R : ResultingArtifact.Fronten
             targetPlatform,
             wasmTarget,
             additionalSourceProvider,
-            customIgnoreDirective,
-            additionalIgnoreDirectives,
         )
         setupStepsForWasmFirstStageUpToSerialization()
         commonConfigurationForWasmSecondStageTest(
@@ -84,20 +82,15 @@ abstract class AbstractWasmBlackBoxCodegenTestBase<R : ResultingArtifact.Fronten
             useHandlers(::WasmIrHandler)
             useHandlers(::WasmDtsHandler)
         }
+
+        useFailureSuppressors(
+            ::BlackBoxCodegenSuppressor.bind(customIgnoreDirective, additionalIgnoreDirectives),
+        )
     }
 
     override fun configure(builder: TestConfigurationBuilder) = with(builder) {
         commonConfigurationForWasmBlackBoxCodegenTest(customIgnoreDirective, additionalIgnoreDirectives)
-
-        forTestsNotMatching(
-            "compiler/testData/codegen/box/diagnostics/functions/tailRecursion/*" or
-                    "compiler/testData/diagnostics/*"
-        ) {
-            defaultDirectives {
-                DIAGNOSTICS with "-warnings"
-            }
-        }
-
+        defaultDiagnosticsDirectivesForCodegenTest()
         enableMetaInfoHandler()
     }
 }
@@ -108,8 +101,6 @@ fun <R : ResultingArtifact.FrontendOutput<R>, I : ResultingArtifact.BackendInput
     targetPlatform: TargetPlatform,
     wasmTarget: WasmTarget,
     additionalSourceProvider: Constructor<AdditionalSourceProvider>?,
-    customIgnoreDirective: ValueDirective<TargetBackend>? = null,
-    additionalIgnoreDirectives: List<ValueDirective<TargetBackend>>? = null,
 ) {
     globalDefaults {
         frontend = targetFrontend
@@ -138,10 +129,6 @@ fun <R : ResultingArtifact.FrontendOutput<R>, I : ResultingArtifact.BackendInput
 
     @OptIn(org.jetbrains.kotlin.test.TestInfrastructureInternals::class)
     useModuleStructureTransformers(WasmCoroutineHelpersModuleTransformer)
-
-    useFailureSuppressors(
-        ::BlackBoxCodegenSuppressor.bind(customIgnoreDirective, additionalIgnoreDirectives),
-    )
 }
 
 fun TestConfigurationBuilder.setupStepsForWasmFirstStageUpToSerialization(

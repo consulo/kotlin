@@ -64,9 +64,21 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("annotationArgumentNames.kt")
+    public void testAnnotationArgumentNames() {
+      run("annotationArgumentNames.kt");
+    }
+
+    @Test
     @TestMetadata("annotationArguments.kt")
     public void testAnnotationArguments() {
       run("annotationArguments.kt");
+    }
+
+    @Test
+    @TestMetadata("annotationEnumEntryNames.kt")
+    public void testAnnotationEnumEntryNames() {
+      run("annotationEnumEntryNames.kt");
     }
 
     @Test
@@ -108,6 +120,30 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("companionBlocks.kt")
+    public void testCompanionBlocks() {
+      run("companionBlocks.kt");
+    }
+
+    @Test
+    @TestMetadata("companionBlocksBetweenMembers.kt")
+    public void testCompanionBlocksBetweenMembers() {
+      run("companionBlocksBetweenMembers.kt");
+    }
+
+    @Test
+    @TestMetadata("companionBlocksInInterface.kt")
+    public void testCompanionBlocksInInterface() {
+      run("companionBlocksInInterface.kt");
+    }
+
+    @Test
+    @TestMetadata("companionBlocksOnly.kt")
+    public void testCompanionBlocksOnly() {
+      run("companionBlocksOnly.kt");
+    }
+
+    @Test
     @TestMetadata("constructorVisibility.kt")
     public void testConstructorVisibility() {
       run("constructorVisibility.kt");
@@ -126,9 +162,33 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("emptyPrimaryConstructor.kt")
+    public void testEmptyPrimaryConstructor() {
+      run("emptyPrimaryConstructor.kt");
+    }
+
+    @Test
     @TestMetadata("explicitInlineValueClass.kt")
     public void testExplicitInlineValueClass() {
       run("explicitInlineValueClass.kt");
+    }
+
+    @Test
+    @TestMetadata("externalClassMembers.kt")
+    public void testExternalClassMembers() {
+      run("externalClassMembers.kt");
+    }
+
+    @Test
+    @TestMetadata("externalJvmFunctions.kt")
+    public void testExternalJvmFunctions() {
+      run("externalJvmFunctions.kt");
+    }
+
+    @Test
+    @TestMetadata("finalOverride.kt")
+    public void testFinalOverride() {
+      run("finalOverride.kt");
     }
 
     @Test
@@ -141,6 +201,12 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     @TestMetadata("inlineClass.kt")
     public void testInlineClass() {
       run("inlineClass.kt");
+    }
+
+    @Test
+    @TestMetadata("interfaceModality.kt")
+    public void testInterfaceModality() {
+      run("interfaceModality.kt");
     }
 
     @Test
@@ -177,6 +243,12 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     @TestMetadata("superClass.kt")
     public void testSuperClass() {
       run("superClass.kt");
+    }
+
+    @Test
+    @TestMetadata("superTypeConstructorCalls.kt")
+    public void testSuperTypeConstructorCalls() {
+      run("superTypeConstructorCalls.kt");
     }
 
     @Test
@@ -220,6 +292,12 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("enumWithCompanionBlock.kt")
+    public void testEnumWithCompanionBlock() {
+      run("enumWithCompanionBlock.kt");
+    }
+
+    @Test
     @TestMetadata("enumWithDefaultArguments.kt")
     public void testEnumWithDefaultArguments() {
       run("enumWithDefaultArguments.kt");
@@ -253,6 +331,18 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("actualConstructors.kt")
+    public void testActualConstructors() {
+      run("actualConstructors.kt");
+    }
+
+    @Test
+    @TestMetadata("actualConstructorsAsMembers.kt")
+    public void testActualConstructorsAsMembers() {
+      run("actualConstructorsAsMembers.kt");
+    }
+
+    @Test
     @TestMetadata("actualInheritance.kt")
     public void testActualInheritance() {
       run("actualInheritance.kt");
@@ -267,6 +357,24 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     @TestMetadata("expectActual.kt")
     public void testExpectActual() {
       run("expectActual.kt");
+    }
+
+    @Test
+    @TestMetadata("expectClassMembers.kt")
+    public void testExpectClassMembers() {
+      run("expectClassMembers.kt");
+    }
+
+    @Test
+    @TestMetadata("expectConstructors.kt")
+    public void testExpectConstructors() {
+      run("expectConstructors.kt");
+    }
+
+    @Test
+    @TestMetadata("expectSupertypes.kt")
+    public void testExpectSupertypes() {
+      run("expectSupertypes.kt");
     }
   }
 
@@ -287,6 +395,12 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     @TestMetadata("contextParameters.kt")
     public void testContextParameters() {
       run("contextParameters.kt");
+    }
+
+    @Test
+    @TestMetadata("contextReceivers.kt")
+    public void testContextReceivers() {
+      run("contextReceivers.kt");
     }
 
     @Test
@@ -390,9 +504,21 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("classTypeQualificationFullyQualifiedDefinitelyNotNullTypes.kt")
+    public void testClassTypeQualificationFullyQualifiedDefinitelyNotNullTypes() {
+      run("classTypeQualificationFullyQualifiedDefinitelyNotNullTypes.kt");
+    }
+
+    @Test
     @TestMetadata("classTypeQualificationSimple.kt")
     public void testClassTypeQualificationSimple() {
       run("classTypeQualificationSimple.kt");
+    }
+
+    @Test
+    @TestMetadata("classTypeQualificationSimpleDefinitelyNotNullTypes.kt")
+    public void testClassTypeQualificationSimpleDefinitelyNotNullTypes() {
+      run("classTypeQualificationSimpleDefinitelyNotNullTypes.kt");
     }
 
     @Test
@@ -426,9 +552,21 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     }
 
     @Test
+    @TestMetadata("noExtraLineBetweenMembersWithCompanionBlock.kt")
+    public void testNoExtraLineBetweenMembersWithCompanionBlock() {
+      run("noExtraLineBetweenMembersWithCompanionBlock.kt");
+    }
+
+    @Test
     @TestMetadata("primaryConstructorAsMember.kt")
     public void testPrimaryConstructorAsMember() {
       run("primaryConstructorAsMember.kt");
+    }
+
+    @Test
+    @TestMetadata("primaryConstructorAsMemberWithSupertypes.kt")
+    public void testPrimaryConstructorAsMemberWithSupertypes() {
+      run("primaryConstructorAsMemberWithSupertypes.kt");
     }
 
     @Test
@@ -643,6 +781,12 @@ public class FirStandaloneNormalAnalysisSourceModuleRendererTestGenerated extend
     @TestMetadata("contextFunctionTypes.kt")
     public void testContextFunctionTypes() {
       run("contextFunctionTypes.kt");
+    }
+
+    @Test
+    @TestMetadata("definitelyNotNullTypes.kt")
+    public void testDefinitelyNotNullTypes() {
+      run("definitelyNotNullTypes.kt");
     }
 
     @Test

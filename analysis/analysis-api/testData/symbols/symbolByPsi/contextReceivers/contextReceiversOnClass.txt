@@ -77,20 +77,7 @@ KaNamedClassSymbol:
   classId: A
   classKind: CLASS
   companionObject: null
-  contextReceivers: [
-    KaContextReceiver:
-      label: Int
-      type: KaUsualClassType:
-        annotations: []
-        typeArguments: []
-        type: kotlin/Int
-    KaContextReceiver:
-      label: s
-      type: KaUsualClassType:
-        annotations: []
-        typeArguments: []
-        type: kotlin/String
-  ]
+  contextReceivers: []
   isActual: false
   isData: false
   isExpect: false

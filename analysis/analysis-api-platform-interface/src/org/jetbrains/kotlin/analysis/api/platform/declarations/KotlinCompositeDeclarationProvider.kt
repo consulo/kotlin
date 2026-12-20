@@ -51,12 +51,28 @@ public class KotlinCompositeDeclarationProvider private constructor(
         return providers.flatMapTo(mutableListOf()) { it.getTopLevelProperties(callableId) }
     }
 
+    override fun getTopLevelDestructuringDeclarationEntries(callableId: CallableId): Collection<KtDestructuringDeclarationEntry> {
+        return providers.flatMapTo(mutableListOf()) { it.getTopLevelDestructuringDeclarationEntries(callableId) }
+    }
+
     override fun getTopLevelFunctions(callableId: CallableId): Collection<KtNamedFunction> {
         return providers.flatMapTo(mutableListOf()) { it.getTopLevelFunctions(callableId) }
     }
 
     override fun getTopLevelCallableFiles(callableId: CallableId): Collection<KtFile> {
         return providers.flatMapTo(mutableListOf()) { it.getTopLevelCallableFiles(callableId) }
+    }
+
+    override fun getTopLevelFunctionFiles(callableId: CallableId): Collection<KtFile> {
+        return providers.flatMapTo(mutableListOf()) { it.getTopLevelFunctionFiles(callableId) }
+    }
+
+    override fun getTopLevelPropertyFiles(callableId: CallableId): Collection<KtFile> {
+        return providers.flatMapTo(mutableListOf()) { it.getTopLevelPropertyFiles(callableId) }
+    }
+
+    override fun getTopLevelDestructuringDeclarationEntryFiles(callableId: CallableId): Collection<KtFile> {
+        return providers.flatMapTo(mutableListOf()) { it.getTopLevelDestructuringDeclarationEntryFiles(callableId) }
     }
 
     override fun getTopLevelCallableNamesInPackage(packageFqName: FqName): Set<Name> {

@@ -6,7 +6,6 @@
 package org.jetbrains.kotlin.parcelize
 
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.descriptors.ValueClassBackendAgnosticApi
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -366,11 +365,14 @@ class IrParcelSerializerFactory(private val symbols: AndroidSymbols, private val
     private fun IrClass.findCorrespondingDataClassProperty(primaryConstructorValueParameter: IrValueParameter): IrProperty {
         require(this.isData) { "This function is to be used for data classes only" }
 
-        return properties.singleOrNull { it.name == primaryConstructorValueParameter.name }
-            ?: throw IllegalArgumentException(
-                "Data class '${primaryConstructorValueParameter.name}' must have exactly one property " +
-                        "matching primary constructor parameter '${primaryConstructorValueParameter.name}'"
-            )
+        return properties.singleOrNull { property ->
+            !property.isFakeOverride &&
+                property.name == primaryConstructorValueParameter.name &&
+                property.getter?.nonDispatchParameters.isNullOrEmpty()
+        } ?: throw IllegalArgumentException(
+            "Data class '${this.name}' must have exactly one property " +
+                    "matching primary constructor parameter '${primaryConstructorValueParameter.name}'"
+        )
     }
 
     private fun wrapNullableSerializerIfNeeded(irType: IrType, serializer: IrParcelSerializer) =
@@ -434,9 +436,6 @@ class IrParcelSerializerFactory(private val symbols: AndroidSymbols, private val
     private val ushortSerializer = IrUnsafeCoerceWrappedSerializer(shortSerializer, symbols.kotlinUShort.defaultType, irBuiltIns.shortType)
     private val uintSerializer = IrUnsafeCoerceWrappedSerializer(intSerializer, symbols.kotlinUInt.defaultType, irBuiltIns.intType)
     private val ulongSerializer = IrUnsafeCoerceWrappedSerializer(longSerializer, symbols.kotlinULong.defaultType, irBuiltIns.longType)
-
-    @OptIn(ValueClassBackendAgnosticApi::class)
-    private val IrClass.inlineClassRepresentation get() = inlineClassRepresentation(treatCompatibleFullValueClassesAsInline = false)
 
     // Unsigned array types
     private val ubyteArraySerializer = IrUnsafeCoerceWrappedSerializer(

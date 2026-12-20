@@ -31,8 +31,8 @@ private fun createSharedVariablesLoweringPhase(context: LoweringContext): Shared
     return SharedVariablesLowering(context)
 }
 
-private fun createSpecializeSharedVariableBoxesPhase(context: WasmBackendContext): SharedVariablesPrimitiveBoxSpecializationLowering {
-    return SharedVariablesPrimitiveBoxSpecializationLowering(context, context.symbols)
+private fun createSpecializeSharedVariableBoxesPhase(context: WasmBackendContext): WasmSharedVariablesPrimitiveBoxSpecializationLowering {
+    return WasmSharedVariablesPrimitiveBoxSpecializationLowering(context, context.symbols)
 }
 
 private fun createSyntheticAccessorGenerationPhase(context: LoweringContext): SyntheticAccessorLowering {
@@ -153,7 +153,13 @@ val wasmLowerings: List<NamedCompilerPhase<WasmBackendContext, IrModuleFragment,
     ::ComplexExternalDeclarationsToTopLevelFunctionsLowering,
     ::ComplexExternalDeclarationsUsageLowering,
 
+    ::WasmDefaultArgumentStubGenerator,
+    ::WasmDefaultParameterPatchOverridenSymbolsLowering,
+
     ::JsInteropFunctionsLowering,
+
+    ::WasmDefaultParameterInjector,
+    ::createDefaultParameterCleanerPhase,
 
     ::ObjectDeclarationLowering, // Also depends on `WasmCallableReferenceLowering`, but it is hard to represent in the common phase
     ::WasmStaticInitializersDeclarationLowering,
@@ -185,11 +191,6 @@ val wasmLowerings: List<NamedCompilerPhase<WasmBackendContext, IrModuleFragment,
 
     ::WasmForLoopsLowering,
 
-    ::WasmDefaultArgumentStubGenerator,
-    ::WasmDefaultParameterPatchOverridenSymbolsLowering,
-    ::WasmDefaultParameterInjector,
-    ::createDefaultParameterCleanerPhase,
-
     ::WasmPropertyLazyInitLowering,
     ::RemoveInitializersForLazyProperties,
 
@@ -213,6 +214,9 @@ val wasmLowerings: List<NamedCompilerPhase<WasmBackendContext, IrModuleFragment,
     ::WasmBridgesConstruction,
 
     ::GenericReturnTypeLowering,
+
+    ::WasmSafeCallChainFoldingLowering,
+
     ::UnitToVoidLowering,
 
     // Replace builtins before autoboxing

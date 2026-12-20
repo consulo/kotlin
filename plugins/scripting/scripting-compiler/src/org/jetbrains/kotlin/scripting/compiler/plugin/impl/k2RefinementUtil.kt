@@ -8,17 +8,12 @@ package org.jetbrains.kotlin.scripting.compiler.plugin.impl
 import org.jetbrains.kotlin.diagnostics.impl.BaseDiagnosticsCollector
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.fir.syntax.parseTreeKind
 import org.jetbrains.kotlin.scripting.resolve.InvalidScriptResolverAnnotation
-import org.jetbrains.kotlin.scripting.resolve.KtFileScriptSource
 import org.jetbrains.kotlin.scripting.resolve.resolvedImportScripts
+import org.jetbrains.kotlin.syntax.PsiParseTreeKind
 import kotlin.script.experimental.api.*
-import kotlin.script.experimental.host.FileBasedScriptSource
-import kotlin.script.experimental.host.FileScriptSource
-import kotlin.script.experimental.host.ScriptingHostConfiguration
-import kotlin.script.experimental.host.configurationDependencies
-import kotlin.script.experimental.host.getScriptingClass
-import kotlin.script.experimental.host.with
-import kotlin.script.experimental.host.withDefaultsFrom
+import kotlin.script.experimental.host.*
 import kotlin.script.experimental.impl.refineOnAnnotationsWithLazyDataCollection
 import kotlin.script.experimental.jvm.baseClassLoader
 import kotlin.script.experimental.jvm.defaultJvmScriptingHostConfiguration
@@ -49,8 +44,16 @@ internal fun effectiveHostConfiguration(
  */
 internal typealias AnnotationResolutionSessionProvider = (SourceCode, ScriptCompilationConfiguration) -> FirSession
 
-internal fun SourceCode.defaultFirConverter(): SourceCode.(FirSession, BaseDiagnosticsCollector) -> FirFile =
-    if (this is KtFileScriptSource) SourceCode::convertToFirViaPsi else SourceCode::convertToFirViaLightTree
+/**
+ * Converts the script to FIR via the parse tree the [session] is created for: PSI (the script source must be PSI-based then)
+ * or a non-PSI one, see [convertScriptToFir].
+ */
+internal fun SourceCode.convertToFirViaSessionParseTree(session: FirSession, diagnosticsReporter: BaseDiagnosticsCollector): FirFile =
+    if (session.parseTreeKind is PsiParseTreeKind) {
+        convertToFirViaPsi(session, diagnosticsReporter)
+    } else {
+        convertScriptToFir(session, diagnosticsReporter)
+    }
 
 /**
  * Runs all refinement stages; the annotations are resolved in the session from [getAnnotationSession]. The accepted annotations that
@@ -61,7 +64,7 @@ internal fun ScriptCompilationConfiguration.refineAllWithFirAnnotationSession(
     script: SourceCode,
     hostConfiguration: ScriptingHostConfiguration,
     getAnnotationSession: AnnotationResolutionSessionProvider,
-    convertToFir: SourceCode.(FirSession, BaseDiagnosticsCollector) -> FirFile = script.defaultFirConverter(),
+    convertToFir: SourceCode.(FirSession, BaseDiagnosticsCollector) -> FirFile = SourceCode::convertToFirViaSessionParseTree,
     failOnInvalidAnnotations: Boolean = true,
 ): ResultWithDiagnostics<ScriptCompilationConfiguration> {
     val invalidAnnotations = mutableListOf<ScriptSourceAnnotation<*>>()

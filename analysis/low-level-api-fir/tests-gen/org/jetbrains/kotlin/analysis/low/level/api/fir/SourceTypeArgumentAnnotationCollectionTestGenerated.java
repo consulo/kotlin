@@ -34,9 +34,81 @@ public class SourceTypeArgumentAnnotationCollectionTestGenerated extends Abstrac
   }
 
   @Test
+  @TestMetadata("flexibleIntersectionTypeArgument.kt")
+  public void testFlexibleIntersectionTypeArgument() {
+    run("flexibleIntersectionTypeArgument.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentBothBounds.kt")
+  public void testFlexibleTypeArgumentBothBounds() {
+    run("flexibleTypeArgumentBothBounds.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentBothBoundsSameAnnotations.kt")
+  public void testFlexibleTypeArgumentBothBoundsSameAnnotations() {
+    run("flexibleTypeArgumentBothBoundsSameAnnotations.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentFromJavaCollection.kt")
+  public void testFlexibleTypeArgumentFromJavaCollection() {
+    run("flexibleTypeArgumentFromJavaCollection.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentIntersectionBounds.kt")
+  public void testFlexibleTypeArgumentIntersectionBounds() {
+    run("flexibleTypeArgumentIntersectionBounds.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentLowerBound.kt")
+  public void testFlexibleTypeArgumentLowerBound() {
+    run("flexibleTypeArgumentLowerBound.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentUpperBound.kt")
+  public void testFlexibleTypeArgumentUpperBound() {
+    run("flexibleTypeArgumentUpperBound.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleTypeArgumentUpperBoundNested.kt")
+  public void testFlexibleTypeArgumentUpperBoundNested() {
+    run("flexibleTypeArgumentUpperBoundNested.kt");
+  }
+
+  @Test
+  @TestMetadata("flexibleUnionTypeArgument.kt")
+  public void testFlexibleUnionTypeArgument() {
+    run("flexibleUnionTypeArgument.kt");
+  }
+
+  @Test
   @TestMetadata("inapplicableAnnotation.kt")
   public void testInapplicableAnnotation() {
     run("inapplicableAnnotation.kt");
+  }
+
+  @Test
+  @TestMetadata("intersectionTypeArgument.kt")
+  public void testIntersectionTypeArgument() {
+    run("intersectionTypeArgument.kt");
+  }
+
+  @Test
+  @TestMetadata("intersectionTypeArgumentNested.kt")
+  public void testIntersectionTypeArgumentNested() {
+    run("intersectionTypeArgumentNested.kt");
+  }
+
+  @Test
+  @TestMetadata("intersectionTypeArgumentSmartCastComponent.kt")
+  public void testIntersectionTypeArgumentSmartCastComponent() {
+    run("intersectionTypeArgumentSmartCastComponent.kt");
   }
 
   @Test
@@ -55,6 +127,30 @@ public class SourceTypeArgumentAnnotationCollectionTestGenerated extends Abstrac
   @TestMetadata("noAnnotations.kt")
   public void testNoAnnotations() {
     run("noAnnotations.kt");
+  }
+
+  @Test
+  @TestMetadata("unionTypeArgument.kt")
+  public void testUnionTypeArgument() {
+    run("unionTypeArgument.kt");
+  }
+
+  @Test
+  @TestMetadata("unionTypeArgumentErrorComponent.kt")
+  public void testUnionTypeArgumentErrorComponent() {
+    run("unionTypeArgumentErrorComponent.kt");
+  }
+
+  @Test
+  @TestMetadata("unionTypeArgumentNested.kt")
+  public void testUnionTypeArgumentNested() {
+    run("unionTypeArgumentNested.kt");
+  }
+
+  @Test
+  @TestMetadata("unionTypeArgumentWhole.kt")
+  public void testUnionTypeArgumentWhole() {
+    run("unionTypeArgumentWhole.kt");
   }
 
   @Test

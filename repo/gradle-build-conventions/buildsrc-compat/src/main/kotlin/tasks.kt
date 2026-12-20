@@ -27,6 +27,7 @@ val kotlinGradlePluginAndItsRequired = arrayOf(
     ":kotlin-parcelize-compiler",
     ":kotlin-compiler-embeddable",
     ":native:kotlin-native-utils",
+    ":native:kotlin-konan-targets",
     ":kotlin-util-klib",
     ":kotlin-util-io",
     ":kotlin-compiler-runner",
@@ -38,6 +39,7 @@ val kotlinGradlePluginAndItsRequired = arrayOf(
     ":kotlin-gradle-plugin-idea",
     ":kotlin-gradle-plugin-idea-browser-debug",
     ":kotlin-gradle-plugin-idea-proto",
+    ":kotlin-import-models",
     ":kotlin-gradle-plugin",
     ":kotlin-tooling-metadata",
     ":kotlin-tooling-core",
@@ -49,7 +51,6 @@ val kotlinGradlePluginAndItsRequired = arrayOf(
     ":kotlin-stdlib-jdk7",
     ":kotlin-stdlib-jdk8",
     ":kotlin-dom-api-compat",
-    ":examples:annotation-processor-example",
     ":kotlin-assignment-compiler-plugin.embeddable",
     ":kotlin-allopen-compiler-plugin.embeddable",
     ":kotlin-noarg-compiler-plugin.embeddable",
@@ -86,6 +87,11 @@ fun Task.dependsOnKotlinGradlePluginInstall() {
     kotlinGradlePluginAndItsRequired.forEach { dependency ->
         dependsOn("${dependency}:install")
     }
+    // With enabled Kotlin/Native, ':compiler:build-tools:kotlin-build-tools-impl' depends at runtime
+    // on 'kotlin-native-compiler-embeddable' instead of 'kotlin-compiler-embeddable'
+    if (project.kotlinBuildProperties.isKotlinNativeEnabled.get()) {
+        dependsOn(":kotlin-native:prepare:kotlin-native-compiler-embeddable:install")
+    }
 }
 
 /**
@@ -94,8 +100,7 @@ fun Task.dependsOnKotlinGradlePluginInstall() {
  * this writes to `<rootProject>/build/repo` (via `KotlinBuildPublishingPlugin`'s `"Maven"` repository)
  * rather than `~/.m2`, so nothing touches `maven.repo.local`.
  *
- * Modules without `KotlinBuildPublishingPlugin` (e.g. `:examples:annotation-processor-example`)
- * have no `publishAllPublicationsToMavenRepository` task and are skipped silently.
+ * Modules without `KotlinBuildPublishingPlugin` have no `publishAllPublicationsToMavenRepository` task and are skipped silently.
  */
 fun Task.dependsOnKotlinGradlePluginPublishToBuildRepo() {
     val publishedMark = project.configurations.detachedConfiguration(

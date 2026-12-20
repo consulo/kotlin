@@ -18,12 +18,10 @@ import org.jetbrains.kotlin.test.builders.*
 import org.jetbrains.kotlin.test.builders.CompilerStepsNames.JVM_ARTIFACTS_HANDLERS_STEP_NAME
 import org.jetbrains.kotlin.test.directives.*
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
-import org.jetbrains.kotlin.test.directives.DiagnosticsDirectives.DIAGNOSTICS
 import org.jetbrains.kotlin.test.directives.DiagnosticsDirectives.REPORT_ONLY_EXPLICITLY_DEFINED_DEBUG_INFO
 import org.jetbrains.kotlin.test.directives.ForeignAnnotationsDirectives.ENABLE_FOREIGN_ANNOTATIONS
 import org.jetbrains.kotlin.test.directives.JvmCodegenDirectives.DUMP_SMAP
 import org.jetbrains.kotlin.test.directives.JvmCodegenDirectives.RUN_DEX_CHECKER
-import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.ENABLE_DEBUG_MODE
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.USE_PSI_CLASS_FILES_READING
 import org.jetbrains.kotlin.test.frontend.fir.Fir2IrCliJvmFacade
 import org.jetbrains.kotlin.test.frontend.fir.FirCliJvmFacade
@@ -32,6 +30,7 @@ import org.jetbrains.kotlin.test.model.ArtifactKinds
 import org.jetbrains.kotlin.test.model.BinaryArtifacts
 import org.jetbrains.kotlin.test.model.DependencyKind
 import org.jetbrains.kotlin.test.model.FrontendKinds
+import org.jetbrains.kotlin.test.services.JavaDirectWithPsiParserSuppressor
 import org.jetbrains.kotlin.test.services.configuration.CommonEnvironmentConfigurator
 import org.jetbrains.kotlin.test.services.configuration.JvmEnvironmentConfigurator
 import org.jetbrains.kotlin.test.services.configuration.JvmForeignAnnotationsConfigurator
@@ -106,7 +105,7 @@ private fun TestConfigurationBuilder.commonServicesConfigurationForCodegenAndDeb
         ::CoroutineHelpersSourceFilesProvider,
     )
 
-    useMetaTestConfigurators(::FirSpecificParserSuppressor)
+    useMetaTestConfigurators(::FirSpecificParserSuppressor, ::JavaDirectWithPsiParserSuppressor)
 }
 
 /**
@@ -241,24 +240,12 @@ fun TestConfigurationBuilder.configureJvmBoxCodegenSettings(includeAllDumpHandle
         +WITH_STDLIB
     }
 
-    forTestsNotMatching(
-        "compiler/testData/codegen/box/diagnostics/functions/tailRecursion/*" or
-                "compiler/testData/codegen/boxJvm/diagnostics/functions/tailRecursion/*" or
-                "compiler/testData/diagnostics/*" or
-                "compiler/fir/analysis-tests/testData/*"
-    ) {
-        defaultDirectives {
-            DIAGNOSTICS with "-warnings"
-        }
-    }
+    defaultDiagnosticsDirectivesForCodegenTest(
+        "compiler/testData/codegen/boxJvm/diagnostics/functions/tailRecursion/*",
+        "compiler/fir/analysis-tests/testData/*",
+    )
 
     configureModernJavaWhenNeeded()
-
-    forTestsMatching("compiler/testData/codegen/box(?:Jvm)?/coroutines/varSpilling/debugMode/*") {
-        defaultDirectives {
-            +ENABLE_DEBUG_MODE
-        }
-    }
 
     forTestsMatching("compiler/testData/codegen/box(?:Jvm)?/javaInterop/foreignAnnotationsTests/tests/*") {
         defaultDirectives {

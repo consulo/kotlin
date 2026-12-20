@@ -42,6 +42,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.*
+import org.jetbrains.kotlin.fir.types.isSubtypeOf
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.types.ConstantValueKind
 import org.jetbrains.kotlin.types.SmartcastStability
@@ -230,8 +231,10 @@ abstract class FirDataFlowAnalyzer(
                             if (this.isNullableNothing) return false
                             return when (this) {
                                 is ConeClassLikeType -> {
-                                    val symbol =
-                                        fullyExpandedType().lookupTag.toSymbol() ?: return false
+                                    val expandedType = fullyExpandedType()
+                                    // A type alias may expand to a union type
+                                    if (expandedType is ConeUnionType) return expandedType.isAcceptableForSmartcast()
+                                    val symbol = expandedType.classLikeLookupTagIfAny?.toSymbol() ?: return false
                                     val declaration = symbol.fir as? FirRegularClass ?: return true
                                     visibilityChecker.isClassLikeVisible(
                                         declaration,
@@ -244,7 +247,7 @@ abstract class FirDataFlowAnalyzer(
                                     ?.all { it.coneType.isAcceptableForSmartcast() } == true
                                 is ConeFlexibleType -> lowerBound.isAcceptableForSmartcast() && upperBound.isAcceptableForSmartcast()
                                 is ConeIntersectionType -> intersectedTypes.all { it.isAcceptableForSmartcast() }
-                                is ConeUnionType -> primaryType.isAcceptableForSmartcast() && richErrorTypes.all { it.isAcceptableForSmartcast() }
+                                is ConeUnionType -> this.components.all { it.isAcceptableForSmartcast() }
                                 is ConeDefinitelyNotNullType -> original.isAcceptableForSmartcast()
 
                                 is ConeCapturedType -> constructor.supertypes?.all { it.isAcceptableForSmartcast() } == true
@@ -604,7 +607,7 @@ abstract class FirDataFlowAnalyzer(
                                 }
 
                                 if (operandVariable.originalType.isUnsafeUnion() &&
-                                    type.isSubtypeOf(StandardTypes.NullableNonError, session)
+                                    type.isSubtypeOf(StandardTypes.NullableNonError)
                                 ) {
                                     flow.addImplication(variableIsTypeStatement implies operandVariable.isNullableNonError())
                                 }
@@ -635,7 +638,7 @@ abstract class FirDataFlowAnalyzer(
                     }
 
                     if (operandVariable.originalType.isUnsafeUnion() &&
-                        type.isSubtypeOf(StandardTypes.NullableNonError, session)
+                        type.isSubtypeOf(StandardTypes.NullableNonError)
                     ) {
                         flow.commitOperationStatement(operandVariable.isNullableNonError())
                     }
@@ -660,7 +663,7 @@ abstract class FirDataFlowAnalyzer(
                         flow.addImplication(expressionVariable eq null implies operandVariable.isNullableNonError())
                     } else {
                         if (operandVariable.originalType.isUnsafeUnion() &&
-                            type.isSubtypeOf(StandardTypes.NullableNonError, session)
+                            type.isSubtypeOf(StandardTypes.NullableNonError)
                         ) {
                             flow.addImplication(variableNotEqNull implies operandVariable.isNullableNonError())
                         }
@@ -748,7 +751,7 @@ abstract class FirDataFlowAnalyzer(
         val expressionVariable = SyntheticVariable(expression)
 
         if (const.kind == ConstantValueKind.Boolean &&
-            operand.resolvedType.let { it.isBooleanOrNullableBoolean || it is ConeUnionType && it.primaryType.isBooleanOrNullableBoolean }
+            operand.resolvedType.let { it.isBooleanOrNullableBoolean || it is ConeUnionType && it.components.first().isBooleanOrNullableBoolean }
         ) {
             val expected = (const.value as Boolean)
             flow.addImplication((expressionVariable eq isEq) implies (operandVariable eq expected))
@@ -1608,9 +1611,8 @@ abstract class FirDataFlowAnalyzer(
                 // Case 3:
                 //   val b = x?.foo // if `foo` is mutable, then initializer is real, but unstable
                 //   if (b != null) { /* x != null, but re-reading x.foo could produce null */ }
-                val translateAll = LanguageFeature.DfaBooleanVariables.isEnabled()
                 logicSystem.translateVariableFromConditionInStatements(flow, initializerVariable, propertyVariable) {
-                    it.takeIf { translateAll || it.condition.operation == Operation.EqNull || it.condition.operation == Operation.NotEqNull }
+                    it
                 }
             } else {
                 needToAddInitializerStatement = needToAddInitializerStatement ||

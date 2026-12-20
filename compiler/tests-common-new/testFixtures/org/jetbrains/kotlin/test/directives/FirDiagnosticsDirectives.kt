@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilderBase
 import org.jetbrains.kotlin.test.directives.FirDiagnosticsDirectives.FIR_PARSER
 import org.jetbrains.kotlin.test.directives.model.DirectiveApplicability.Global
+import org.jetbrains.kotlin.test.directives.model.DirectiveTrait
 import org.jetbrains.kotlin.test.directives.model.SimpleDirectivesContainer
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirDumpHandler
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirResolvedTypesVerifier
@@ -28,20 +29,23 @@ object FirDiagnosticsDirectives : SimpleDirectivesContainer() {
              - ${DumpCfgOption.LEVELS}: Render levels of nodes in CFG dump.
              - ${DumpCfgOption.FLOW}: Include data analysis variable information in CFG dump for debugging purposes.
         """.trimIndent(),
+        traits = setOf(DirectiveTrait.Dump),
     )
 
     val DUMP_VFIR by directive(
         description = """
             Dumps verbose FIR representation to `testName.vfir` file
         """.trimIndent(),
-        applicability = Global
+        applicability = Global,
+        traits = setOf(DirectiveTrait.Dump),
     )
 
     val FIR_DUMP by directive(
         description = """
             Dumps resulting fir to `testName.fir.txt` file
         """.trimIndent(),
-        applicability = Global
+        applicability = Global,
+        traits = setOf(DirectiveTrait.Dump),
     )
 
     val EXPLICITLY_GENERATE_PLUGIN_FILES by directive(
@@ -62,8 +66,8 @@ object FirDiagnosticsDirectives : SimpleDirectivesContainer() {
 
     val LATEST_LV_DIFFERENCE by directive(
         description = """
-            Diagnostics differs between latest stable and latest language version
-            Separate file for latest LV should be checked
+            Diagnostics differ between the latest stable and the latest language version: the test data has a `.latestLV.kt` variant.
+            Required in the test data and all its variants exactly when `.latestLV.kt` exists
         """.trimIndent()
     )
 
@@ -86,8 +90,11 @@ object FirDiagnosticsDirectives : SimpleDirectivesContainer() {
         description = "Temporary disables lazy resolve checks until the lazy resolve contract violation is fixed"
     )
 
-    val COMPARE_WITH_LIGHT_TREE by directive(
-        description = "Enable comparing diagnostics between PSI and light tree modes",
+    val COMPARE_PARSE_TREES by directive(
+        description = """
+            Enables comparing diagnostics between the parse trees (PSI, LightTree, KMP).
+            A diagnostic that is reported not for all of them gets the attributes of the parse trees it's reported for.
+        """.trimIndent(),
         applicability = Global
     )
 
@@ -100,7 +107,8 @@ object FirDiagnosticsDirectives : SimpleDirectivesContainer() {
     )
 
     val DUMP_INFERENCE_LOGS by enumDirective<InferenceLogsFormat>(
-        description = "Render the inference constraints dump file"
+        description = "Render the inference constraints dump file",
+        traits = setOf(DirectiveTrait.Dump),
     )
 
     val DISABLE_JAVA_FACADE by directive(
@@ -115,7 +123,8 @@ object FirDiagnosticsDirectives : SimpleDirectivesContainer() {
                              members foo and bar from ClassName            |
                                                                 all members from OtherClass
             Enables ${FirScopeDumpHandler::class}
-        """.trimIndent()
+        """.trimIndent(),
+        traits = setOf(DirectiveTrait.Dump),
     )
 
     val ENABLE_PLUGIN_PHASES by directive(

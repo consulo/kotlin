@@ -48,12 +48,6 @@ public class OutOfContentRootLazyDeclarationResolveForTypeAnnotationsTestGenerat
     }
 
     @Test
-    @TestMetadata("contextReceiver.kt")
-    public void testContextReceiver() {
-      run("contextReceiver.kt");
-    }
-
-    @Test
     @TestMetadata("delegateFieldWithAnnotationClash.kt")
     public void testDelegateFieldWithAnnotationClash() {
       run("delegateFieldWithAnnotationClash.kt");
@@ -155,24 +149,6 @@ public class OutOfContentRootLazyDeclarationResolveForTypeAnnotationsTestGenerat
     @TestMetadata("callWithConstructor.kt")
     public void testCallWithConstructor() {
       run("callWithConstructor.kt");
-    }
-
-    @Test
-    @TestMetadata("contextReceiverExplicitPrimaryConstructor.kt")
-    public void testContextReceiverExplicitPrimaryConstructor() {
-      run("contextReceiverExplicitPrimaryConstructor.kt");
-    }
-
-    @Test
-    @TestMetadata("contextReceiverImplicitPrimaryConstructor.kt")
-    public void testContextReceiverImplicitPrimaryConstructor() {
-      run("contextReceiverImplicitPrimaryConstructor.kt");
-    }
-
-    @Test
-    @TestMetadata("contextReceiverSecondaryConstructor.kt")
-    public void testContextReceiverSecondaryConstructor() {
-      run("contextReceiverSecondaryConstructor.kt");
     }
 
     @Test
@@ -598,6 +574,12 @@ public class OutOfContentRootLazyDeclarationResolveForTypeAnnotationsTestGenerat
     }
 
     @Test
+    @TestMetadata("unionType.kt")
+    public void testUnionType() {
+      run("unionType.kt");
+    }
+
+    @Test
     @TestMetadata("unresolvedAnnotations.kt")
     public void testUnresolvedAnnotations() {
       run("unresolvedAnnotations.kt");
@@ -1001,6 +983,12 @@ public class OutOfContentRootLazyDeclarationResolveForTypeAnnotationsTestGenerat
     @TestMetadata("simple.kt")
     public void testSimple() {
       run("simple.kt");
+    }
+
+    @Test
+    @TestMetadata("unionType.kt")
+    public void testUnionType() {
+      run("unionType.kt");
     }
 
     @Test

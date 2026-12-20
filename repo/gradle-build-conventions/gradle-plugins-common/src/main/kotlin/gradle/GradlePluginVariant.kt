@@ -31,7 +31,8 @@ enum class GradlePluginVariant(
      * Tests rely on these entries being sorted
      */
     GRADLE_MIN("main", "8.14", "8.14", "https://docs.gradle.org/8.14/javadoc/", "2.0", "1.7.3"),
-    GRADLE_96("gradle96", "9.6", "9.6.0","https://docs.gradle.org/current/javadoc/", "2.2"),
+    GRADLE_96("gradle96", "9.6", "9.6.0", "https://docs.gradle.org/9.6/javadoc/", "2.2"),
+    GRADLE_99("gradle99", "9.9", "9.9.0", "https://docs.gradle.org/current/javadoc/", "2.2"),
     ;
 
     val compatibleKotlinxJsonSerializationVersion: String
@@ -42,7 +43,7 @@ enum class GradlePluginVariant(
         // While Gradle 8.14 official LV is 1.8 - it uses Kotlin compiler version 2.0.21
         // which should be able to read Kotlin metadata from LV 2.1
         const val COMPILE_KOTLIN_VERSION = "2.1"
-        const val GRADLE_COMMON_COMPILE_API_VERSION = "9.8.0"
+        const val GRADLE_COMMON_COMPILE_API_VERSION = "9.9.0"
 
         val MIDDLE_GRADLE_VARIANT_FOR_TESTS = GradlePluginVariant.values().run { this[size / 2] }
         val MAXIMUM_SUPPORTED_GRADLE_VARIANT = GradlePluginVariant.values().last()

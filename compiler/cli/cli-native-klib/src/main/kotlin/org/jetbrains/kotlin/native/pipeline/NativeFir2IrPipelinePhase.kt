@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.backend.konan.serialization.KonanManglerIr
 import org.jetbrains.kotlin.builtins.DefaultBuiltIns
 import org.jetbrains.kotlin.cli.common.diagnosticsCollector
 import org.jetbrains.kotlin.cli.hasMessageCollectorErrors
+import org.jetbrains.kotlin.cli.parseTreeKind
 import org.jetbrains.kotlin.cli.pipeline.CheckCompilationErrors
 import org.jetbrains.kotlin.cli.pipeline.PerformanceNotifications
 import org.jetbrains.kotlin.cli.pipeline.PipelinePhase
@@ -39,6 +40,7 @@ import org.jetbrains.kotlin.name.NativeForwardDeclarationKind
 import org.jetbrains.kotlin.backend.konan.checkers.NativeKlibCheckers
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.languageVersionSettings
+import org.jetbrains.kotlin.fir.pipeline.processIncrementalCompilationRoundIfNeeded
 import org.jetbrains.kotlin.ir.KtDiagnosticReporterWithImplicitIrBasedContext
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
 import org.jetbrains.kotlin.native.Fir2IrOutput
@@ -138,6 +140,7 @@ object NativePreSerializationPipelinePhase : PipelinePhase<NativeFir2IrArtifact,
 ) {
     override fun executePhase(input: NativeFir2IrArtifact): NativeFir2IrArtifact {
         val (fir2IrOutput, configuration, phaseContext) = input
+        processIncrementalCompilationRoundIfNeeded(configuration, fir2IrOutput.frontendOutput, fir2IrOutput.fir2irActualizedResult)
         val phaseConfig = configuration.phaseConfig ?: PhaseConfig()
         val phaserState = PhaserState()
         val engine = PhaseEngine(phaseConfig, phaserState, phaseContext)
@@ -157,7 +160,11 @@ object NativePreSerializationPipelinePhase : PipelinePhase<NativeFir2IrArtifact,
         loweredResult: Fir2IrOutput,
     ) {
         val irDiagnosticReporter =
-            KtDiagnosticReporterWithImplicitIrBasedContext(configuration.diagnosticsCollector, configuration.languageVersionSettings)
+            KtDiagnosticReporterWithImplicitIrBasedContext(
+                configuration.diagnosticsCollector,
+                configuration.languageVersionSettings,
+                configuration.parseTreeKind,
+            )
         val checker = NativeKlibCheckers.makeChecker(
             irDiagnosticReporter,
             configuration

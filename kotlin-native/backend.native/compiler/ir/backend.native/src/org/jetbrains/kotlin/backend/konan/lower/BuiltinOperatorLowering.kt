@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.ir.builders.*
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFile
-import org.jetbrains.kotlin.ir.descriptors.IrBuiltinOperatorDescriptor
+import org.jetbrains.kotlin.ir.declarations.isInlineClass
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
@@ -29,13 +29,11 @@ import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 
-/**
- * This lowering pass lowers some calls to [IrBuiltinOperatorDescriptor]s.
- */
 @PhasePrerequisites(NativeDefaultParameterInjector::class, NativeSingleAbstractMethodLowering::class, NativeEnumWhenLowering::class)
 internal class BuiltinOperatorLowering(val context: NativeLoweringContext) : FileLoweringPass, IrBuildingTransformer(context) {
     private val irBuiltins = context.irBuiltIns
     private val symbols = context.symbols
+    private val canonicalizeNaNsInEquality = context.config.canonicalizeNaNsInEquality
 
     override fun lower(irFile: IrFile) {
         irFile.transformChildrenVoid(this)
@@ -124,7 +122,7 @@ internal class BuiltinOperatorLowering(val context: NativeLoweringContext) : Fil
     }
 
     private fun inlinedClassHasDefaultEquals(irClass: IrClass): Boolean {
-        if (!irClass.isValue) {
+        if (!irClass.isInlineClass) {
             // Implicitly-inlined class, e.g. primitive one.
             return true
         }
@@ -132,8 +130,7 @@ internal class BuiltinOperatorLowering(val context: NativeLoweringContext) : Fil
         val equals = irClass.simpleFunctions()
                 .single { it.name.asString() == "equals" && it.parameters.size == 2 && it.overrides(anyEquals) }
 
-        return equals.origin == IrDeclarationOrigin.GENERATED_INLINE_CLASS_MEMBER ||
-                equals.origin == IrDeclarationOrigin.GENERATED_FULL_VALUE_CLASS_MEMBER
+        return equals.origin == IrDeclarationOrigin.GENERATED_INLINE_CLASS_MEMBER
     }
 
     fun IrBuilderWithScope.genInlineClassEquals(
@@ -144,10 +141,16 @@ internal class BuiltinOperatorLowering(val context: NativeLoweringContext) : Fil
         val lhsBinaryType = lhs.type.computeBinaryType()
         return when (lhsBinaryType) {
             is BinaryType.Primitive -> {
-                val areEqualByValue = symbols.areEqualByValue[lhsBinaryType.type]!!.owner
-                irCall(areEqualByValue).apply {
-                    arguments[0] = reinterpret(lhs, areEqualByValue.parameters[0].type)
-                    arguments[1] = reinterpret(rhs, areEqualByValue.parameters[1].type)
+                val equals = if (canonicalizeNaNsInEquality &&
+                    (lhsBinaryType.type == PrimitiveBinaryType.FLOAT || lhsBinaryType.type == PrimitiveBinaryType.DOUBLE)
+                ) {
+                    symbols.areEqualByCanonicalBits.getValue(lhsBinaryType.type)
+                } else {
+                    symbols.areEqualByValue.getValue(lhsBinaryType.type)
+                }.owner
+                irCall(equals).apply {
+                    arguments[0] = reinterpret(lhs, equals.parameters[0].type)
+                    arguments[1] = reinterpret(rhs, equals.parameters[1].type)
                 }
             }
 

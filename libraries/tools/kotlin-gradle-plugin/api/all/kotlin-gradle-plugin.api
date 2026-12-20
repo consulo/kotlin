@@ -1187,6 +1187,7 @@ public abstract class org/jetbrains/kotlin/gradle/plugin/mpp/KotlinNativeTarget 
 	public fun <init> (Lorg/gradle/api/Project;Lorg/jetbrains/kotlin/konan/target/KonanTarget;)V
 	public fun compilerOptions (Lkotlin/jvm/functions/Function1;)V
 	public fun compilerOptions (Lorg/gradle/api/Action;)V
+	public fun configureExtractedPlatformKlibAttributes (Lorg/gradle/api/attributes/AttributeContainer;Lorg/gradle/api/attributes/AttributeContainer;)V
 	public fun getArtifactsTaskName ()Ljava/lang/String;
 	public synthetic fun getBinaries ()Lorg/gradle/api/DomainObjectSet;
 	public fun getBinaries ()Lorg/jetbrains/kotlin/gradle/dsl/KotlinNativeBinaryContainer;
@@ -1904,6 +1905,7 @@ public abstract interface class org/jetbrains/kotlin/gradle/plugin/mpp/export/Sw
 
 public abstract interface class org/jetbrains/kotlin/gradle/plugin/mpp/export/SwiftExportSwiftPackageIntegration : org/jetbrains/kotlin/gradle/plugin/mpp/export/SwiftExportIntegration {
 	public abstract fun getOutputDirectory ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getProductName ()Lorg/gradle/api/provider/Property;
 }
 
 public final class org/jetbrains/kotlin/gradle/plugin/mpp/export/SwiftExportVisibility : java/lang/Enum {
@@ -2425,6 +2427,7 @@ public abstract class org/jetbrains/kotlin/gradle/targets/js/AbstractSetupTask :
 	protected abstract fun getArtifactModule ()Ljava/lang/String;
 	protected abstract fun getArtifactName ()Ljava/lang/String;
 	protected abstract fun getArtifactPattern ()Ljava/lang/String;
+	public final fun getDestinationDirectory ()Lorg/gradle/api/file/DirectoryProperty;
 	public final fun getDestinationHashFileProvider ()Lorg/gradle/api/file/RegularFileProperty;
 	public final fun getDestinationProvider ()Lorg/gradle/api/file/RegularFileProperty;
 	public final fun getDist ()Ljava/io/File;
@@ -3398,7 +3401,7 @@ public final class org/jetbrains/kotlin/gradle/targets/js/nodejs/NodeJsEnvSpec$C
 	public final fun getEXTENSION_NAME ()Ljava/lang/String;
 }
 
-public abstract class org/jetbrains/kotlin/gradle/targets/js/nodejs/NodeJsExec : org/gradle/api/tasks/AbstractExecTask, org/jetbrains/kotlin/gradle/targets/js/npm/RequiresNpmDependenciesTask, org/jetbrains/kotlin/gradle/tasks/nodejs/UsesNodeJsToolchainService {
+public abstract class org/jetbrains/kotlin/gradle/targets/js/nodejs/NodeJsExec : org/gradle/api/tasks/AbstractExecTask, org/jetbrains/kotlin/gradle/targets/js/npm/RequiresNpmDependenciesTask, org/jetbrains/kotlin/gradle/targets/web/nodejs/toolchain/UsesNodeJsToolchainService {
 	public static final field Companion Lorg/jetbrains/kotlin/gradle/targets/js/nodejs/NodeJsExec$Companion;
 	public fun <init> (Lorg/jetbrains/kotlin/gradle/targets/js/ir/KotlinJsIrCompilation;)V
 	protected fun exec ()V
@@ -4534,7 +4537,7 @@ public final class org/jetbrains/kotlin/gradle/targets/js/testing/mocha/KotlinMo
 public final class org/jetbrains/kotlin/gradle/targets/js/testing/mocha/KotlinMocha$Companion {
 }
 
-public abstract class org/jetbrains/kotlin/gradle/targets/js/typescript/TypeScriptValidationTask : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/targets/js/npm/RequiresNpmDependenciesTask, org/jetbrains/kotlin/gradle/tasks/nodejs/UsesNodeJsToolchainService {
+public abstract class org/jetbrains/kotlin/gradle/targets/js/typescript/TypeScriptValidationTask : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/targets/js/npm/RequiresNpmDependenciesTask, org/jetbrains/kotlin/gradle/targets/web/nodejs/toolchain/UsesNodeJsToolchainService {
 	public static final field Companion Lorg/jetbrains/kotlin/gradle/targets/js/typescript/TypeScriptValidationTask$Companion;
 	public static final field NAME Ljava/lang/String;
 	public final fun getCompilation ()Lorg/jetbrains/kotlin/gradle/targets/js/ir/KotlinJsIrCompilation;
@@ -4553,7 +4556,7 @@ public final class org/jetbrains/kotlin/gradle/targets/js/webpack/Infrastructure
 	public final fun setValue (Z)V
 }
 
-public abstract class org/jetbrains/kotlin/gradle/targets/js/webpack/KotlinWebpack : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/report/UsesBuildMetricsService, org/jetbrains/kotlin/gradle/targets/js/dsl/WebpackRulesDsl, org/jetbrains/kotlin/gradle/targets/js/npm/RequiresNpmDependenciesTask, org/jetbrains/kotlin/gradle/tasks/nodejs/UsesNodeJsToolchainService {
+public abstract class org/jetbrains/kotlin/gradle/targets/js/webpack/KotlinWebpack : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/report/UsesBuildMetricsService, org/jetbrains/kotlin/gradle/targets/js/dsl/WebpackRulesDsl, org/jetbrains/kotlin/gradle/targets/js/npm/RequiresNpmDependenciesTask, org/jetbrains/kotlin/gradle/targets/web/nodejs/toolchain/UsesNodeJsToolchainService {
 	public fun cssSupport (Lorg/gradle/api/Action;)V
 	public final fun doExecute ()V
 	public final fun getArgs ()Ljava/util/List;
@@ -5499,7 +5502,7 @@ public abstract class org/jetbrains/kotlin/gradle/targets/wasm/binaryen/Binaryen
 public final class org/jetbrains/kotlin/gradle/targets/wasm/binaryen/BinaryenSetupTask$Companion {
 }
 
-public abstract class org/jetbrains/kotlin/gradle/targets/wasm/component/WasmComponentizeTask : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/tasks/wasiadapter/UsesWasiAdapterToolchainService, org/jetbrains/kotlin/gradle/tasks/wasmtools/UsesWasmToolsToolchainService {
+public abstract class org/jetbrains/kotlin/gradle/targets/wasm/component/WasmComponentizeTask : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/targets/wasm/wasiadapter/toolchain/UsesWasiAdapterToolchainService, org/jetbrains/kotlin/gradle/targets/wasm/wasmtools/toolchain/UsesWasmToolsToolchainService {
 	public final fun componentize ()V
 	public abstract fun getComponentEmbedArguments ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getComponentNewArguments ()Lorg/gradle/api/provider/ListProperty;
@@ -5827,6 +5830,16 @@ public abstract class org/jetbrains/kotlin/gradle/targets/web/npm/KotlinSharedNp
 	public fun apply (Lorg/gradle/api/Project;)V
 }
 
+public abstract class org/jetbrains/kotlin/gradle/targets/web/npm/shared/KotlinInstallNpmDependenciesTask : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/plugin/diagnostics/UsesKotlinToolingDiagnostics, org/jetbrains/kotlin/gradle/targets/web/nodejs/toolchain/UsesNodeJsToolchainService {
+	public abstract fun getArgs ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getIgnoreScripts ()Lorg/gradle/api/provider/Property;
+	public final fun getLockFileOutput ()Lorg/gradle/api/file/RegularFileProperty;
+	public final fun getNodeModulesDirectory ()Lorg/gradle/api/provider/Provider;
+	public abstract fun getSharedNpmProjectDirectory ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getStoredLockFile ()Lorg/gradle/api/file/RegularFileProperty;
+	protected final fun install ()V
+}
+
 public abstract class org/jetbrains/kotlin/gradle/targets/web/npm/shared/KotlinNpmDependencyReportTask : org/gradle/api/DefaultTask {
 	protected final fun generate ()V
 	public abstract fun getOutputFile ()Lorg/gradle/api/file/RegularFileProperty;
@@ -5835,10 +5848,10 @@ public abstract class org/jetbrains/kotlin/gradle/targets/web/npm/shared/KotlinN
 
 public abstract class org/jetbrains/kotlin/gradle/targets/web/npm/shared/KotlinSetupSharedNpmProjectTask : org/gradle/api/DefaultTask, org/jetbrains/kotlin/gradle/plugin/diagnostics/UsesKotlinToolingDiagnostics {
 	protected final fun assemble ()V
-	public abstract fun getOutputDirectory ()Lorg/gradle/api/file/DirectoryProperty;
 	public abstract fun getReportFiles ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getRootPackageName ()Lorg/gradle/api/provider/Property;
 	public abstract fun getRootPackageVersion ()Lorg/gradle/api/provider/Property;
+	public abstract fun getSharedNpmProjectDirectory ()Lorg/gradle/api/file/DirectoryProperty;
 }
 
 public abstract class org/jetbrains/kotlin/gradle/targets/web/yarn/BaseYarnRootEnvSpec : org/jetbrains/kotlin/gradle/targets/js/EnvSpec {
@@ -6264,6 +6277,88 @@ public abstract class org/jetbrains/kotlin/gradle/tasks/PodspecTask : org/gradle
 	public final fun generate ()V
 	public final fun getOutputFile ()Ljava/io/File;
 	public abstract fun getPods ()Lorg/gradle/api/provider/ListProperty;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencies {
+	public static final field Companion Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies$Companion;
+	public fun <init> (Ljava/util/Collection;Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;)V
+	public final fun component1 ()Ljava/util/Collection;
+	public final fun component2 ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;
+	public final fun copy (Ljava/util/Collection;Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies;
+	public static synthetic fun copy$default (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies;Ljava/util/Collection;Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;ILjava/lang/Object;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getModules ()Ljava/util/Collection;
+	public final fun getSourceCodeModuleId ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencies$Companion {
+	public final fun getEMPTY ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependenciesSupport {
+	public static final field INSTANCE Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependenciesSupport;
+	public final fun deserialize (Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies;
+	public final fun serialize (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencies;)Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependency {
+	public fun <init> (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;ZLorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;Ljava/util/Map;Ljava/util/Set;)V
+	public synthetic fun <init> (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;ZLorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;Ljava/util/Map;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getArtifactPaths ()Ljava/util/Set;
+	public final fun getId ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;
+	public final fun getModuleIdWithVersion ()Ljava/lang/String;
+	public final fun getRequestedVersionsByIncomingDependencies ()Ljava/util/Map;
+	public final fun getSelectedVersion ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;
+	public final fun getVisibleAsFirstLevelDependency ()Z
+	public final fun setSelectedVersion (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;)V
+	public final fun setVisibleAsFirstLevelDependency (Z)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencyArtifactPath {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyArtifactPath;
+	public static synthetic fun copy$default (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyArtifactPath;Ljava/lang/String;ILjava/lang/Object;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyArtifactPath;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPath ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId {
+	public static final field Companion Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId$Companion;
+	public fun <init> (Ljava/lang/Iterable;)V
+	public fun <init> ([Ljava/lang/String;)V
+	public final fun contains (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;)Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUniqueNames ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun withVersion (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;)Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId$Companion {
+	public final fun getDEFAULT_SOURCE_CODE_MODULE_ID ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyId;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion {
+	public static final field Companion Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;
+	public static synthetic fun copy$default (Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;Ljava/lang/String;ILjava/lang/Object;)Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion$Companion {
+	public final fun getEMPTY ()Lorg/jetbrains/kotlin/gradle/tasks/ResolvedDependencyVersion;
 }
 
 public final class org/jetbrains/kotlin/gradle/tasks/TasksKt {

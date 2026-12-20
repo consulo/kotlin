@@ -8,6 +8,8 @@ package org.jetbrains.kotlin.gradle.mpp
 import org.gradle.api.initialization.ConfigurableIncludedBuild
 import org.gradle.api.logging.configuration.WarningMode
 import org.gradle.internal.os.OperatingSystem
+import org.gradle.kotlin.dsl.`java-library`
+import org.gradle.kotlin.dsl.kotlin
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.gradle.KOTLIN_VERSION
 import org.jetbrains.kotlin.gradle.idea.tcs.IdeaKotlinSourceDependency
@@ -16,9 +18,9 @@ import org.jetbrains.kotlin.gradle.idea.testFixtures.tcs.*
 import org.jetbrains.kotlin.gradle.idea.testFixtures.utils.*
 import org.jetbrains.kotlin.gradle.testbase.*
 import org.jetbrains.kotlin.gradle.testbase.BuildOptions.ConfigurationCacheValue
-import org.jetbrains.kotlin.gradle.uklibs.applyMultiplatform
-import org.jetbrains.kotlin.gradle.uklibs.include
-import org.jetbrains.kotlin.gradle.uklibs.includeBuild
+import org.jetbrains.kotlin.gradle.testbase.applyMultiplatform
+import org.jetbrains.kotlin.gradle.testbase.include
+import org.jetbrains.kotlin.gradle.testbase.includeBuild
 import org.jetbrains.kotlin.gradle.util.*
 import org.jetbrains.kotlin.konan.target.HostManager
 import org.jetbrains.kotlin.test.TestMetadata
@@ -50,7 +52,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         val producer = project("mpp-composite-build/sample0/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample0/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             resolveIdeDependencies(":consumerA") { dependencies ->
                 dependencies["commonMain"].assertMatches(
                     regularSourceDependency(":producerBuild::producerA/commonMain"),
@@ -86,7 +88,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         val producer = project("mpp-composite-build/sample0/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample0/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             build("cleanNativeDistributionCommonization")
 
             build("assemble") {
@@ -116,7 +118,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
                 freeArgs = defaultBuildOptions.freeArgs + "-Pkotlin.mpp.enableCInteropCommonization=true"
             )
         ) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             build("assemble") {
                 assertTasksExecuted(":consumerA:compileCommonMainKotlinMetadata")
                 assertTasksExecuted(":consumerA:compileNativeMainKotlinMetadata")
@@ -144,7 +146,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         val producer = project("mpp-composite-build/sample0/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample0/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             resolveIdeDependencies(":consumerA") { dependencies ->
                 /* Pick some known dependency  and run check on it */
                 val dependency = dependencies["commonMain"].getOrFail(regularSourceDependency(":producerBuild::producerA/commonMain"))
@@ -221,9 +223,6 @@ class MppCompositeBuildIT : KGPBaseTest() {
                 assertTasksExecuted(":jvmTest")
                 assertTasksExecuted(":jsTest")
             }
-
-            // Workaround for Junit 'Failed to delete temp directory' on Windows OS
-            build("clean")
         }
     }
 
@@ -268,7 +267,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         val producer = project("mpp-composite-build/sample2-withHostSpecificTargets/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample2-withHostSpecificTargets/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             build("cleanNativeDistributionCommonization")
 
             build("assemble") {
@@ -306,7 +305,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         }
 
         project("mpp-composite-build/sample2-withHostSpecificTargets/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             gradleProperties.append("kotlin.mpp.enableCInteropCommonization=true")
 
             build("cleanNativeDistributionCommonization")
@@ -327,7 +326,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         val producer = project("mpp-composite-build/sample3-KT-56198-singleTargetMpp-includingJvm/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample3-KT-56198-singleTargetMpp-includingJvm/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             resolveIdeDependencies(":consumerA") { dependencies ->
                 assertOutputDoesNotContain("e: org.jetbrains.kotlin.gradle.plugin.ide")
                 dependencies["commonMain"].assertMatches(
@@ -358,7 +357,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
             "mpp-composite-build/sample4-KT-37051-withCInterop/consumerBuild", gradleVersion,
             buildOptions = defaultBuildOptions.copy(warningMode = WarningMode.Fail)
         ) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
 
             build(":consumerA:assemble") {
                 assertTasksExecuted(":consumerA:compileKotlinLinuxX64")
@@ -368,6 +367,11 @@ class MppCompositeBuildIT : KGPBaseTest() {
     }
 
     private fun TestProject.includedBuildName(): String = projectPath.listDirectoryEntries("included_*").single().name
+
+    /** Replaces `"<[placeholder]>"` in the settings script with a reference to [includedBuild]'s directory. */
+    private fun TestProject.replaceIncludedBuildPath(placeholder: String, includedBuild: TestProject) {
+        settingsGradleKts.replaceText("\"<$placeholder>\"", pathReference(placeholder, includedBuild.projectPath))
+    }
 
     /**
      * Included build with `producerA` (has `clib` cinterop) and `producerB` (exposes `producerA` as `api`).
@@ -499,12 +503,118 @@ class MppCompositeBuildIT : KGPBaseTest() {
         }
     }
 
+    /**
+     * Included build with a KMP `producer` project (jvm + linuxX64) declaring `CommonApi` in commonMain and `JvmApi` in jvmMain.
+     */
+    private fun kmpProducerBuild(gradleVersion: GradleVersion): TestProject {
+        val producer = project("empty", gradleVersion) {
+            buildScriptInjection {
+                project.group = "org.jetbrains.sample"
+                project.version = "1.0.0-SNAPSHOT"
+                project.applyMultiplatform {
+                    jvm()
+                    linuxX64()
+                    sourceSets.commonMain.get().compileSource("package producer\n\nclass CommonApi { fun common(): String = \"common\" }")
+                    sourceSets.getByName("jvmMain").compileSource("package producer\n\nclass JvmApi { fun jvm(): String = \"jvm\" }")
+                }
+            }
+        }
+
+        return project("empty", gradleVersion) {
+            plugins {
+                kotlin("multiplatform").apply(false)
+            }
+            include(producer, "producer")
+        }
+    }
+
+    /** Tasks of [kmpProducerBuild] needed to produce its JVM jar: no native or metadata compilations. */
+    private fun kmpProducerJvmTasks(producerPath: String): List<String> = listOf(
+        "$producerPath:kmpPartiallyResolvedDependenciesChecker",
+        "$producerPath:checkKotlinGradlePluginConfigurationErrors",
+        "$producerPath:generateSourceIn_commonMain_0",
+        "$producerPath:generateSourceIn_jvmMain_1",
+        "$producerPath:compileKotlinJvm",
+        "$producerPath:jvmProcessResources",
+        "$producerPath:processJvmMainResources",
+        "$producerPath:compileJvmMainJava",
+        "$producerPath:jvmMainClasses",
+        "$producerPath:jvmJar",
+    )
+
+    @GradleTest
+    fun `test - KT-57355 - kotlin jvm project consumes included KMP build`(gradleVersion: GradleVersion) {
+        val producerBuild = kmpProducerBuild(gradleVersion)
+        project("empty", gradleVersion) {
+            plugins {
+                kotlin("jvm")
+            }
+            includeBuild(producerBuild)
+            buildScriptInjection {
+                kotlinJvm.sourceSets.getByName("main").compileSource(
+                    """
+                    import producer.CommonApi
+                    import producer.JvmApi
+
+                    fun consume(): String = CommonApi().common() + JvmApi().jvm()
+                    """.trimIndent()
+                )
+                project.dependencies.add("implementation", "org.jetbrains.sample:producer:1.0.0-SNAPSHOT")
+            }
+
+            build(":compileKotlin") {
+                assertExactTasksInGraph(
+                    kmpProducerJvmTasks(":${includedBuildName()}:producer") + listOf(
+                        ":checkKotlinGradlePluginConfigurationErrors",
+                        ":generateSourceIn_main_0",
+                        ":compileKotlin",
+                    )
+                )
+            }
+        }
+    }
+
+    @GradleTest
+    fun `test - KT-57355 - java project consumes included KMP build`(gradleVersion: GradleVersion) {
+        val producerBuild = kmpProducerBuild(gradleVersion)
+        project("empty", gradleVersion) {
+            plugins {
+                `java-library`
+            }
+            includeBuild(producerBuild)
+            buildScriptInjection {
+                java.sourceSets.getByName("main").compileJavaSource(
+                    project,
+                    "JavaConsumer",
+                    """
+                    import producer.CommonApi;
+                    import producer.JvmApi;
+
+                    public class JavaConsumer {
+                        public String consume() { return new CommonApi().common() + new JvmApi().jvm(); }
+                    }
+                    """.trimIndent()
+                )
+                project.dependencies.add("implementation", "org.jetbrains.sample:producer:1.0.0-SNAPSHOT")
+            }
+
+            build(":compileJava") {
+                assertExactTasksInGraph(
+                    kmpProducerJvmTasks(":${includedBuildName()}:producer") + listOf(
+                        ":generateJavaSourceIn_main_0",
+                        ":compileJava",
+                    )
+                )
+            }
+        }
+    }
+
     @GradleTest
     fun `test - sample5-KT-56536-rootProject_name - assemble`(gradleVersion: GradleVersion) {
         val producer = project("mpp-composite-build/sample5-KT-56536-rootProject.name/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample5-KT-56536-rootProject.name/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             build("cleanNativeDistributionCommonization")
 
             build("assemble") {
@@ -530,7 +640,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         val producer = project("mpp-composite-build/sample5-KT-56536-rootProject.name/producerBuild", gradleVersion)
 
         project("mpp-composite-build/sample5-KT-56536-rootProject.name/consumerBuild", gradleVersion) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             resolveIdeDependencies(":consumerA") { dependencies ->
                 dependencies["commonMain"].assertMatches(
                     regularSourceDependency(":producerBuild::producerA/commonMain"),
@@ -579,9 +689,9 @@ class MppCompositeBuildIT : KGPBaseTest() {
                 androidVersion = agpVersion,
             ), buildJdk = jdkVersion.location
         ) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
-            settingsGradleKts.toFile().replaceText("<consumerA_path>", consumerA.projectPath.toUri().path)
-            settingsGradleKts.toFile().replaceText("<consumerB_path>", consumerB.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
+            replaceIncludedBuildPath("consumerA_path", consumerA)
+            replaceIncludedBuildPath("consumerB_path", consumerB)
 
             build(
                 ":consumerA:compileCommonMainKotlinMetadata",
@@ -623,7 +733,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
             gradleVersion,
             defaultBuildOptions
         ) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             build("projects")
         }
     }
@@ -660,7 +770,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
             buildOptions = buildOptions
                 .suppressDeprecationWarnings("Old Kotlin versions produces deprecation warnings with latest Gradle release"),
         ) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             defaultKotlinNativeVersion?.let { gradleProperties.appendText("\nkotlin.native.version=$it") }
 
             build(":consumerA:assemble") {
@@ -690,7 +800,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
         )
 
         project("mpp-composite-build/kt66568_duplicate_cinterop_libraries/app", gradleVersion, localRepoDir = localRepoDir) {
-            settingsGradleKts.toFile().replaceText("<lib_path>", lib.projectPath.toUri().path)
+            replaceIncludedBuildPath("lib_path", lib)
             build(":lib:publish")
             build(":app:compileLinuxMainKotlinMetadata") {
                 assertOutputDoesNotContain("""KLIB resolver.*The same 'unique_name=.*' found in more than one library""".toRegex())
@@ -732,7 +842,7 @@ class MppCompositeBuildIT : KGPBaseTest() {
             gradleVersion,
             buildOptions = buildOptions,
         ) {
-            settingsGradleKts.toFile().replaceText("<producer_path>", producer.projectPath.toUri().path)
+            replaceIncludedBuildPath("producer_path", producer)
             defaultKotlinNativeVersion?.let { gradleProperties.appendText("\nkotlin.native.version=$it") }
 
             build("assemble") {

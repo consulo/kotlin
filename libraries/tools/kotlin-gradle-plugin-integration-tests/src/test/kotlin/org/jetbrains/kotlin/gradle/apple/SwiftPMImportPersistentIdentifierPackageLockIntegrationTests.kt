@@ -15,8 +15,9 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.FingerprintSynth
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.FingerprintXcodeBuild
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.DumpXcodeBuildArgs
 import org.jetbrains.kotlin.gradle.testbase.*
-import org.jetbrains.kotlin.gradle.uklibs.include
+import org.jetbrains.kotlin.gradle.testbase.include
 import org.jetbrains.kotlin.gradle.utils.lowerCamelCaseName
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.condition.OS
 import kotlin.test.assertEquals
@@ -28,6 +29,7 @@ import kotlin.test.assertTrue
 )
 @DisplayName("SwiftPM import identifier synchronization integration tests")
 @SwiftPMImportGradlePluginTests
+@MustRunOnChangesInGradle
 class SwiftPMImportPersistentIdentifierPackageLockIntegrationTests : KGPBaseTest() {
 
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
@@ -949,7 +951,6 @@ class SwiftPMImportPersistentIdentifierPackageLockIntegrationTests : KGPBaseTest
                         ":$projectWithoutDepsName:${FetchSyntheticImportProjectPackages.fetchUmbrellaPackageTaskName(emptyIdentifier)}",
                         ":$projectWithoutDepsName:${FetchSyntheticImportProjectPackages.TASK_NAME}",
                         ":$projectWithoutDepsName:iosSimulatorArm64ProcessResources",
-                        ":$projectWithoutDepsName:validateLocalSwiftPMDependencies",
                         ":$projectWithoutDepsName:computeLocalPackageDependencyInputFiles",
                         ":$projectWithoutDepsName:compileKotlinIosSimulatorArm64",
                         ":$projectWithoutDepsName:${lowerCamelCaseName(FingerprintXcodeBuild.TASK_NAME, "Iphonesimulator")}",
@@ -971,7 +972,6 @@ class SwiftPMImportPersistentIdentifierPackageLockIntegrationTests : KGPBaseTest
                         depsFetchUmbrellaTask,
                         ":$projectWithDepsName:${FetchSyntheticImportProjectPackages.TASK_NAME}",
                         ":$projectWithDepsName:iosSimulatorArm64ProcessResources",
-                        ":$projectWithDepsName:validateLocalSwiftPMDependencies",
                         ":$projectWithDepsName:computeLocalPackageDependencyInputFiles",
                         ":$projectWithDepsName:compileKotlinIosSimulatorArm64",
                         ":$projectWithDepsName:${lowerCamelCaseName(FingerprintXcodeBuild.TASK_NAME, "Iphonesimulator")}",

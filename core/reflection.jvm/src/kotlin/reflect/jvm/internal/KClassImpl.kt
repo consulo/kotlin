@@ -25,8 +25,8 @@ import org.jetbrains.kotlin.builtins.jvm.JavaToKotlinClassMap
 import org.jetbrains.kotlin.builtins.jvm.JvmBuiltInsSignatures
 import org.jetbrains.kotlin.descriptors.*
 import org.jetbrains.kotlin.descriptors.impl.ClassDescriptorImpl
-import org.jetbrains.kotlin.descriptors.impl.EnumEntrySyntheticClassDescriptor
 import org.jetbrains.kotlin.descriptors.impl.EmptyPackageFragmentDescriptor
+import org.jetbrains.kotlin.descriptors.impl.EnumEntrySyntheticClassDescriptor
 import org.jetbrains.kotlin.descriptors.runtime.components.ReflectKotlinClass
 import org.jetbrains.kotlin.descriptors.runtime.components.RuntimeModuleData
 import org.jetbrains.kotlin.descriptors.runtime.structure.*
@@ -56,6 +56,7 @@ import kotlin.jvm.internal.TypeIntrinsics
 import kotlin.metadata.*
 import kotlin.metadata.ClassKind
 import kotlin.metadata.Modality
+import kotlin.metadata.Visibility
 import kotlin.metadata.internal.toKmClass
 import kotlin.metadata.jvm.KotlinClassMetadata
 import kotlin.metadata.jvm.localDelegatedProperties
@@ -72,8 +73,8 @@ internal class KClassImpl<T : Any>(
 ) : MemberContainer<T>(), KotlinGenericDeclaration {
     inner class Data : KDeclarationContainerImpl.Data() {
         val kmClass: KmClass? by lazy(PUBLICATION) {
-            if (loadMetadataDirectly) {
-                val metadata = jClass.getAnnotation(Metadata::class.java)
+            if (!useK1Implementation && !isComplicatedBuiltinSubclass) {
+                val metadata = jClass.getMetadataAnnotation()
                 if (metadata != null && classId.outerClassId !in CompanionObjectMapping.classIds) {
                     val metadata = KotlinClassMetadata.readLenient(metadata)
                     (metadata as? KotlinClassMetadata.Class)?.kmClass ?: createEmptyKmClass()
@@ -96,7 +97,7 @@ internal class KClassImpl<T : Any>(
                 }
                 when (descriptor) {
                     is EnumEntrySyntheticClassDescriptor -> {
-                        val metadata = jClass.getAnnotation(Metadata::class.java) ?: return@lazy createEmptyKmClass()
+                        val metadata = jClass.getMetadataAnnotation() ?: return@lazy createEmptyKmClass()
                         (KotlinClassMetadata.readLenient(metadata) as? KotlinClassMetadata.Class)?.kmClass ?: createEmptyKmClass()
                     }
                     is ClassDescriptorImpl -> createEmptyKmClass()
@@ -113,7 +114,7 @@ internal class KClassImpl<T : Any>(
 
             @OptIn(ClassIdBasedLocality::class)
             val descriptor =
-                if (classId.isLocal && jClass.isAnnotationPresent(Metadata::class.java)) {
+                if (classId.isLocal && jClass.isKotlinClassOrPackage) {
                     // If it's a Kotlin local class or anonymous object, deserialize its metadata directly because it cannot be found via
                     // `module.findClassAcrossModuleDependencies`.
                     moduleData.deserialization.deserializeClass(classId)
@@ -227,7 +228,7 @@ internal class KClassImpl<T : Any>(
                 constructorsMetadata.map { kmConstructor ->
                     createUnboundConstructor(kmConstructor, this@KClassImpl) as KFunction<T>
                 } + additionalConstructorsFromMappedJavaClass().map { it as KFunction<T> }
-            } else if (jClass.isAnnotationPresent(Metadata::class.java)) {
+            } else if (jClass.isKotlinClassOrPackage) {
                 // In case of a Kotlin synthetic class, there's no KmClass, and there should be no constructors.
                 emptyList()
             } else if (!jClass.isAnnotation) {
@@ -448,13 +449,14 @@ internal class KClassImpl<T : Any>(
             }
         }
 
-        // TODO: KT-85727 Reflection: support collections and their subclasses in the new implementation
         val isComplicatedBuiltinSubclass: Boolean by lazy(PUBLICATION) {
-            Iterable::class.java.isAssignableFrom(jClass) ||
-                    Iterator::class.java.isAssignableFrom(jClass) ||
-                    Map::class.java.isAssignableFrom(jClass) ||
-                    CharSequence::class.java.isAssignableFrom(jClass) ||
-                    Number::class.java.isAssignableFrom(jClass)
+            useK1ImplementationForCollections && (
+                    Iterable::class.java.isAssignableFrom(jClass) ||
+                            Iterator::class.java.isAssignableFrom(jClass) ||
+                            Map::class.java.isAssignableFrom(jClass) ||
+                            CharSequence::class.java.isAssignableFrom(jClass) ||
+                            Number::class.java.isAssignableFrom(jClass)
+                    )
         }
 
         val declaredMemberNames: Set<String> by lazy(PUBLICATION, ::computeDeclaredMemberNames)
@@ -585,7 +587,11 @@ internal class KClassImpl<T : Any>(
     override val sealedSubclasses: List<KClass<out T>> get() = data.value.sealedSubclasses
 
     override val visibility: KVisibility?
-        get() = descriptor.visibility.toKVisibility()
+        get() = if (useK1Implementation) descriptor.visibility.toKVisibility()
+        else when (val kmClass = kmClass) {
+            null -> jClass.modifiers.computeVisibilityForJavaModifiers()
+            else -> kmClass.visibility.toKVisibility()
+        }
 
     private val modality: Modality
         get() = kmClass?.modality ?: when {
@@ -708,6 +714,7 @@ internal class KClassImpl<T : Any>(
     private fun createEmptyKmClass(): KmClass =
         KmClass().apply {
             name = classId.asString()
+            visibility = Visibility.PUBLIC
         }
 
     companion object {

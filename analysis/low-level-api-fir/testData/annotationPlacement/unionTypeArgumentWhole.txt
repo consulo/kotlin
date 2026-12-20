@@ -1,0 +1,3 @@
+Box<@R|A|()  union(kotlin/String | E)>
+
+SmallStack[0, -1, -1] for A

@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.testFederation.testFederation
+
 plugins {
     id("common-configuration")
     id("com.autonomousapps.dependency-analysis")
@@ -5,6 +7,7 @@ plugins {
     id("java-test-fixtures")
     id("test-data-manager")
     id("test-inputs-check")
+    id("generated-sources")
 }
 
 val jvmAbiGenPlugin = configurations.create("jvmAbiGenPlugin") {
@@ -37,18 +40,17 @@ dependencies {
     implementation(project(":native:native.config"))
     implementation(project(":wasm:wasm.config"))
     testFixturesApi(project(":analysis:analysis-api-fir"))
+    testFixturesImplementation(project(":analysis:analysis-internal-utils"))
+    testFixturesImplementation(project(":core:language.targets.common"))
     testFixturesImplementation(project(":native:native.config"))
 
     implementation(project(":compiler:frontend.common"))
+    implementation(project(":compiler:frontend.common-psi"))
     implementation(project(":compiler:fir:entrypoint"))
     implementation(project(":analysis:analysis-api-platform-interface"))
     implementation(project(":analysis:analysis-api"))
     implementation(project(":analysis:analysis-internal-utils"))
     implementation(project(":analysis:stubs"))
-    implementation(project(":kotlin-scripting-compiler"))
-    implementation(project(":kotlin-scripting-common"))
-    implementation(project(":kotlin-assignment-compiler-plugin.k2"))
-    implementation(project(":kotlin-assignment-compiler-plugin.cli"))
     implementation(libs.caffeine)
 
     implementation(libs.opentelemetry.api)
@@ -62,8 +64,8 @@ dependencies {
     testFixturesApi(libs.opentest4j)
     testFixturesCompileOnly(toolsJarApi())
     testRuntimeOnly(toolsJar())
-    testFixturesApi(testFixtures(project(":compiler:tests-common")))
     testFixturesApi(testFixtures(project(":analysis:analysis-test-framework")))
+    testFixturesApi(testFixtures(project(":analysis:test-data-manager")))
     testFixturesApi(testFixtures(project(":compiler:fir:raw-fir:psi2fir")))
     testFixturesApi(kotlinTest("junit5"))
     testFixturesApi(platform(libs.junit.bom))
@@ -78,6 +80,7 @@ dependencies {
     testFixturesApi(testFixtures(project(":plugins:plugin-sandbox")))
 
     testImplementation(testFixtures(project(":compiler:psi:psi-api")))
+    testImplementation(project(":core:language.targets.common"))
     testImplementation(libs.lincheck)
     testImplementation(libs.junit.jupiter.params)
 
@@ -92,6 +95,19 @@ sourceSets {
     }
     "testFixtures" { projectDefault() }
 }
+
+generatedSourcesTask(
+    taskName = "generateDiagnostics",
+    generatorProject = ":analysis:analysis-api-fir-diagnostics:analysis-api-fir-diagnostics-generator",
+    generatorMainClass = "org.jetbrains.kotlin.analysis.api.fir.generator.MainKt",
+    argsProvider = { generationRoot ->
+        listOf(
+            "org.jetbrains.kotlin.analysis.low.level.api.fir.diagnostics",
+            generationRoot.toString(),
+            "low-level-api-fir",
+        )
+    }
+)
 
 kotlin {
     compilerOptions {
@@ -119,6 +135,10 @@ projectTests {
         )
     ) {
         addClasspathProperty(jvmAbiGenPlugin, "kotlin.jvm.abi.jar.path")
+
+        testFederation {
+            smokeTests()
+        }
     }
 
     testGenerator("org.jetbrains.kotlin.analysis.low.level.api.fir.TestGeneratorKt")
@@ -147,8 +167,7 @@ projectTests {
     withDist()
 
     testCodebaseTask(dumpDirs = emptyList()) {
-        // Forward the source-code-update flag (used by the `analysis-api-mark-internal-apis` skill) from a Gradle property to the test
-        // JVM. Combine with `-Pkotlin.test.instrumentation.disable.inputs.check=true` so the test can write to source files.
+        // Forward the source-code-update flag (used by the `analysis-api-mark-internal-apis` skill) from a Gradle property to the test JVM.
         val updateSourceCode = "kotlin.analysis.codebaseTest.internalApi.updateSourceCode"
         systemProperty(updateSourceCode, project.providers.gradleProperty(updateSourceCode).orElse("false").get())
     }

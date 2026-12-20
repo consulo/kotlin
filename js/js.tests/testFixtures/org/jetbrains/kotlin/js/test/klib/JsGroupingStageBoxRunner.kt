@@ -8,6 +8,7 @@ package org.jetbrains.kotlin.js.test.klib
 import org.jetbrains.kotlin.js.config.JsGenerationGranularity
 import org.jetbrains.kotlin.js.engine.ScriptExecutionException
 import org.jetbrains.kotlin.js.test.converters.augmentWithModuleName
+import org.jetbrains.kotlin.js.test.handlers.JsArtifactsDumpHandler
 import org.jetbrains.kotlin.js.test.handlers.JsBoxRunner
 import org.jetbrains.kotlin.js.test.utils.getModeOutputFilePath
 import org.jetbrains.kotlin.js.testOld.V8JsTestChecker
@@ -15,6 +16,8 @@ import org.jetbrains.kotlin.js.testOld.runTestFunction
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.test.Constructor
 import org.jetbrains.kotlin.test.NonGroupingStageOutput
+import org.jetbrains.kotlin.test.NonGroupingTestRunner.Companion.shouldRun
+import org.jetbrains.kotlin.test.TestInfrastructureInternals
 import org.jetbrains.kotlin.test.WrappedException
 import org.jetbrains.kotlin.test.backend.handlers.JsBinaryArtifactHandler
 import org.jetbrains.kotlin.test.checkTestInfrastructure
@@ -23,10 +26,14 @@ import org.jetbrains.kotlin.test.grouping.GroupedTestsResultProtocol.ParsedBatch
 import org.jetbrains.kotlin.test.groupingStageInputs
 import org.jetbrains.kotlin.test.model.ArtifactKinds
 import org.jetbrains.kotlin.test.model.BinaryArtifacts
+import org.jetbrains.kotlin.test.model.TestModule
+import org.jetbrains.kotlin.test.model.DependencyDescription
 import org.jetbrains.kotlin.test.model.GroupingStageHandler
 import org.jetbrains.kotlin.test.model.TestArtifactKind
 import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.configuration.JsEnvironmentConfigurator
+import org.jetbrains.kotlin.test.services.moduleStructure
+import org.jetbrains.kotlin.utils.DFS.topologicalOrder
 
 /**
  * Runs the executable the grouping stage has linked, on V8.
@@ -34,15 +41,17 @@ import org.jetbrains.kotlin.test.services.configuration.JsEnvironmentConfigurato
  * The executable of an isolated test is processed by the handlers of the one-stage pipeline, exactly as it is there.
  * The executable of a grouped batch is run once per translation mode by calling its result-collecting driver; what
  * the driver prints is parsed by [GroupedTestsResultProtocol], and every failure is reported against the test it
- * belongs to, so a failed test does not fail the rest of its batch.
+ * belongs to, so a failed test does not fail the rest of its batch. A failed check of [groupedBatchHandlers] fails them all.
  *
  * @param isolatedTestHandlers The handlers of the one-stage pipeline to process the executable of an isolated test
- *   with. They are of no use for a grouped batch, which has no executable of a single test to look at, so a test
- *   that relies on one of them to check something has to be isolated.
+ *   with. They check the executable of a single test, which a grouped batch does not have, so a test that relies on
+ *   one of them for a check that none of [groupedBatchHandlers] makes has to be isolated.
  */
-class JsGroupingStageBoxRunner(
+open class JsGroupingStageBoxRunner(
     testServices: TestServices,
     private val isolatedTestHandlers: List<Constructor<JsBinaryArtifactHandler>>,
+    private val groupedBatchHandlers: List<Constructor<JsBinaryArtifactHandler>> = emptyList(),
+    private val artifactsAreDumped: Boolean = false,
 ) : GroupingStageHandler<BinaryArtifacts.Js>(
     testServices,
     failureDisablesNextSteps = false,
@@ -69,68 +78,55 @@ class JsGroupingStageBoxRunner(
     private fun runIsolated(artifact: BinaryArtifacts.Js, input: NonGroupingStageOutput) {
         val services = input.testServices
         val mainModule = JsEnvironmentConfigurator.getMainModule(services)
+        val handlers = isolatedTestHandlers.map { it.createInStageOfThisRunner(services) }
+        runHandlers(handlers, mainModule, artifact) { e -> input.executeWithFailureCatching { throw e } }
+    }
+
+    /**
+     * Runs [handlers] the way `TestRunner` does: [JsBinaryArtifactHandler.processModule] of all of them first, then
+     * [JsBinaryArtifactHandler.processAfterAllModules], which is told whether any of the calls has failed. A handler
+     * that asks not to run after a failure is skipped then (see [JsBinaryArtifactHandler.shouldRun]).
+     */
+    private fun runHandlers(
+        handlers: List<JsBinaryArtifactHandler>,
+        module: TestModule,
+        artifact: BinaryArtifacts.Js,
+        reportFailure: (Throwable) -> Unit,
+    ) {
         var someAssertionWasFailed = false
-        // As in a handlers step of the one-stage pipeline: every handler gets its chance, and knows about the earlier failures.
-        for (handler in isolatedTestHandlers.map { it(services) }) {
-            for (action in listOf({ handler.processModule(mainModule, artifact) }, { handler.processAfterAllModules(someAssertionWasFailed) })) {
-                try {
-                    action()
-                } catch (e: Throwable) {
-                    someAssertionWasFailed = true
-                    input.executeWithFailureCatching { throw e }
-                }
+        fun JsBinaryArtifactHandler.runUnlessSkipped(action: JsBinaryArtifactHandler.() -> Unit) {
+            if (!shouldRun(thereWasAnException = someAssertionWasFailed)) return
+            try {
+                action()
+            } catch (e: Throwable) {
+                someAssertionWasFailed = true
+                reportFailure(e)
             }
         }
+        for (handler in handlers) handler.runUnlessSkipped { processModule(module, artifact) }
+        for (handler in handlers) handler.runUnlessSkipped { processAfterAllModules(someAssertionWasFailed) }
     }
 
     private fun runGroupedBatch(artifact: JsGroupedBatchArtifact, inputs: List<NonGroupingStageOutput>) {
         val inputsById = inputs.associateBy { computeJsGroupedTestId(it.testInfo) }
         checkTestInfrastructure(inputsById.size == inputs.size) { "Tests of a grouped batch have clashing ids" }
 
-        val executions = mutableListOf<GroupedTestsResultProtocol.ExecutionOutput>()
-        val completedExecutionNames = mutableSetOf<String>()
-        val vmFailures = mutableListOf<VmFailure>()
         val launcherServices = inputs.first().testServices
-        for ([mode, outputs] in artifact.delegate.compilerResult.entries) {
-            // A batch is linked in the whole-program modes only (see `JsInProcessSecondStageFacade.Grouping`): the files of
-            // a per-module mode would have to be loaded in the dependency order of the modules of all the tests of the batch.
-            checkTestInfrastructure(mode.granularity == JsGenerationGranularity.WHOLE_PROGRAM) {
-                "A grouped batch is linked in the whole-program translation modes only, but it was linked in $mode"
-            }
-            val outputFile = getModeOutputFilePath(launcherServices, artifact.launcherModule, mode)
-            val jsFiles = outputs.dependencies.map { outputFile.augmentWithModuleName(it.artifactConfiguration.moduleName) } + outputFile
-            val output = try {
-                V8JsTestChecker.run(jsFiles) {
-                    runTestFunction(
-                        testModuleName = artifact.launcherModule.name,
-                        testPackageName = FqName.ROOT,
-                        testFunctionName = RUN_GROUPED_TESTS_FUNCTION_NAME,
-                        withModuleSystem = false,
-                    )
-                }.also { completedExecutionNames += mode.name }
-            } catch (e: ScriptExecutionException) {
-                vmFailures += VmFailure(mode.name, e)
-                // What was printed before the failure still carries the results of the tests that had finished.
-                e.stdout
-            }
-            executions += GroupedTestsResultProtocol.ExecutionOutput(executionName = mode.name, output = output)
-        }
+        runGroupedBatchHandlers(artifact, inputs, launcherServices)
+        val executions = executeGroupedBatch(artifact, inputs)
+        val vmFailures = executions.mapNotNull { execution -> execution.vmFailure?.let { VmFailure(execution.executionName, it) } }
 
-        val parsedBatchResult = GroupedTestsResultProtocol.parseMergedWithExecutionNames(executions)
+        val parsedBatchResult = GroupedTestsResultProtocol.parseMergedWithExecutionNames(
+            executions.map { GroupedTestsResultProtocol.ExecutionOutput(it.executionName, it.output) }
+        )
         if (parsedBatchResult.malformedLines.isNotEmpty()) {
             val reason = "The grouped batch printed malformed result line(s), so its results cannot be trusted:\n" +
                     parsedBatchResult.malformedLines.joinToString("\n") { it.bounded(MAX_MALFORMED_LINE_LENGTH) }
-            inputs.forEach { it.failWith(reason, vmFailures) }
+            inputs.forEach { it.failWith(reason, vmFailures, launcherServices) }
             return
         }
 
-        // Every translation mode runs the whole batch, so each of the modes the VM completed must report a result for
-        // every test. A mode the VM broke down in is not held to that: the results it printed before still count, and
-        // the test that was running is reported as crashed, but the tests it never reached are not failed for it.
-        val analysis = parsedBatchResult.analyze(
-            inputsById.keys,
-            parsedBatchResult.executions.filter { it.executionName in completedExecutionNames },
-        )
+        val analysis = parsedBatchResult.analyze(inputsById.keys, parsedBatchResult.executions)
         checkTestInfrastructure(analysis.excessiveIds.isEmpty()) {
             "The grouped batch reported results of tests that are not a part of it: ${analysis.excessiveIds}. Expected: ${inputsById.keys}"
         }
@@ -176,7 +172,68 @@ class JsGroupingStageBoxRunner(
                 }
             }
             if (reasons.isNotEmpty()) {
-                input.failWith(reasons.joinToString("\n"), relevantVmFailures)
+                input.failWith(reasons.joinToString("\n"), relevantVmFailures, launcherServices)
+            }
+        }
+    }
+
+    private fun runGroupedBatchHandlers(
+        artifact: JsGroupedBatchArtifact,
+        inputs: List<NonGroupingStageOutput>,
+        launcherServices: TestServices,
+    ) {
+        val handlers = groupedBatchHandlers.map { it.createInStageOfThisRunner(launcherServices) }
+        runHandlers(handlers, artifact.launcherModule, artifact) { e ->
+            inputs.forEach { input ->
+                input.executeWithFailureCatching {
+                    val failure = e.toString().pointedAtDumpedArtifacts(launcherServices)
+                    throw AssertionError("A check of the executable of the grouped batch has failed: $failure", e)
+                }
+            }
+        }
+    }
+
+    @OptIn(TestInfrastructureInternals::class)
+    private fun Constructor<JsBinaryArtifactHandler>.createInStageOfThisRunner(services: TestServices): JsBinaryArtifactHandler =
+        invoke(services).also { it.setCompilationStage(compilationStage) }
+
+    protected class GroupedBatchExecution(val executionName: String, val output: String, val vmFailure: ScriptExecutionException?)
+
+    protected open fun executeGroupedBatch(
+        artifact: JsGroupedBatchArtifact,
+        inputs: List<NonGroupingStageOutput>,
+    ): List<GroupedBatchExecution> {
+        val launcherServices = inputs.first().testServices
+        val testModuleIdsInLoadingOrder = inputs.flatMap { input ->
+            topologicalOrder(input.testServices.moduleStructure.modules) { module ->
+                module.allDependencies.map(DependencyDescription::dependencyModule)
+            }.reversed().map { computeJsGroupedTestModuleId(input.testServices, it) }
+        }.distinct()
+        return artifact.delegate.compilerResult.entries.map { [mode, outputs] ->
+            checkTestInfrastructure(
+                mode.granularity == JsGenerationGranularity.WHOLE_PROGRAM ||
+                        mode.granularity == JsGenerationGranularity.PER_MODULE && artifact.linkedPerModule
+            ) {
+                "A grouped batch is linked ${if (artifact.linkedPerModule) "per module too" else "as a whole program only"}, but got $mode"
+            }
+            val outputFile = getModeOutputFilePath(launcherServices, artifact.launcherModule, mode)
+            val dependencyIds = outputs.dependencies.map { it.artifactConfiguration.moduleName }
+            val testModuleIds = testModuleIdsInLoadingOrder.filter { it in dependencyIds }
+            val jsFiles = (dependencyIds.filter { it !in testModuleIds } + testModuleIds)
+                .map { outputFile.augmentWithModuleName(it) } + outputFile
+            try {
+                val output = V8JsTestChecker.run(jsFiles) {
+                    runTestFunction(
+                        testModuleName = artifact.launcherModule.name,
+                        testPackageName = FqName.ROOT,
+                        testFunctionName = RUN_GROUPED_TESTS_FUNCTION_NAME,
+                        withModuleSystem = false,
+                    )
+                }
+                GroupedBatchExecution(mode.name, output, vmFailure = null)
+            } catch (e: ScriptExecutionException) {
+                // What was printed before the failure still carries the results of the tests that had finished.
+                GroupedBatchExecution(mode.name, e.stdout, vmFailure = e)
             }
         }
     }
@@ -185,10 +242,13 @@ class JsGroupingStageBoxRunner(
         fun describe(): String = "V8 failed in $executionName:\n${exception.stderr.bounded(MAX_VM_ERROR_LENGTH)}"
     }
 
-    private fun NonGroupingStageOutput.failWith(reason: String, vmFailures: List<VmFailure>) {
+    private fun NonGroupingStageOutput.failWith(reason: String, vmFailures: List<VmFailure>, launcherServices: TestServices) {
         val message = (listOf(reason) + vmFailures.map { it.describe() }).joinToString("\n")
-        executeWithFailureCatching { throw AssertionError(message) }
+        executeWithFailureCatching { throw AssertionError(message.pointedAtDumpedArtifacts(launcherServices)) }
     }
+
+    private fun String.pointedAtDumpedArtifacts(launcherServices: TestServices): String =
+        if (artifactsAreDumped) JsArtifactsDumpHandler.pointAtDumpedArtifacts(this, launcherServices) else this
 
     /** Routes a failure of [block] into the failure sink of this test, so the test engine attributes it to this test. */
     private fun NonGroupingStageOutput.executeWithFailureCatching(block: () -> Unit) {

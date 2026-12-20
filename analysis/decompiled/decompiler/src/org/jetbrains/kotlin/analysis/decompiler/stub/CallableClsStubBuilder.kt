@@ -212,17 +212,17 @@ abstract class CallableClsStubBuilder(
         val contextParameters = contextParameters
         if (contextParameters.isEmpty()) {
             // Fallback for old metadata where context parameters don't exist (KT-74546)
-            return typeStubBuilder.createContextReceiverStubs(modifierListStub, contextReceiverTypes)
+            return typeStubBuilder.createContextParameterStubsWithoutNames(modifierListStub, contextReceiverTypes)
         }
 
-        val contextReceiverListStub = KotlinPlaceHolderStubImpl<KtContextParameterList>(
+        val contextParameterListStub = KotlinPlaceHolderStubImpl<KtContextParameterList>(
             parent = modifierListStub,
             elementType = KtNodeTypes.CONTEXT_PARAMETER_LIST,
         )
 
         typeStubBuilder.createValueParameterStubs(
             contextParameters,
-            contextReceiverListStub,
+            contextParameterListStub,
             protoContainer,
             callableProto,
             when (callableProto) {
@@ -609,8 +609,11 @@ private class ConstructorClsStubBuilder(
     override val contextParameters: List<ProtoBuf.ValueParameter>
         get() = emptyList()
 
+    /**
+     * The context receivers of a class compiled with them, which are parameters of every constructor of the class.
+     */
     override val contextReceiverTypes: List<ProtoBuf.Type>
-        get() = emptyList()
+        get() = (protoContainer as ProtoContainer.Class).classProto.contextReceiverTypes(c.typeTable)
 
     override val callableProto: MessageLite
         get() = constructorProto

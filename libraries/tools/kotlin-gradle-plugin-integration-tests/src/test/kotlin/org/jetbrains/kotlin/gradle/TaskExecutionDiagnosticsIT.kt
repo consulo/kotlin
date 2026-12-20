@@ -16,52 +16,20 @@ import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnostics.UnsupportedKotlinArchiveUsage
 import org.jetbrains.kotlin.gradle.plugin.diagnostics.KotlinToolingDiagnosticsSeverity
 import org.jetbrains.kotlin.gradle.testbase.*
-import org.jetbrains.kotlin.gradle.uklibs.applyJvm
+import org.jetbrains.kotlin.gradle.testbase.applyJvm
 import org.jetbrains.kotlin.gradle.util.useCompilerVersion
 import org.jetbrains.kotlin.test.TestMetadata
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInBuildToolsApi
 import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
 import org.junit.jupiter.api.DisplayName
-import kotlin.io.path.appendText
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.pathString
 
 @DisplayName("Execution time diagnostics")
 @MustRunOnChangesInGradle
+@Suppress("DEPRECATION")
 class TaskExecutionDiagnosticsIT : KGPBaseTest() {
-
-    @JvmGradlePluginTests
-    @GradleTest
-    fun shouldProduceErrorOnFirIcRunnerAndLv19(
-        gradleVersion: GradleVersion,
-    ) {
-        val project = project("empty", gradleVersion) {
-            addKgpToBuildScriptCompilationClasspath()
-            buildScriptInjection {
-                project.applyJvm {
-                    jvmToolchain(17)
-                    compilerOptions.languageVersion.set(KotlinVersion.KOTLIN_1_9)
-                }
-            }
-
-            kotlinSourcesDir().source("main.kt") {
-                """
-                |fun main() {}
-                """.trimMargin()
-            }
-
-            gradleProperties.appendText(
-                """
-                |kotlin.incremental.jvm.fir=true
-                """.trimMargin()
-            )
-        }
-
-        project.buildAndFail("compileKotlin") {
-            assertHasDiagnostic(KotlinToolingDiagnostics.IcFirMisconfigurationLV)
-        }
-    }
 
     @DisplayName("KT-79851: unsupported version, but no kotlin-dsl: should be no new diagnostic")
     @JvmGradlePluginTests
@@ -109,7 +77,7 @@ class TaskExecutionDiagnosticsIT : KGPBaseTest() {
             gradleVersion,
             btaVersion = null,
             expectedSeverity = KotlinToolingDiagnosticsSeverity.WARNING,
-            customizedKotlinVersion = KotlinVersion.firstDeprecatedSupported,
+            customizedApiVersion = KotlinVersion.firstDeprecatedSupported,
         )
 
     @DisplayName("KT-79851: emit unsupported language version kotlin-dsl diagnostic, custom compiler via BTA with deprecation")
@@ -124,6 +92,7 @@ class TaskExecutionDiagnosticsIT : KGPBaseTest() {
             gradleVersion,
             btaVersion = "2.2.10",
             expectedSeverity = KotlinToolingDiagnosticsSeverity.WARNING,
+            expectedSuggestedVersion = KotlinVersion.KOTLIN_2_0,
         )
 
     // Gradle 9.4.0 brings it Kotlin runtime 2.3.0 which metadata is not compatible with Kotlin compiler 2.1.20
@@ -135,11 +104,25 @@ class TaskExecutionDiagnosticsIT : KGPBaseTest() {
     fun emitDiagnosticOnUnsupportedVersionAlongKotlinDslCustomVersion(gradleVersion: GradleVersion) =
         emitDiagnosticOnUnsupportedVersionAlongKotlinDsl(gradleVersion, btaVersion = "2.1.20", expectedSeverity = null)
 
+    @DisplayName("KT-92560: kotlin-dsl diagnostic names only apiVersion when languageVersion is supported")
+    @JvmGradlePluginTests
+    @GradleTest
+    fun emitDiagnosticOnUnsupportedApiVersionAlongKotlinDsl(gradleVersion: GradleVersion) =
+        emitDiagnosticOnUnsupportedVersionAlongKotlinDsl(
+            gradleVersion,
+            btaVersion = null,
+            expectedSeverity = KotlinToolingDiagnosticsSeverity.WARNING,
+            customizedApiVersion = KotlinVersion.firstDeprecatedSupported,
+            customizedLanguageVersion = KotlinVersion.firstNonDeprecated,
+        )
+
     private fun emitDiagnosticOnUnsupportedVersionAlongKotlinDsl(
         gradleVersion: GradleVersion,
         btaVersion: String?,
         expectedSeverity: KotlinToolingDiagnosticsSeverity?,
-        customizedKotlinVersion: KotlinVersion = KotlinVersion.KOTLIN_1_8,
+        customizedApiVersion: KotlinVersion = KotlinVersion.KOTLIN_1_8,
+        customizedLanguageVersion: KotlinVersion = customizedApiVersion,
+        expectedSuggestedVersion: KotlinVersion = KotlinVersion.firstNonDeprecated,
     ) {
         val project =
             project("emptyKts", gradleVersion, buildOptions = defaultBuildOptions.copy(runViaBuildToolsApi = btaVersion != null)) {
@@ -158,8 +141,8 @@ class TaskExecutionDiagnosticsIT : KGPBaseTest() {
                     // to make the test more reliable, fixate AV/LV. Those particular values are defaults for Gradle 8
                     val configureKotlin = {
                         project.tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-                            it.compilerOptions.apiVersion.set(customizedKotlinVersion)
-                            it.compilerOptions.languageVersion.set(customizedKotlinVersion)
+                            it.compilerOptions.apiVersion.set(customizedApiVersion)
+                            it.compilerOptions.languageVersion.set(customizedLanguageVersion)
                         }
                     }
                     configureKotlin()
@@ -179,14 +162,22 @@ class TaskExecutionDiagnosticsIT : KGPBaseTest() {
             else -> error("Impossible expected severity: $expectedSeverity")
         }
         val assertions: BuildResult.() -> Unit = {
+            val diagnostic = KotlinToolingDiagnostics.DeprecatedKotlinVersionKotlinDsl
+            val suggestedVersion = expectedSuggestedVersion.version
             if (expectedSeverity == null) {
-                assertNoDiagnostic(KotlinToolingDiagnostics.DeprecatedKotlinVersionKotlinDsl)
-            } else {
+                assertNoDiagnostic(diagnostic)
+            } else if (customizedLanguageVersion == customizedApiVersion) {
                 val expectedVersions = """
-                    - API version: ${customizedKotlinVersion.version}
-                    - language version: ${customizedKotlinVersion.version}
+                    - API version: ${customizedApiVersion.version} (set via `compilerOptions.apiVersion`)
+                    - language version: ${customizedLanguageVersion.version} (set via `compilerOptions.languageVersion`)
                 """.trimIndent()
-                assertHasDiagnostic(KotlinToolingDiagnostics.DeprecatedKotlinVersionKotlinDsl, expectedVersions, expectedSeverity)
+                val expectedProperties = "`compilerOptions.apiVersion` and `compilerOptions.languageVersion`"
+                assertHasDiagnostic(diagnostic, expectedVersions, expectedSeverity)
+                assertHasDiagnostic(diagnostic, "You can set $expectedProperties to $suggestedVersion or higher")
+                assertHasDiagnostic(diagnostic, "Set $expectedProperties to $suggestedVersion or higher")
+            } else {
+                assertHasDiagnostic(diagnostic, "Set `compilerOptions.apiVersion` to $suggestedVersion or higher", expectedSeverity)
+                assertNoDiagnostic(diagnostic, "languageVersion")
             }
         }
         if (expectFail) {

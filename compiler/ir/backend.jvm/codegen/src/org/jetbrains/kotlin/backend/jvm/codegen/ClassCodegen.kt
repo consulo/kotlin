@@ -5,7 +5,6 @@
 
 package org.jetbrains.kotlin.backend.jvm.codegen
 
-import com.intellij.util.ArrayUtil
 import org.jetbrains.kotlin.backend.common.lower.ANNOTATION_IMPLEMENTATION
 import org.jetbrains.kotlin.backend.jvm.*
 import org.jetbrains.kotlin.backend.jvm.codegen.AnnotationCodegen.Companion.annotationClass
@@ -22,6 +21,7 @@ import org.jetbrains.kotlin.codegen.inline.*
 import org.jetbrains.kotlin.codegen.signature.JvmSignatureWriter
 import org.jetbrains.kotlin.codegen.state.GenerationState
 import org.jetbrains.kotlin.codegen.state.JvmBackendConfig
+import org.jetbrains.kotlin.codegen.state.unboxInlineClassOrNull
 import org.jetbrains.kotlin.codegen.writeKotlinMetadata
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -245,7 +245,7 @@ class ClassCodegen private constructor(
     private fun IrType.classNamedBy(descriptor: String): IrClass? {
         val erasure = (this as? IrSimpleType)?.erasedUpperBound ?: return null
         if (descriptor == typeMapper.mapClass(erasure).descriptor) return erasure
-        return InlineClassAbi.unboxType(eraseIfTypeParameter())?.classNamedBy(descriptor)
+        return eraseIfTypeParameter().unboxInlineClassOrNull(substituteTypeArguments = false)?.classNamedBy(descriptor)
     }
 
     private fun collectLoadableMethodDescriptors(method: IrFunction, methodDescriptor: String) {
@@ -380,7 +380,7 @@ class ClassCodegen private constructor(
             if (metadata != null) {
                 metadataSerializer.serialize(metadata)?.let { [proto, stringTable] ->
                     AsmUtil.writeAnnotationData(
-                        av, JvmProtoBufUtil.writeData(proto, stringTable), ArrayUtil.toStringArray(stringTable.strings),
+                        av, JvmProtoBufUtil.writeData(proto, stringTable), stringTable.strings.toTypedArray(),
                     )
                 }
             }
@@ -446,7 +446,7 @@ class ClassCodegen private constructor(
                 flags and (Opcodes.ACC_SYNTHETIC or Opcodes.ACC_ENUM) == 0 &&
                 (field.origin != IrDeclarationOrigin.FIELD_FOR_OBJECT_INSTANCE || !irClass.isSyntheticSingleton)
             ) {
-                annotationCodegen.generateNullabilityAnnotation(field)
+                annotationCodegen.generateNullabilityAnnotation(field, fieldType)
             }
             annotationCodegen.generateTypeAnnotations(field.type, TypeAnnotationPosition.FieldType(field))
         }

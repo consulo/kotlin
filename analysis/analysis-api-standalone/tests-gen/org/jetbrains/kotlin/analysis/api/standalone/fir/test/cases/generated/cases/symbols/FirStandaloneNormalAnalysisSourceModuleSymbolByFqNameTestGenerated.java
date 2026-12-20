@@ -74,9 +74,33 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolByFqNameTestGenerated 
   }
 
   @Test
+  @TestMetadata("classWithOmittedVarargAnnotationArgumentsFromCommonBinary.kt")
+  public void testClassWithOmittedVarargAnnotationArgumentsFromCommonBinary() {
+    run("classWithOmittedVarargAnnotationArgumentsFromCommonBinary.kt");
+  }
+
+  @Test
+  @TestMetadata("classWithOmittedVarargAnnotationArgumentsFromLibrary.kt")
+  public void testClassWithOmittedVarargAnnotationArgumentsFromLibrary() {
+    run("classWithOmittedVarargAnnotationArgumentsFromLibrary.kt");
+  }
+
+  @Test
+  @TestMetadata("constInAnnotationFromLibrary.kt")
+  public void testConstInAnnotationFromLibrary() {
+    run("constInAnnotationFromLibrary.kt");
+  }
+
+  @Test
   @TestMetadata("enumEntry.kt")
   public void testEnumEntry() {
     run("enumEntry.kt");
+  }
+
+  @Test
+  @TestMetadata("enumEntryDeprecationFromLibrary.kt")
+  public void testEnumEntryDeprecationFromLibrary() {
+    run("enumEntryDeprecationFromLibrary.kt");
   }
 
   @Test
@@ -182,9 +206,27 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolByFqNameTestGenerated 
   }
 
   @Test
+  @TestMetadata("interfaceAnnotationsMethodNameClashFromLibrary.kt")
+  public void testInterfaceAnnotationsMethodNameClashFromLibrary() {
+    run("interfaceAnnotationsMethodNameClashFromLibrary.kt");
+  }
+
+  @Test
   @TestMetadata("iterator.kt")
   public void testIterator() {
     run("iterator.kt");
+  }
+
+  @Test
+  @TestMetadata("javaConstructorsWithDifferentTypeParameterBounds.kt")
+  public void testJavaConstructorsWithDifferentTypeParameterBounds() {
+    run("javaConstructorsWithDifferentTypeParameterBounds.kt");
+  }
+
+  @Test
+  @TestMetadata("javaOverloadsWithDifferentTypeParameterBounds.kt")
+  public void testJavaOverloadsWithDifferentTypeParameterBounds() {
+    run("javaOverloadsWithDifferentTypeParameterBounds.kt");
   }
 
   @Test
@@ -218,15 +260,45 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolByFqNameTestGenerated 
   }
 
   @Test
+  @TestMetadata("memberOverloadsWithDifferentTypeParameterBoundsFromLibrary.kt")
+  public void testMemberOverloadsWithDifferentTypeParameterBoundsFromLibrary() {
+    run("memberOverloadsWithDifferentTypeParameterBoundsFromLibrary.kt");
+  }
+
+  @Test
   @TestMetadata("nestedClass.kt")
   public void testNestedClass() {
     run("nestedClass.kt");
   }
 
   @Test
+  @TestMetadata("nonError.kt")
+  public void testNonError() {
+    run("nonError.kt");
+  }
+
+  @Test
+  @TestMetadata("nonErrorJs.kt")
+  public void testNonErrorJs() {
+    run("nonErrorJs.kt");
+  }
+
+  @Test
   @TestMetadata("nothing.kt")
   public void testNothing() {
     run("nothing.kt");
+  }
+
+  @Test
+  @TestMetadata("overloadsWithDifferentTypeParameterBoundsFromLibrary.kt")
+  public void testOverloadsWithDifferentTypeParameterBoundsFromLibrary() {
+    run("overloadsWithDifferentTypeParameterBoundsFromLibrary.kt");
+  }
+
+  @Test
+  @TestMetadata("overloadsWithVarargAndArrayParametersFromLibrary.kt")
+  public void testOverloadsWithVarargAndArrayParametersFromLibrary() {
+    run("overloadsWithVarargAndArrayParametersFromLibrary.kt");
   }
 
   @Test
@@ -251,6 +323,18 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolByFqNameTestGenerated 
   @TestMetadata("propertyFromAnnotationWithDefaultValueJs.kt")
   public void testPropertyFromAnnotationWithDefaultValueJs() {
     run("propertyFromAnnotationWithDefaultValueJs.kt");
+  }
+
+  @Test
+  @TestMetadata("propertyFromAnnotationWithOmittedVarargInDefaultValue.kt")
+  public void testPropertyFromAnnotationWithOmittedVarargInDefaultValue() {
+    run("propertyFromAnnotationWithOmittedVarargInDefaultValue.kt");
+  }
+
+  @Test
+  @TestMetadata("propertyFromAnnotationWithOmittedVarargInDefaultValueFromLibrary.kt")
+  public void testPropertyFromAnnotationWithOmittedVarargInDefaultValueFromLibrary() {
+    run("propertyFromAnnotationWithOmittedVarargInDefaultValueFromLibrary.kt");
   }
 
   @Test
@@ -311,6 +395,24 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolByFqNameTestGenerated 
   @TestMetadata("signatureEnhancementOuterClassBoundsToInner.kt")
   public void testSignatureEnhancementOuterClassBoundsToInner() {
     run("signatureEnhancementOuterClassBoundsToInner.kt");
+  }
+
+  @Test
+  @TestMetadata("substitutionOverridesWithSameSignature.kt")
+  public void testSubstitutionOverridesWithSameSignature() {
+    run("substitutionOverridesWithSameSignature.kt");
+  }
+
+  @Test
+  @TestMetadata("substitutionOverridesWithSameSignatureFromLibrary.kt")
+  public void testSubstitutionOverridesWithSameSignatureFromLibrary() {
+    run("substitutionOverridesWithSameSignatureFromLibrary.kt");
+  }
+
+  @Test
+  @TestMetadata("substitutionOverridesWithSameTypeArguments.kt")
+  public void testSubstitutionOverridesWithSameTypeArguments() {
+    run("substitutionOverridesWithSameTypeArguments.kt");
   }
 
   @Test

@@ -32,6 +32,7 @@ import org.jetbrains.kotlin.ir.symbols.impl.IrSimpleFunctionSymbolImpl
 import org.jetbrains.kotlin.ir.symbols.impl.IrValueParameterSymbolImpl
 import org.jetbrains.kotlin.ir.types.*
 import org.jetbrains.kotlin.ir.types.impl.IrSimpleTypeImpl
+import org.jetbrains.kotlin.ir.types.impl.irRichErrorType
 import org.jetbrains.kotlin.ir.types.impl.makeTypeProjection
 import org.jetbrains.kotlin.ir.visitors.IrVisitor
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
@@ -424,19 +425,6 @@ fun IrValueParameter.hasDefaultValue(predicate: (IrValueParameter) -> Boolean = 
     { current -> (current.parent as? IrSimpleFunction)?.overriddenSymbols?.map { it.owner.parameters[current.indexInParameters] } ?: listOf() },
     predicate,
 )
-
-@ObsoleteDescriptorBasedAPI
-fun ReferenceSymbolTable.referenceClassifier(classifier: ClassifierDescriptor): IrClassifierSymbol =
-    when (classifier) {
-        is TypeParameterDescriptor ->
-            descriptorExtension.referenceTypeParameter(classifier)
-        is ScriptDescriptor ->
-            descriptorExtension.referenceScript(classifier)
-        is ClassDescriptor ->
-            descriptorExtension.referenceClass(classifier)
-        else ->
-            throw IllegalArgumentException("Unexpected classifier descriptor: $classifier")
-    }
 
 @ObsoleteDescriptorBasedAPI
 fun ReferenceSymbolTable.referenceFunction(callable: CallableDescriptor): IrFunctionSymbol =
@@ -975,39 +963,48 @@ fun IrType.remapTypeParameters(
     srcToDstParameterMap: Map<IrTypeParameter, IrTypeParameter>? = null
 ): IrType =
     when (this) {
-        is IrSimpleType -> {
-            val classifier = classifier.owner
-            when {
-                classifier is IrTypeParameter -> {
-                    val newClassifier =
-                        srcToDstParameterMap?.get(classifier) ?: if (classifier.parent == source)
-                            target.typeParameters[classifier.index]
-                        else
-                            classifier
-                    IrSimpleTypeImpl(newClassifier.symbol, nullability, arguments, annotations)
-                }
-
-                classifier is IrClass ->
-                    IrSimpleTypeImpl(
-                        classifier.symbol,
-                        nullability,
-                        arguments.memoryOptimizedMap {
-                            when (it) {
-                                is IrTypeProjection -> makeTypeProjection(
-                                    it.type.remapTypeParameters(source, target, srcToDstParameterMap),
-                                    it.variance
-                                )
-                                is IrStarProjection -> it
-                            }
-                        },
-                        annotations
-                    )
-
-                else -> this
-            }
-        }
+        is IrSimpleType -> this.remapTypeParameters(source, target, srcToDstParameterMap)
         else -> this
     }
+
+private fun IrSimpleType.remapTypeParameters(
+    source: IrTypeParametersContainer,
+    target: IrTypeParametersContainer,
+    srcToDstParameterMap: Map<IrTypeParameter, IrTypeParameter>? = null
+): IrSimpleType {
+    if (errorUnionElements.isNotEmpty()) {
+        return irRichErrorType(
+            anyClassifier = classifier,
+            errorUnionElements = errorUnionElements.map { it.remapTypeParameters(source, target, srcToDstParameterMap) },
+            annotations = annotations,
+        )
+    }
+    return when (val classifier = classifier.owner) {
+        is IrTypeParameter -> {
+            val newClassifier =
+                srcToDstParameterMap?.get(classifier) ?: if (classifier.parent == source)
+                    target.typeParameters[classifier.index]
+                else
+                    classifier
+            IrSimpleTypeImpl(newClassifier.symbol, nullability, arguments, annotations)
+        }
+        is IrClass -> IrSimpleTypeImpl(
+            classifier.symbol,
+            nullability,
+            arguments.memoryOptimizedMap {
+                when (it) {
+                    is IrTypeProjection -> makeTypeProjection(
+                        it.type.remapTypeParameters(source, target, srcToDstParameterMap),
+                        it.variance
+                    )
+                    is IrStarProjection -> it
+                }
+            },
+            annotations
+        )
+        else -> this
+    }
+}
 
 fun IrDeclarationContainer.addChild(declaration: IrDeclaration) {
     this.declarations += declaration
@@ -1144,13 +1141,6 @@ val IrFunction.allParameters: List<IrValueParameter>
 
 private object LoweringsFakeOverrideBuilderStrategy : FakeOverrideBuilderStrategy.BindToPrivateSymbols() {
     override fun postProcessGeneratedFakeOverride(fakeOverride: IrOverridableDeclaration<*>, clazz: IrClass) {
-    }
-
-    // TODO(KT-62534) use ModuleDescriptor.shouldSeeInternalsOf when it's fixed
-    override fun shouldSeeInternals(thisModule: IrModuleFragment, memberModule: IrModuleFragment): Boolean {
-        val fromModuleName = thisModule.name.asStringStripSpecialMarkers()
-        val toModuleName = memberModule.name.asStringStripSpecialMarkers()
-        return fromModuleName == toModuleName
     }
 }
 
@@ -1647,7 +1637,7 @@ fun Any?.toIrConst(irType: IrType, startOffset: Int = SYNTHETIC_OFFSET, endOffse
         ?: throw UnsupportedOperationException("Unsupported const element type ${irType.makeNotNull().render()}")
 
 
-fun <S : IrBindableSymbol<*, O>, O : IrSymbolOwner> S.getOwnerIfBound(): O? = if (isBound) owner else null
+fun <S : IrBindableSymbol<O>, O : IrSymbolOwner> S.getOwnerIfBound(): O? = if (isBound) owner else null
 
 val IrSimpleFunction.isTrivialGetter: Boolean
     get() {

@@ -1,10 +1,11 @@
 /*
- * Copyright 2010-2025 JetBrains s.r.o. and Kotlin Programming Language contributors.
+ * Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors.
  * Use of this source code is governed by the Apache 2.0 license that can be found in the license/LICENSE.txt file.
  */
 
 package org.jetbrains.kotlin.analysis.api.standalone.fir.test.cases.session.builder
 
+import com.intellij.openapi.components.serviceOrNull
 import com.intellij.openapi.project.Project
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiPackage
@@ -12,6 +13,7 @@ import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.expressions.returnType
+import org.jetbrains.kotlin.analysis.api.fir.utils.KaFirCacheCleaner
 import org.jetbrains.kotlin.analysis.api.platform.packages.KotlinPackageProvider
 import org.jetbrains.kotlin.analysis.api.platform.packages.createPackageProvider
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
@@ -21,6 +23,7 @@ import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.session.useSiteSession
 import org.jetbrains.kotlin.analysis.api.standalone.buildStandaloneAnalysisAPISession
 import org.jetbrains.kotlin.analysis.api.standalone.fir.test.AbstractStandaloneTest
+import org.jetbrains.kotlin.analysis.api.symbols.findPackage
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.builtinTypes
@@ -48,10 +51,7 @@ import java.nio.file.Paths
 import java.util.zip.ZipFile
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class StandaloneBehaviorTest : AbstractStandaloneTest() {
     override val suiteName: Path
@@ -144,6 +144,33 @@ class StandaloneBehaviorTest : AbstractStandaloneTest() {
 
     private fun PsiPackage.annotationQualifiedNames(): List<String?> =
         annotationList?.annotations.orEmpty().map { it.qualifiedName }
+
+    @Test
+    fun testCacheCleanerWithoutEnableCacheCleaner() {
+        val project = buildProjectForCacheCleanerTest(enableCacheCleaner = false)
+        assertNull(project.serviceOrNull<KaFirCacheCleaner>(), "The cache cleaner must not be registered without `enableCacheCleaner()`")
+    }
+
+    @Test
+    fun testCacheCleanerWithEnableCacheCleaner() {
+        val project = buildProjectForCacheCleanerTest(enableCacheCleaner = true)
+        assertNotNull(project.serviceOrNull<KaFirCacheCleaner>(), "The cache cleaner must be registered with `enableCacheCleaner()`")
+    }
+
+    private fun buildProjectForCacheCleanerTest(enableCacheCleaner: Boolean): Project {
+        lateinit var project: Project
+        buildStandaloneAnalysisAPISession(disposable) {
+            project = this.project
+            if (enableCacheCleaner) {
+                enableCacheCleaner()
+            }
+
+            buildKtModuleProvider {
+                platform = JvmPlatforms.defaultJvmPlatform
+            }
+        }
+        return project
+    }
 
     @Test
     fun testNestedTypeAliasIndexing() {
@@ -379,7 +406,7 @@ class StandaloneBehaviorTest : AbstractStandaloneTest() {
                 packageProvider.doesPackageExist(packageFqName, targetPlatform)
             }
             check(isKotlinOnly || isPlatform, "Package '$packageFqName' must be visible through 'KaSession.findPackage()'") {
-                with(session) { findPackage(packageFqName) != null }
+                findPackage(packageFqName, session = session) != null
             }
             check(isKotlinOnly, "Kotlin-only package '$packageFqName' must exist") {
                 packageProvider.doesKotlinOnlyPackageExist(packageFqName)

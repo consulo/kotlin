@@ -39,12 +39,6 @@ import org.jetbrains.kotlin.analysis.low.level.api.fir.symbolProviders.combined.
 import org.jetbrains.kotlin.analysis.low.level.api.fir.symbolProviders.combined.LLCombinedKotlinSymbolProvider
 import org.jetbrains.kotlin.analysis.low.level.api.fir.symbolProviders.combined.LLCombinedPackageDelegationSymbolProvider
 import org.jetbrains.kotlin.analysis.low.level.api.fir.symbolProviders.combined.LLCombinedSyntheticFunctionSymbolProvider
-import org.jetbrains.kotlin.assignment.plugin.AssignmentCommandLineProcessor
-import org.jetbrains.kotlin.assignment.plugin.AssignmentConfigurationKeys
-import org.jetbrains.kotlin.assignment.plugin.k2.FirAssignmentPluginExtensionRegistrar
-import org.jetbrains.kotlin.cli.create
-import org.jetbrains.kotlin.cli.plugins.processCompilerPluginsOptions
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.*
 import org.jetbrains.kotlin.fir.FirNameConflictsTracker
 import org.jetbrains.kotlin.fir.PrivateSessionConstructor
@@ -71,14 +65,10 @@ import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.psi.KtCodeFragment
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.resolve.jvm.modules.JavaModuleResolver
-import org.jetbrains.kotlin.scripting.compiler.plugin.FirScriptingSamWithReceiverExtensionRegistrar
-import org.jetbrains.kotlin.scripting.compiler.plugin.impl.makeScriptCompilerArguments
-import org.jetbrains.kotlin.scripting.definitions.findScriptDefinition
 import org.jetbrains.kotlin.utils.addIfNotNull
 import org.jetbrains.kotlin.utils.exceptions.errorWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.requireWithAttachment
 import org.jetbrains.kotlin.utils.exceptions.withPsiEntry
-import org.jetbrains.kotlin.utils.exceptions.withVirtualFileEntry
 
 @OptIn(PrivateSessionConstructor::class, SessionConfiguration::class)
 internal class LLFirSessionFactory(
@@ -119,7 +109,7 @@ internal class LLFirSessionFactory(
         components.session = session
 
         val moduleData = createModuleData(session)
-        val resolutionScope = resolutionScopeProvider.getResolutionScope(module)
+        val resolutionScope = lazyResolutionScope(module)
 
         return session.apply {
             registerModuleData(moduleData)
@@ -215,7 +205,7 @@ internal class LLFirSessionFactory(
             registerModuleData(moduleData)
             register(FirKotlinScopeProvider::class, scopeProvider)
 
-            registerAllCommonComponents(languageVersionSettings, binaryContentScope)
+            registerAllCommonComponents(languageVersionSettings, lazyOf(binaryContentScope))
             registerCommonComponentsAfterExtensionsAreConfigured()
 
             val firProvider = LLFirProvider(
@@ -231,7 +221,7 @@ internal class LLFirSessionFactory(
             register(FirLazyDeclarationResolver::class, LLFirLazyDeclarationResolver())
 
             // We need FirRegisteredPluginAnnotations during extensions' registration process
-            val annotationsResolver = project.createAnnotationResolver(binaryContentScope)
+            val annotationsResolver = lazyOf(project.createAnnotationResolver(binaryContentScope))
             register(FirRegisteredPluginAnnotations::class, LLFirIdeRegisteredPluginAnnotations(this, annotationsResolver))
             register(FirPredicateBasedProvider::class, FirEmptyPredicateBasedProvider)
 
@@ -304,7 +294,7 @@ internal class LLFirSessionFactory(
         return session.apply {
             val languageVersionSettings = KotlinProjectStructureProvider.getInstance(project).libraryLanguageVersionSettings
             registerModuleData(moduleData)
-            registerIdeComponents(project, languageVersionSettings, contentScope)
+            registerIdeComponents(project, languageVersionSettings, lazyOf(contentScope))
             register(FirLazyDeclarationResolver::class, FirDummyCompilerLazyDeclarationResolver)
             registerCommonComponents(languageVersionSettings, isMetadataCompilation = session.isMetadataSession)
             registerCommonComponentsAfterExtensionsAreConfigured()
@@ -364,7 +354,7 @@ internal class LLFirSessionFactory(
         components.session = session
 
         val moduleData = createModuleData(session)
-        val resolutionScope = resolutionScopeProvider.getResolutionScope(module)
+        val resolutionScope = lazyResolutionScope(module)
 
         return session.apply {
             registerModuleData(moduleData)
@@ -416,41 +406,16 @@ internal class LLFirSessionFactory(
 
             FirSessionConfigurator(session).apply {
                 registerCompilerPluginExtensions(project, module)
-                registerScriptExtensions(module.file)
+                registerScriptExtensions(module)
             }.configure()
 
             LLFirSessionConfigurator.configure(this)
         }
     }
 
-    @OptIn(ExperimentalCompilerApi::class)
-    private fun FirSessionConfigurator.registerScriptExtensions(file: KtFile) {
-        val scriptDefinition = file.findScriptDefinition() ?: errorWithAttachment("Cannot load script definition") {
-            withVirtualFileEntry("file", file.virtualFile)
-        }
-
-        val hostConfiguration = scriptDefinition.hostConfiguration
-
-        val compilerArguments = makeScriptCompilerArguments(scriptDefinition.compilerOptions.toList())
-        val commandLineProcessors = listOf(AssignmentCommandLineProcessor())
-        val compilerConfiguration = CompilerConfiguration.create()
-        processCompilerPluginsOptions(
-            compilerConfiguration, compilerArguments.pluginOptions.asIterable(), commandLineProcessors
-        )
-
-        val extensionRegistrar = FirScriptingCompilerExtensionIdeRegistrar(
-            project,
-            hostConfiguration,
-            scriptDefinitionSources = emptyList(),
-            scriptDefinitions = listOf(scriptDefinition)
-        )
-
-        registerExtensions(extensionRegistrar.configure())
-        registerExtensions(FirScriptingSamWithReceiverExtensionRegistrar().configure())
-
-        compilerConfiguration.getList(AssignmentConfigurationKeys.ASSIGNMENT_ANNOTATION).takeIf { it.isNotEmpty() }?.let {
-            registerExtensions(FirAssignmentPluginExtensionRegistrar(it).configure())
-        }
+    private fun FirSessionConfigurator.registerScriptExtensions(module: KaScriptModule) {
+        val provider = LLFirScriptExtensionRegistrarProvider.instance
+        provider.getExtensionRegistrars(module).forEach { registerExtensions(it.configure()) }
     }
 
     fun createNotUnderContentRootResolvableSession(module: KaNotUnderContentRootModule): LLFirNotUnderContentRootResolvableModuleSession {
@@ -463,7 +428,7 @@ internal class LLFirSessionFactory(
         components.session = session
 
         val moduleData = createModuleData(session)
-        val resolutionScope = resolutionScopeProvider.getResolutionScope(module)
+        val resolutionScope = lazyResolutionScope(module)
 
         return session.apply {
             registerModuleData(moduleData)
@@ -529,7 +494,7 @@ internal class LLFirSessionFactory(
         components.session = session
 
         val moduleData = createModuleData(session)
-        val resolutionScope = resolutionScopeProvider.getResolutionScope(module)
+        val resolutionScope = lazyResolutionScope(module)
 
         return session.apply {
             registerModuleData(moduleData)
@@ -562,7 +527,7 @@ internal class LLFirSessionFactory(
                 }
                 is KaScriptModule -> {
                     FirSessionConfigurator(session).apply {
-                        registerScriptExtensions(contextModule.file)
+                        registerScriptExtensions(contextModule)
                         registerCompilerPluginExtensions(project, contextModule)
                     }.configure()
                 }
@@ -750,7 +715,7 @@ internal class LLFirSessionFactory(
 
     private fun LLFirSession.registerAllCommonComponents(
         languageVersionSettings: LanguageVersionSettings,
-        annotationSearchScope: GlobalSearchScope,
+        annotationSearchScope: Lazy<GlobalSearchScope>,
     ) {
         registerIdeComponents(project, languageVersionSettings, annotationSearchScope)
         registerCommonComponents(languageVersionSettings, isMetadataCompilation = isMetadataSession)
@@ -770,6 +735,16 @@ internal class LLFirSessionFactory(
             registerAdditionalComponents(registration)
         }
     }
+
+    /**
+     * Returns the resolution scope of [module] as a lazy value.
+     *
+     * The resolution scope is lazy because computing it can be expensive, and the resolution scopes of dependency sessions are often not
+     * needed. The scope is still fully computed by the time it's used for an index query, as session components resolve the lazy value
+     * before they use the scope.
+     */
+    private fun lazyResolutionScope(module: KaModule): Lazy<GlobalSearchScope> =
+        lazy(LazyThreadSafetyMode.PUBLICATION) { resolutionScopeProvider.getResolutionScope(module) }
 
     /**
      * Merges dependency symbol providers of the same kind, and adds the result to the receiver [MutableList].

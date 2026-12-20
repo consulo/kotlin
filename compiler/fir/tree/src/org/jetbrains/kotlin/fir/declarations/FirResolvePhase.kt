@@ -134,7 +134,7 @@ enum class FirResolvePhase(val noProcessor: Boolean = false) {
      * - property accessor types for [variables][FirVariable]
      * - backing field type for [variables][FirVariable]
      * - extension receiver type for [callables][FirCallableDeclaration]
-     * - context receiver types for [callables][FirCallableDeclaration] and [classes][FirRegularClass]
+     * - context parameter types for [callables][FirCallableDeclaration]
      * - type bounds for [type parameters][FirTypeParameter]
      * - types of annotations (without resolution of annotation arguments)
      *   for [annotation containers][org.jetbrains.kotlin.fir.FirAnnotationContainer].
@@ -240,7 +240,7 @@ val FirResolvePhase.isBodyResolve: Boolean
 /**
  * See [FirResolvePhase] KDoc for more details about resolution contacts.
  *
- * @param this The current phase
+ * @receiver The current phase
  * @param requestedPhase The requested phase
  *
  * @see FirResolvePhase

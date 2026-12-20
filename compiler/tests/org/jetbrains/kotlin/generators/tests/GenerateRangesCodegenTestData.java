@@ -16,8 +16,8 @@
 
 package org.jetbrains.kotlin.generators.tests;
 
-import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.text.StringUtil;
+import org.jetbrains.kotlin.utils.FileUtilKt;
+import org.jetbrains.kotlin.utils.StringUtilsKt;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -120,7 +120,7 @@ public class GenerateRangesCodegenTestData {
             String expectedListElements
     ) {
         return template
-                .replace("$RANGE_EXPR_ESCAPED", StringUtil.escapeStringCharacters(rangeExpression))
+                .replace("$RANGE_EXPR_ESCAPED", StringUtilsKt.escapeStringCharacters(rangeExpression))
                 .replace("$RANGE_EXPR", rangeExpression)
                 .replace("$LIST_ELEMENTS", expectedListElements)
                 .replace("$LIST", "list" + number)
@@ -165,10 +165,10 @@ public class GenerateRangesCodegenTestData {
 
     public static void main(String[] args) {
         try {
-            FileUtil.delete(AS_LITERAL_DIR);
-            FileUtil.delete(AS_EXPRESSION_DIR);
-            FileUtil.delete(UNSIGNED_AS_LITERAL_DIR);
-            FileUtil.delete(UNSIGNED_AS_EXPRESSION_DIR);
+            FileUtilKt.delete(AS_LITERAL_DIR);
+            FileUtilKt.delete(AS_EXPRESSION_DIR);
+            FileUtilKt.delete(UNSIGNED_AS_LITERAL_DIR);
+            FileUtilKt.delete(UNSIGNED_AS_EXPRESSION_DIR);
             //noinspection ResultOfMethodCallIgnored
             AS_LITERAL_DIR.mkdirs();
             //noinspection ResultOfMethodCallIgnored
@@ -179,7 +179,7 @@ public class GenerateRangesCodegenTestData {
             UNSIGNED_AS_EXPRESSION_DIR.mkdirs();
 
             for (File file : SOURCE_TEST_FILES) {
-                String sourceContent = FileUtil.loadFile(file);
+                String sourceContent = FileUtilKt.loadFile(file);
                 Matcher testFunMatcher = TEST_FUN_PATTERN.matcher(sourceContent);
                 while (testFunMatcher.find()) {
                     String testFunName = testFunMatcher.group(1);

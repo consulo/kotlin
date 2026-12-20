@@ -8,16 +8,17 @@ package org.jetbrains.kotlin.backend.konan.serialization
 import kotlinx.metadata.klib.KlibMetadataVersion
 import kotlinx.metadata.klib.KlibModuleMetadata
 import kotlinx.metadata.klib.fqName
-import org.jetbrains.kotlin.backend.common.linkage.IrDeserializer.TopLevelSymbolKind
 import org.jetbrains.kotlin.backend.common.serialization.CompatibilityMode
 import org.jetbrains.kotlin.backend.common.serialization.DeserializationStrategy
 import org.jetbrains.kotlin.backend.common.serialization.DeserializationStrategyResolver
+import org.jetbrains.kotlin.backend.common.serialization.IrLinkerInternalApi
 import org.jetbrains.kotlin.backend.common.serialization.IrModuleDeserializer
 import org.jetbrains.kotlin.backend.common.serialization.KotlinIrLinker
+import org.jetbrains.kotlin.backend.common.serialization.SignatureAndKind
+import org.jetbrains.kotlin.backend.common.serialization.TopLevelCallableIdAndKind
+import org.jetbrains.kotlin.backend.common.serialization.and
 import org.jetbrains.kotlin.backend.common.serialization.encodings.BinarySymbolData
-import org.jetbrains.kotlin.descriptors.ModuleDescriptor
-import org.jetbrains.kotlin.descriptors.SourceElement
-import org.jetbrains.kotlin.descriptors.impl.PackageFragmentDescriptorImpl
+import org.jetbrains.kotlin.backend.common.serialization.referenceDeserializedSymbol
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.declarations.impl.IrExternalPackageFragmentImpl
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
@@ -26,6 +27,7 @@ import org.jetbrains.kotlin.ir.symbols.impl.IrExternalPackageFragmentSymbolImpl
 import org.jetbrains.kotlin.ir.symbols.impl.IrFileSymbolImpl
 import org.jetbrains.kotlin.ir.util.IdSignature
 import org.jetbrains.kotlin.ir.util.NaiveSourceBasedFileEntryImpl
+import org.jetbrains.kotlin.ir.util.isTopLevelDeclaration
 import org.jetbrains.kotlin.library.*
 import org.jetbrains.kotlin.library.components.metadata
 import org.jetbrains.kotlin.library.metadata.KlibDeserializedContainerSource
@@ -36,7 +38,6 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.NativeStandardInteropNames
 import org.jetbrains.kotlin.name.isOneSegmentFQN
-import org.jetbrains.kotlin.resolve.scopes.MemberScope
 import org.jetbrains.kotlin.serialization.deserialization.DeserializationConfiguration
 import org.jetbrains.kotlin.utils.addToStdlib.getOrSetIfNull
 import org.jetbrains.kotlin.utils.putToMultiMap
@@ -74,6 +75,7 @@ class KonanInteropModuleDeserializer(
         if (isFullDeserializationRequested) {
             // Schedule the full deserialization, but don't run it right away: at this point the current module deserializer
             // is not yet registered in the linker, so references between declarations of this module would not be resolved.
+            @OptIn(IrLinkerInternalApi::class)
             linker.modulesWithReachableTopLevels.add(this)
         }
     }
@@ -94,7 +96,7 @@ class KonanInteropModuleDeserializer(
     private val definedPackageFqName: FqName = klib.packageFqName?.let(::FqName)
         ?: error("Interop klib ${klib.path} does not contain an expected manifest property: $KLIB_PROPERTY_PACKAGE")
 
-    override fun getDefinedPackageNames(): Set<FqName> = setOf(definedPackageFqName)
+    override val contributedPackageNames: Set<FqName> = setOf(definedPackageFqName)
 
     /**
      * The package fragment with all deserialized declarations that are not put into a special [IrFile] inside [moduleFragment]
@@ -107,11 +109,31 @@ class KonanInteropModuleDeserializer(
 
     private var typeDefinitionsIrFile: IrFile? = null
 
+    /** The cache of [TopLevelCallableIdAndKind] representing a top-level callable and the corresponding signatures */
+    private val topLevelCallables: MutableMap<TopLevelCallableIdAndKind, MutableList<IdSignature>> = mutableMapOf()
+
     /** The cache of the declarations deserialized by the current deserializer. */
     private val declarationTracker = object : CInteropKlibMetadata2IRTransformer.DeclarationTracker() {
         override fun onNewClass(clazz: IrClass) {
             super.onNewClass(clazz)
             linker.fakeOverrideBuilder.enqueueClass(clazz, clazz.symbol.signature!!, CompatibilityMode.CURRENT)
+        }
+
+        override fun onNewFunction(function: IrSimpleFunction) {
+            super.onNewFunction(function)
+            onNewCallable(function, FUNCTION_SYMBOL)
+        }
+
+        override fun onNewProperty(property: IrProperty) {
+            super.onNewProperty(property)
+            onNewCallable(property, BinarySymbolData.SymbolKind.PROPERTY_SYMBOL)
+        }
+
+        private fun onNewCallable(callable: IrOverridableDeclaration<*>, kind: BinarySymbolData.SymbolKind) {
+            if (callable.isTopLevelDeclaration) {
+                val signature = callable.symbol.signature as IdSignature.CommonSignature
+                topLevelCallables.putToMultiMap(TopLevelCallableIdAndKind(signature, kind), signature)
+            }
         }
     }
 
@@ -125,11 +147,77 @@ class KonanInteropModuleDeserializer(
         declarationTracker = declarationTracker,
         getNestedKmClass = { classId -> metadataReader.retrieveDeclarationsById(classId.toDeclarationId(), removeMetadataRepresentation = true)?.first() as KmClass? },
         getOrCreateContainingPackageFragment = ::getOrCreateContainingPackageFragment,
-        getReferencedDeclarationSymbol = { signature, kind -> linker.deserializeOrReturnUnboundIrSymbolIfPartialLinkageEnabled(signature, kind, this) },
+        getReferencedDeclarationSymbol = { signatureAndKind ->
+            @OptIn(IrLinkerInternalApi::class)
+            linker.findAndEnqueueSymbolOrUnbound(signatureAndKind)
+        },
         irProviderForLazyAnnotations = linker,
     )
 
     private fun IdSignature.isInteropSignature() = IdSignature.Flags.IS_NATIVE_INTEROP_LIBRARY.test()
+
+    @IrLinkerInternalApi
+    override fun finalizeInitialization() = Unit
+
+    @IrLinkerInternalApi
+    override fun findAndEnqueueSymbolOrNull(signatureAndKind: SignatureAndKind): IrSymbol? {
+        if (!signatureAndKind.signature.isInteropSignature() || signatureAndKind.packageFqName != definedPackageFqName)
+            return null
+
+        declarationTracker.deserializedDeclarations[signatureAndKind]?.let {
+            // The signature may have been already deserialized, just return it.
+            return it.symbol
+        }
+
+        // Whether the declaration represented by the given signature and kind can be a member or a nested declaration of an (outer) class.
+        var isNestedInClass = false
+
+
+        // Compute the signature and the kind of the top-level declaration to deserialize.
+        // When looking for a property's accessor, try to deserialize the property instead.
+        // Doing so will, in turn, deserialize its accessors.
+        val propertyOfSelf = signatureAndKind.correspondingPropertyOrNull() ?: signatureAndKind
+
+        val topLevel = propertyOfSelf.topLevelOrNull() ?: return null
+        if (topLevel != propertyOfSelf) {
+            // If the signature is still not a signature of a top-level declaration, then the top-level declaration is a class.
+            isNestedInClass = true
+        }
+
+        val topLevelSignature = topLevel.signature as? IdSignature.CommonSignature
+            ?: // If the top-level signature is something different from `IdSignature.CommonSignature`,
+            // we don't even have to attempt to deserialize it.
+            return null
+
+        val topLevelDeclarationId = MetadataDeclarationId(
+            kind = topLevel.kind,
+            packageFqName = topLevelSignature.packageFqName(),
+            relativeDeclarationName = FqName(topLevelSignature.declarationFqName)
+        )
+
+        if (topLevelDeclarationId !in metadataReader.getDeclaredDeclarationIds()) {
+            // There is definitely no such a declaration.
+            return null
+        }
+
+        // Trigger the deserialization.
+        deserializeTopLevelDeclarations(topLevelDeclarationId)
+
+        // If the deserialization process above found a declaration with the requested signature, it should be stored it in this map.
+        declarationTracker.deserializedDeclarations[signatureAndKind]?.let {
+            return it.symbol
+        }
+
+        if (isNestedInClass) {
+            // There are two possible cases:
+            // 1. A function/property was not found inside a class because the signature actually refers to a fake override.
+            //    Fake overrides are not present in Klib and will be created later, but the symbol must be created right now.
+            // 2. A nested declaration of a class that was removed in a newer version of C-interop library (partial linkage case).
+            return referenceDeserializedSymbol(symbolTable, signatureAndKind)
+        }
+
+        return null
+    }
 
     override fun contains(idSig: IdSignature): Boolean {
         if (!idSig.isInteropSignature()) {
@@ -148,7 +236,7 @@ class KonanInteropModuleDeserializer(
         // Note: Along classes, C-interop Klibs also define type aliases. However, all types in IR and metadata already provide their
         // expanded representation, and type aliases are not otherwise useful in IR, so there is no need to deserialize them.
         val topLevelName = FqName(topLevelSignature.declarationFqName)
-        val topLevelClassId = MetadataDeclarationId(TopLevelSymbolKind.CLASS_SYMBOL, packageFqName, topLevelName)
+        val topLevelClassId = MetadataDeclarationId(BinarySymbolData.SymbolKind.CLASS_SYMBOL, packageFqName, topLevelName)
         if (topLevelClassId in metadataReader.getDeclaredDeclarationIds()) {
             return true
         }
@@ -162,67 +250,12 @@ class KonanInteropModuleDeserializer(
             // If this would indeed happen, it's most likely because the symbol was deserialized by another instance of
             // KonanInteropModuleDeserializer, most likely by its contains() method. At this time we don't consider it a problem,
             // because we usually stop on the first module deserializer to return true, and don't call contains() afterwards.
-            return tryDeserializeIrSymbol(idSig, BinarySymbolData.SymbolKind.FUNCTION_SYMBOL) != null ||
-                    tryDeserializeIrSymbol(idSig, BinarySymbolData.SymbolKind.PROPERTY_SYMBOL) != null
+            @OptIn(IrLinkerInternalApi::class)
+            return findAndEnqueueSymbolOrNull(idSig and FUNCTION_SYMBOL) != null ||
+                    findAndEnqueueSymbolOrNull(idSig and PROPERTY_SYMBOL) != null
         }
         return false
     }
-
-    override fun tryDeserializeIrSymbol(idSig: IdSignature, symbolKind: BinarySymbolData.SymbolKind): IrSymbol? {
-        declarationTracker.deserializedDeclarations[idSig]?.let {
-            // The signature may have been already deserialized, just return it.
-            return it.symbol
-        }
-
-        var searchForSymbolKind = symbolKind
-        var commonSig = idSig
-        if (commonSig is IdSignature.AccessorSignature) {
-            // When looking for a property's accessor, try to deserialize the property instead.
-            // Doing so will, in turn, deserialize its accessors.
-            commonSig = commonSig.propertySignature
-            searchForSymbolKind = BinarySymbolData.SymbolKind.PROPERTY_SYMBOL
-        }
-        commonSig = commonSig as? IdSignature.CommonSignature ?: return null
-
-        val declarationFqName = FqName(commonSig.declarationFqName)
-        if (!declarationFqName.isOneSegmentFQN()) {
-            // When looking for a class member, try to deserialize the top-most containing class instead.
-            // Doing so will, in turn, deserialize everything declared inside that class (including nested classes, recursively).
-            // If the sought declaration is indeed defined somewhere inside this class, it will be linked to `symbol` in the process.
-            val topLevelClassSig = commonSig.topLevelSignature()
-            tryDeserializeIrSymbol(topLevelClassSig, BinarySymbolData.SymbolKind.CLASS_SYMBOL)
-        } else {
-            val packageFqName = FqName(commonSig.packageFqName)
-            val declarationKind = when (searchForSymbolKind) {
-                BinarySymbolData.SymbolKind.CLASS_SYMBOL -> TopLevelSymbolKind.CLASS_SYMBOL
-                BinarySymbolData.SymbolKind.FUNCTION_SYMBOL -> TopLevelSymbolKind.FUNCTION_SYMBOL
-                BinarySymbolData.SymbolKind.PROPERTY_SYMBOL -> TopLevelSymbolKind.PROPERTY_SYMBOL
-                BinarySymbolData.SymbolKind.CONSTRUCTOR_SYMBOL,
-                BinarySymbolData.SymbolKind.ENUM_ENTRY_SYMBOL -> error("This declaration cannot be top-level: $searchForSymbolKind")
-                else -> error("Symbol kind is unsupported by C-interop Klib: $searchForSymbolKind")
-            }
-            deserializeTopLevelDeclarations(MetadataDeclarationId(declarationKind, packageFqName, declarationFqName))
-        }
-
-        // If the deserialization process above found a declaration with the requested signature, it should store it in this map.
-        declarationTracker.deserializedDeclarations[idSig]?.let {
-            return it.symbol
-        }
-
-        if (!declarationFqName.isOneSegmentFQN()) {
-            // If a member was not found inside a class, it may be because the signature actually refers to a fake override.
-            // F/Os are not present in Klib and will be created later, but the symbol for it must be created here.
-            when (symbolKind) {
-                BinarySymbolData.SymbolKind.FUNCTION_SYMBOL -> return symbolTable.referenceSimpleFunction(idSig)
-                BinarySymbolData.SymbolKind.PROPERTY_SYMBOL -> return symbolTable.referenceProperty(idSig)
-                else -> {}
-            }
-        }
-
-        return null
-    }
-
-    override fun deserializedSymbolNotFound(idSig: IdSignature): Nothing = error("No C-Interop symbol found for $idSig")
 
     override fun deserializeReachableDeclarations() {
         // Unless full deserialization is requested, declarations are deserialized on demand, in `tryDeserializeIrSymbol()`.
@@ -232,7 +265,7 @@ class KonanInteropModuleDeserializer(
         for (id in metadataReader.getDeclaredDeclarationIds().toList()) {
             // Nested classes cannot be loaded here directly, as all class members should be loaded only when deserializing
             // their parent class.
-            if (id.kind == TopLevelSymbolKind.CLASS_SYMBOL && !id.relativeDeclarationName.isOneSegmentFQN()) continue
+            if (id.kind == BinarySymbolData.SymbolKind.CLASS_SYMBOL && !id.relativeDeclarationName.isOneSegmentFQN()) continue
 
             // Declarations that have already been converted to IR (e.g., by `contains()` or when referenced from another declaration)
             // are not retrieved again, so nothing is deserialized twice, even if this function is called more than once.
@@ -240,21 +273,49 @@ class KonanInteropModuleDeserializer(
         }
     }
 
+    @IrLinkerInternalApi
+    override fun collectAllMatchingSignatures(
+        topLevelCallableId: TopLevelCallableIdAndKind,
+        output: MutableCollection<IdSignature>,
+    ) {
+        topLevelCallables[topLevelCallableId]?.let {
+            // If there is already the deserialized callables in the cache, return them.
+            output += it
+            return
+        }
+
+        val topLevelDeclarationId = MetadataDeclarationId(
+            topLevelCallableId.kind,
+            topLevelCallableId.callableId.packageName,
+            FqName(topLevelCallableId.callableId.callableName.asString())
+        )
+
+        if (topLevelDeclarationId !in metadataReader.getDeclaredDeclarationIds()) {
+            // There is definitely no such a declaration.
+            return
+        }
+
+        // There is such a declaration, but it hasn't been deserialized yet. So, initiate it's deserialization.
+        deserializeTopLevelDeclarations(topLevelDeclarationId)
+        output += topLevelCallables[topLevelCallableId].orEmpty()
+    }
+
     private fun deserializeTopLevelDeclarations(id: MetadataDeclarationId) {
         val kmDeclarations = metadataReader.retrieveDeclarationsById(id, removeMetadataRepresentation = true) ?: return
         for (kmDeclaration in kmDeclarations) {
-            when (kmDeclaration) {
+            val irDeclaration = when (kmDeclaration) {
                 is KmClass -> transformer.transformTopLevelClass(kmDeclaration)
                 is KmFunction -> transformer.transformTopLevelFunction(kmDeclaration)
                 is KmProperty -> transformer.transformTopLevelProperty(kmDeclaration)
                 else -> error(kmDeclaration.javaClass.name)
             }
+            linker.partialLinkageSupport.enqueueDeclaration(irDeclaration)
         }
     }
 
     fun deserializeAllCStructsAndEnums() {
         for (id in metadataReader.getDeclaredDeclarationIds()) {
-            if (id.kind != TopLevelSymbolKind.CLASS_SYMBOL) continue
+            if (id.kind != BinarySymbolData.SymbolKind.CLASS_SYMBOL) continue
 
             // All C structs and enums are expected to be top-level classes.
             // Also, nested classes cannot be loaded here directly, as all class members should be loaded only when deserializing
@@ -266,8 +327,10 @@ class KonanInteropModuleDeserializer(
             if (kmClass.inheritsFromCStructOrEnum()) {
                 // Ask linker about the class instead of deserializing it directly from metadata.
                 // This ensures that, if two interop Klibs define a class with the same ID, only one of them will be chosen, deterministically.
-                val classSig = ClassId.fromString(kmClass.name).toCInteropSignature(isCInterop = true)
-                linker.deserializeOrReturnUnboundIrSymbolIfPartialLinkageEnabled(classSig, BinarySymbolData.SymbolKind.CLASS_SYMBOL, this)
+                val signature = ClassId.fromString(kmClass.name).toCInteropSignature(isCInterop = true)
+
+                @OptIn(IrLinkerInternalApi::class)
+                linker.findAndEnqueueSymbolOrUnbound(signature and CLASS_SYMBOL)
             }
         }
     }
@@ -279,7 +342,6 @@ class KonanInteropModuleDeserializer(
 
     private fun getOrCreateContainingPackageFragment(forKmDeclaration: Any): IrPackageFragment {
         val containerSource = KlibDeserializedContainerSource(klib, moduleHeaderProto, deserializationConfiguration, definedPackageFqName, null)
-        val descriptor = DeserializedSecondStageInteropPackageDescriptor(moduleFragment.descriptor, definedPackageFqName, containerSource)
         if (forKmDeclaration is KmClass && forKmDeclaration.inheritsFromCStructOrEnum() && !isLibraryCached) {
             // Most declarations from C-interop Klib are just stubs which shouldn't be lowered, so they are
             // put inside IrExternalPackageFragment, the same way as on the first stage of compilation.
@@ -289,13 +351,13 @@ class KonanInteropModuleDeserializer(
             // binary code, so those classes may be treated as regular dependencies.
             return ::typeDefinitionsIrFile.getOrSetIfNull {
                 val fileEntry = NaiveSourceBasedFileEntryImpl(NativeStandardInteropNames.cTypeDefinitionsFileName)
-                val irFile = IrFileImpl(fileEntry, IrFileSymbolImpl(descriptor), definedPackageFqName, moduleFragment)
+                val irFile = IrFileImpl(fileEntry, IrFileSymbolImpl(), definedPackageFqName, moduleFragment)
                 moduleFragment.files += irFile
                 irFile
             }
         } else {
             return ::externalIrPackageFragment.getOrSetIfNull {
-                IrExternalPackageFragmentImpl(IrExternalPackageFragmentSymbolImpl(descriptor), definedPackageFqName, moduleFragment)
+                IrExternalPackageFragmentImpl(IrExternalPackageFragmentSymbolImpl(), definedPackageFqName, moduleFragment)
             }
         }
     }
@@ -343,17 +405,17 @@ class KonanInteropModuleDeserializer(
                 val packageFqName = FqName(packageFragment.fqName ?: continue)
                 for (clazz in packageFragment.classes) {
                     val classFqName = clazz.name.declarationFqName
-                    val id = MetadataDeclarationId(TopLevelSymbolKind.CLASS_SYMBOL, packageFqName, classFqName)
+                    val id = MetadataDeclarationId(BinarySymbolData.SymbolKind.CLASS_SYMBOL, packageFqName, classFqName)
                     deserializedDeclarations.putToMultiMap(id, clazz)
                 }
 
                 val pkg = packageFragment.pkg ?: continue
                 for (function in pkg.functions) {
-                    val id = MetadataDeclarationId(TopLevelSymbolKind.FUNCTION_SYMBOL, packageFqName, FqName(function.name))
+                    val id = MetadataDeclarationId(BinarySymbolData.SymbolKind.FUNCTION_SYMBOL, packageFqName, FqName(function.name))
                     deserializedDeclarations.putToMultiMap(id, function)
                 }
                 for (property in pkg.properties) {
-                    val id = MetadataDeclarationId(TopLevelSymbolKind.PROPERTY_SYMBOL, packageFqName, FqName(property.name))
+                    val id = MetadataDeclarationId(BinarySymbolData.SymbolKind.PROPERTY_SYMBOL, packageFqName, FqName(property.name))
                     deserializedDeclarations.putToMultiMap(id, property)
                 }
             }
@@ -413,14 +475,14 @@ class KonanInteropModuleDeserializer(
     }
 
     private data class MetadataDeclarationId(
-        val kind: TopLevelSymbolKind,
+        val kind: BinarySymbolData.SymbolKind,
         val packageFqName: FqName,
         val relativeDeclarationName: FqName,
     )
 
     companion object {
         private fun ClassId.toDeclarationId() = MetadataDeclarationId(
-            kind = TopLevelSymbolKind.CLASS_SYMBOL,
+            kind = BinarySymbolData.SymbolKind.CLASS_SYMBOL,
             packageFqName = packageFqName,
             relativeDeclarationName = relativeClassName
         )
@@ -428,12 +490,3 @@ class KonanInteropModuleDeserializer(
 }
 
 private val ClassName.declarationFqName get() = FqName(substringAfterLast('/'))
-
-class DeserializedSecondStageInteropPackageDescriptor(
-    module: ModuleDescriptor,
-    fqName: FqName,
-    private val containerSource: KlibDeserializedContainerSource,
-) : PackageFragmentDescriptorImpl(module, fqName) {
-    override fun getMemberScope(): MemberScope = error("K1-specific functionality is not supported.")
-    override fun getSource(): SourceElement = containerSource
-}

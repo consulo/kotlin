@@ -263,6 +263,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
   }
 
   @Test
+  @TestMetadata("ContractInModifierPosition.kt")
+  public void testContractInModifierPosition() {
+    run("ContractInModifierPosition.kt");
+  }
+
+  @Test
   @TestMetadata("ControlStructures.kt")
   public void testControlStructures() {
     run("ControlStructures.kt");
@@ -2004,6 +2010,18 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
         run("onAll.kt");
       }
 
+      @Test
+      @TestMetadata("useSiteTargetWithoutColon.kt")
+      public void testUseSiteTargetWithoutColon() {
+        run("useSiteTargetWithoutColon.kt");
+      }
+
+      @Test
+      @TestMetadata("useSiteTargetWithoutColonAtFileStart.kt")
+      public void testUseSiteTargetWithoutColonAtFileStart() {
+        run("useSiteTargetWithoutColonAtFileStart.kt");
+      }
+
       @Nested
       @TestMetadata("compiler/psi/psi-impl/testData/psi/annotation/targeted/onField")
       @TestDataPath("$PROJECT_ROOT")
@@ -2327,6 +2345,18 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
       }
 
       @Test
+      @TestMetadata("unsignedDefaults.kt")
+      public void testUnsignedDefaults() {
+        run("unsignedDefaults.kt");
+      }
+
+      @Test
+      @TestMetadata("unsignedDefaultsFromOldMetadata.kt")
+      public void testUnsignedDefaultsFromOldMetadata() {
+        run("unsignedDefaultsFromOldMetadata.kt");
+      }
+
+      @Test
       @TestMetadata("unsignedLiterals.kt")
       public void testUnsignedLiterals() {
         run("unsignedLiterals.kt");
@@ -2348,9 +2378,21 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     }
 
     @Test
+    @TestMetadata("annotationClassConst.kt")
+    public void testAnnotationClassConst() {
+      run("annotationClassConst.kt");
+    }
+
+    @Test
     @TestMetadata("errors.kt")
     public void testErrors() {
       run("errors.kt");
+    }
+
+    @Test
+    @TestMetadata("interfaceAnnotationsMethodNameClash.kt")
+    public void testInterfaceAnnotationsMethodNameClash() {
+      run("interfaceAnnotationsMethodNameClash.kt");
     }
 
     @Test
@@ -2398,9 +2440,27 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     }
 
     @Test
+    @TestMetadata("contextFunctions.kt")
+    public void testContextFunctions() {
+      run("contextFunctions.kt");
+    }
+
+    @Test
     @TestMetadata("contextParametersOnCallableMembers.kt")
     public void testContextParametersOnCallableMembers() {
       run("contextParametersOnCallableMembers.kt");
+    }
+
+    @Test
+    @TestMetadata("contextParametersOnClasses.kt")
+    public void testContextParametersOnClasses() {
+      run("contextParametersOnClasses.kt");
+    }
+
+    @Test
+    @TestMetadata("contextParametersOnClassesRecovery.kt")
+    public void testContextParametersOnClassesRecovery() {
+      run("contextParametersOnClassesRecovery.kt");
     }
 
     @Test
@@ -2416,12 +2476,6 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     }
 
     @Test
-    @TestMetadata("contextReceiversOnClass.kt")
-    public void testContextReceiversOnClass() {
-      run("contextReceiversOnClass.kt");
-    }
-
-    @Test
     @TestMetadata("contextReceiversOnFunctionType.kt")
     public void testContextReceiversOnFunctionType() {
       run("contextReceiversOnFunctionType.kt");
@@ -2431,6 +2485,24 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     @TestMetadata("contextReceiversOnTopLevelCallables.kt")
     public void testContextReceiversOnTopLevelCallables() {
       run("contextReceiversOnTopLevelCallables.kt");
+    }
+
+    @Test
+    @TestMetadata("contextWithoutParentheses.kt")
+    public void testContextWithoutParentheses() {
+      run("contextWithoutParentheses.kt");
+    }
+
+    @Test
+    @TestMetadata("danglingContextInFunctionType.kt")
+    public void testDanglingContextInFunctionType() {
+      run("danglingContextInFunctionType.kt");
+    }
+
+    @Test
+    @TestMetadata("danglingContextInFunctionTypeAnnotated.kt")
+    public void testDanglingContextInFunctionTypeAnnotated() {
+      run("danglingContextInFunctionTypeAnnotated.kt");
     }
 
     @Test
@@ -2455,6 +2527,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     @TestMetadata("functions.kt")
     public void testFunctions() {
       run("functions.kt");
+    }
+
+    @Test
+    @TestMetadata("labelInDeclarationContext.kt")
+    public void testLabelInDeclarationContext() {
+      run("labelInDeclarationContext.kt");
     }
 
     @Test
@@ -2614,6 +2692,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
       @Test
       public void testAllFilesPresentInGood() {
         KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("compiler/psi/psi-impl/testData/psi/contracts/good"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+      }
+
+      @Test
+      @TestMetadata("booleanParameterArguments.kt")
+      public void testBooleanParameterArguments() {
+        run("booleanParameterArguments.kt");
       }
 
       @Test
@@ -2987,6 +3071,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     @TestMetadata("danglingAnnotation.kt")
     public void testDanglingAnnotation() {
       run("danglingAnnotation.kt");
+    }
+
+    @Test
+    @TestMetadata("destructuringEntryFqNames.kt")
+    public void testDestructuringEntryFqNames() {
+      run("destructuringEntryFqNames.kt");
     }
 
     @Test
@@ -5154,6 +5244,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     }
 
     @Test
+    @TestMetadata("errorClassDeclarations.kt")
+    public void testErrorClassDeclarations() {
+      run("errorClassDeclarations.kt");
+    }
+
+    @Test
     @TestMetadata("errorModifierSmoke.kt")
     public void testErrorModifierSmoke() {
       run("errorModifierSmoke.kt");
@@ -5166,6 +5262,18 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     }
 
     @Test
+    @TestMetadata("unionTypeAliases.kt")
+    public void testUnionTypeAliases() {
+      run("unionTypeAliases.kt");
+    }
+
+    @Test
+    @TestMetadata("unionTypeBeans.kt")
+    public void testUnionTypeBeans() {
+      run("unionTypeBeans.kt");
+    }
+
+    @Test
     @TestMetadata("unionTypeParsingErrors.kt")
     public void testUnionTypeParsingErrors() {
       run("unionTypeParsingErrors.kt");
@@ -5175,6 +5283,12 @@ public class CompiledJsStubsTestGenerated extends AbstractCompiledJsStubsTest {
     @TestMetadata("unionTypeSemanticErrors.kt")
     public void testUnionTypeSemanticErrors() {
       run("unionTypeSemanticErrors.kt");
+    }
+
+    @Test
+    @TestMetadata("unionTypeSignatures.kt")
+    public void testUnionTypeSignatures() {
+      run("unionTypeSignatures.kt");
     }
 
     @Test

@@ -22,19 +22,6 @@ object KotlinUsages {
     const val KOTLIN_RUNTIME = "kotlin-runtime"
     const val KOTLIN_METADATA = "kotlin-metadata"
 
-    /**
-     * We publish and request [KOTLIN_UKLIB_API] and [KOTLIN_UKLIB_RUNTIME] variants; however, for disambiguation in the consumer in
-     * [org.jetbrains.kotlin.gradle.plugin.mpp.uklibs.consumption.SelectBestMatchingVariantForKmpResolutionUsage] we need to distinguish
-     * between resolving for JVM/non-JVM compilation/runtime to be able to support lenient resolution for Kotlin JVM libraries and
-     * Kotlin Multiplatform libraries with JVM target
-     */
-    internal const val KOTLIN_UKLIB_API = "kotlin-uklib-api"
-    internal const val KOTLIN_UKLIB_JAVA_API = "kotlin-uklib-java-api"
-    internal const val KOTLIN_UKLIB_RUNTIME = "kotlin-uklib-runtime"
-    internal const val KOTLIN_UKLIB_JAVA_RUNTIME = "kotlin-uklib-java-runtime"
-    internal const val KOTLIN_UKLIB_METADATA = "kotlin-uklib-metadata"
-    internal const val KOTLIN_UKLIB_FALLBACK_VARIANT = "kotlin-uklib-fallback-variant"
-
     // This type is required to distinguish metadata jar configuration from a psm secondary variant.
     // At the same time, disambiguation and compatibility rules should count them as equivalent
     // to be possible to apply a transform actions chain to `kotlin-metadata` artifact to get psm.
@@ -75,6 +62,17 @@ object KotlinUsages {
      * such as `commonMain`, must not trigger resolution failures.
      */
     internal const val KOTLIN_NPM_RUNTIME_DEPENDENCIES = "kotlin-npm-runtime-dependencies"
+
+    /**
+     * WIT declarations of a Wasm WASI project, offered to the projects that depend on it.
+     *
+     * It is the usage of the secondary variant of the runtime elements with the `wit` directory of a project,
+     * and of the WIT declarations extracted from klibs by
+     * [org.jetbrains.kotlin.gradle.targets.wasm.component.internal.WitExtractionTransform].
+     *
+     * It isn't compatible with any other usage, so consumers of the runtime usage never select the WIT declarations instead of the klib.
+     */
+    internal const val KOTLIN_WIT_RUNTIME_DEPENDENCIES = "kotlin-wit-runtime-dependencies"
 
     // Following two constants were removed in Gradle 8.0 from 'Usages' class
     private const val JAVA_RUNTIME_CLASSES = "java-runtime-classes"

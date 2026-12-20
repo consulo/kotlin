@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.cli.report
 import org.jetbrains.kotlin.cli.reportLog
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.config.Services
 import org.jetbrains.kotlin.config.nativeBinaryOptions.*
 import org.jetbrains.kotlin.config.phaseConfig
 import org.jetbrains.kotlin.konan.config.*
@@ -27,8 +28,8 @@ import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.exists
 
-fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArguments, rootDisposable: Disposable) = with(NativeConfigurationKeys) {
-    NativeKlibConfigurationUpdater.fillConfiguration(arguments, rootDisposable, this@setupFromArguments)
+fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArguments, services: Services, rootDisposable: Disposable) = with(NativeConfigurationKeys) {
+    NativeKlibConfigurationUpdater.fillConfiguration(arguments, services, rootDisposable, this@setupFromArguments)
 
     // Can be overwritten by explicit arguments below.
     parseBinaryOptions(arguments, this@setupFromArguments).forEach { optionWithValue ->
@@ -83,13 +84,15 @@ fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArgument
 
     put(ENABLE_ASSERTIONS, arguments.enableAssertions)
 
-    val memoryModelFromArgument = when (arguments.memoryModel) {
+    @Suppress("DEPRECATION")
+    val memoryModelArgument = arguments.memoryModel
+    val memoryModelFromArgument = when (memoryModelArgument) {
         "relaxed" -> MemoryModel.RELAXED
         "strict" -> MemoryModel.STRICT
         "experimental" -> MemoryModel.EXPERIMENTAL
         null -> null
         else -> {
-            report(KONAN_ARGUMENT_ERROR, "Unsupported memory model ${arguments.memoryModel}")
+            report(KONAN_ARGUMENT_ERROR, "Unsupported memory model $memoryModelArgument")
             null
         }
     }
@@ -159,7 +162,9 @@ fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArgument
     putIfNotNull(PRE_LINK_CACHES, parsePreLinkCachesValue(this@setupFromArguments, arguments.preLinkCaches))
     putIfNotNull(OVERRIDE_KONAN_PROPERTIES, parseOverrideKonanProperties(arguments, this@setupFromArguments))
 
-    val gcFromArgument = when (arguments.gc) {
+    @Suppress("DEPRECATION")
+    val gcArgument = arguments.gc
+    val gcFromArgument = when (gcArgument) {
         null -> null
         "noop" -> GC.NOOP
         "stms" -> GC.STOP_THE_WORLD_MARK_AND_SWEEP
@@ -171,13 +176,13 @@ fun CompilerConfiguration.setupFromArguments(arguments: K2NativeCompilerArgument
                     "$fullName (or: $short)"
                 }
             }
-            report(KONAN_ARGUMENT_ERROR, "Unsupported argument -Xgc=${arguments.gc}. Use -Xbinary=gc= with values ${validValues}")
+            report(KONAN_ARGUMENT_ERROR, "Unsupported argument -Xgc=$gcArgument. Use -Xbinary=gc= with values ${validValues}")
             null
         }
     }
     if (gcFromArgument != null) {
         val newValue = gcFromArgument.shortcut
-        report(KONAN_ARGUMENT_WARNING, "-Xgc=${arguments.gc} compiler argument is deprecated. Use -Xbinary=gc=${newValue} instead")
+        report(KONAN_ARGUMENT_WARNING, "-Xgc=$gcArgument compiler argument is deprecated. Use -Xbinary=gc=${newValue} instead")
     }
     // TODO: revise priority and/or report conflicting values.
     if (get(BinaryOptions.gc) == null) {
@@ -270,6 +275,7 @@ internal fun CompilerConfiguration.setupCommonOptionsForCaches(config: NativeSec
     putIfNotNull(EXTERNAL_DEPENDENCIES, config.externalDependenciesFile?.absolutePathString())
     put(PROPERTY_LAZY_INITIALIZATION, config.propertyLazyInitialization)
     put(BinaryOptions.genericSafeCasts, config.genericSafeCasts)
+    put(BinaryOptions.canonicalizeNaNsInEquality, config.canonicalizeNaNsInEquality)
     put(BinaryOptions.stripDebugInfoFromNativeLibs, !config.useDebugInfoInNativeLibs)
     put(ALLOCATION_MODE, config.allocationMode)
     put(BinaryOptions.gc, config.gc)

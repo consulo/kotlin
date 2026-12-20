@@ -12,27 +12,28 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed class KdTypeProjection {
     @Serializable
-    @SerialName("invariant")
-    data class Invariant(val type: KdType) : KdTypeProjection()
-
-    @Serializable
-    @SerialName("in")
-    data class In(val type: KdType) : KdTypeProjection()
-
-    @Serializable
-    @SerialName("out")
-    data class Out(val type: KdType) : KdTypeProjection()
-
-    @Serializable
     @SerialName("star")
     data object Star : KdTypeProjection()
+
+    @Serializable
+    @SerialName("type")
+    data class Type(
+        val type: KdType,
+        val variance: KdTypeVariance,
+    ) : KdTypeProjection()
 }
 
-/** The declared variance of a type parameter, e.g. `out T` or `in T`. */
+/** The variance of a type projection or the declared variance of a type parameter, e.g. `T`, `out T` or `in T`. */
 @Serializable
-enum class KdTypeVariance { IN, OUT }
+enum class KdTypeVariance { INVARIANT, IN, OUT }
 
-/** A single qualifier of a (possibly nested) class-like type, e.g. `A<X>` in `A<X>.B<Y>`. */
+/**
+ * A class-like name and its type arguments within a [KdClassLikeType].
+ *
+ * Each qualifier represents one class-like declaration, excluding its package and enclosing class names.
+ * For example, `Outer<String>.Inner<Int>` can be represented by two qualifiers: `Outer` with the type argument
+ * `String`, and `Inner` with the type argument `Int`.
+ */
 @Serializable
 data class KdClassTypeQualifier(
     val name: String,
@@ -55,18 +56,31 @@ data class KdClassLikeType(
     val annotations: List<KdAnnotation>,
 ) : KdType()
 
-/** A functional type, e.g. `(A) -> B`. */
+/**
+ * A functional type, e.g. `(A) -> B` or `suspend String.(name: A) -> B`.
+ *
+ * Only function types that can be written as lambda types are represented this way; other types of function type
+ * classes, e.g. `KFunction1<A, B>` or `Function1<*, B>`, are represented by [KdClassLikeType].
+ */
 @Serializable
 @SerialName("functional")
 data class KdFunctionalType(
-    val returnType: KdTypeProjection,
-    val receiverType: KdTypeProjection,
-    val valueParameterTypes: List<KdTypeProjection>,
-    val contextParameterTypes: List<KdTypeProjection>,
+    val returnType: KdType,
+    val receiverType: KdType?,
+    val valueParameters: List<KdFunctionalTypeValueParameter>,
+    val contextParameterTypes: List<KdType>,
     val isSuspend: Boolean,
     val isMarkedNullable: Boolean,
     val annotations: List<KdAnnotation>,
 ) : KdType()
+
+/** A value parameter of a [KdFunctionalType], e.g. `name: A` or `A` in `(name: A, A) -> B`. */
+@Serializable
+data class KdFunctionalTypeValueParameter(
+    /** The name of the parameter, if specified. */
+    val name: String?,
+    val type: KdType,
+)
 
 /** A reference to a type parameter declared on [containerElementId]. */
 @Serializable

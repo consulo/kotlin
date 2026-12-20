@@ -6,6 +6,7 @@
 package org.jetbrains.kotlin.fir.analysis.checkers.declaration
 
 import org.jetbrains.kotlin.KtFakeSourceElementKind
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.isObject
@@ -17,7 +18,6 @@ import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirDeprecationCheck
 import org.jetbrains.kotlin.fir.analysis.checkers.unsubstitutedScope
 import org.jetbrains.kotlin.fir.analysis.diagnostics.FirErrors
 import org.jetbrains.kotlin.fir.analysis.diagnostics.toInvisibleReferenceDiagnostic
-import org.jetbrains.kotlin.fir.analysis.getLastImportedFqNameSegmentSource
 import org.jetbrains.kotlin.fir.analysis.getSourceForImportSegment
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
@@ -36,9 +36,13 @@ import org.jetbrains.kotlin.fir.scopes.FirContainingNamesAwareScope
 import org.jetbrains.kotlin.fir.scopes.impl.declaredMemberScope
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.*
+import org.jetbrains.kotlin.fir.syntax.withSyntax
 import org.jetbrains.kotlin.fir.visibilityChecker
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.syntax.KotlinSyntaxNodeTypeIds
+import org.jetbrains.kotlin.syntax.SyntaxService
+import org.jetbrains.kotlin.syntax.getChild
 import org.jetbrains.kotlin.types.expressions.OperatorConventions
 import org.jetbrains.kotlin.utils.addToStdlib.filterIsInstanceWithChecker
 
@@ -92,10 +96,15 @@ object FirImportsChecker : FirFileChecker(MppCheckerKind.Common) {
             reporter.reportOn(import.source, FirErrors.CANNOT_ALL_UNDER_IMPORT_FROM_SINGLETON, classSymbol.classId.shortClassName)
         }
         if (!classLike.isVisible()) {
-            val source = import.getLastImportedFqNameSegmentSource() ?: error("`${import.source}` does not contain `$fqName`")
+            val source = withSyntax { import.getLastImportedFqNameSegmentSource() } ?: error("`${import.source}` does not contain `$fqName`")
             reporter.report(classLike.toInvisibleReferenceDiagnostic(source, context.session), context)
         }
     }
+
+    /** Looks for the source element of the last segment of `importedFqName`. */
+    context(syntax: SyntaxService<*>)
+    private fun FirImport.getLastImportedFqNameSegmentSource(): KtSourceElement? =
+        source?.getChild(KotlinSyntaxNodeTypeIds.REFERENCE_EXPRESSION, reverse = true)
 
     context(context: CheckerContext, reporter: DiagnosticReporter)
     private fun checkCanBeImported(import: FirImport) {
@@ -112,7 +121,7 @@ object FirImportsChecker : FirFileChecker(MppCheckerKind.Common) {
 
             fun reportInvisibleParentClasses(classSymbol: FirClassLikeSymbol<*>, depth: Int) {
                 if (!classSymbol.isVisible()) {
-                    val source = import.getSourceForImportSegment(indexFromLast = depth)
+                    val source = withSyntax { import.getSourceForImportSegment(indexFromLast = depth) }
                     reporter.report(classSymbol.toInvisibleReferenceDiagnostic(source, context.session), context)
                 }
             }
@@ -142,7 +151,7 @@ object FirImportsChecker : FirFileChecker(MppCheckerKind.Common) {
                     }
                 }
                 is ImportStatus.Invisible -> {
-                    val source = import.getSourceForImportSegment(0)
+                    val source = withSyntax { import.getSourceForImportSegment(0) }
                     reporter.report(status.symbol.toInvisibleReferenceDiagnostic(source, context.session), context)
                 }
                 else -> {
@@ -183,7 +192,7 @@ object FirImportsChecker : FirFileChecker(MppCheckerKind.Common) {
         }
 
         resolvedDeclaration?.let {
-            val source = import.getSourceForImportSegment(0) ?: import.source
+            val source = withSyntax { import.getSourceForImportSegment(0) } ?: import.source
             reporter.report(it.toInvisibleReferenceDiagnostic(source, context.session), context)
             return
         }

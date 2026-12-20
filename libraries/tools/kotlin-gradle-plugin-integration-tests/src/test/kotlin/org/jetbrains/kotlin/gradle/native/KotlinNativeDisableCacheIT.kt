@@ -13,7 +13,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.DisableCacheInKotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeCacheApi
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.testbase.*
-import org.jetbrains.kotlin.gradle.uklibs.applyMultiplatform
+import org.jetbrains.kotlin.gradle.testbase.applyMultiplatform
 import org.jetbrains.kotlin.gradle.util.replaceText
 import org.jetbrains.kotlin.gradle.utils.lowerCamelCaseName
 import org.jetbrains.kotlin.konan.target.HostManager
@@ -75,13 +75,6 @@ internal class KotlinNativeDisableCacheIT : KGPBaseTest() {
         gradleVersion: GradleVersion
     ) {
         nativeProject("native-simple-project", gradleVersion) {
-            gradleProperties.modify {
-                """
-                |$it
-                |org.gradle.caching=true 
-                """.trimMargin()
-            }
-
             val target = """
                 |kotlin {
                 |    mingwX64 {

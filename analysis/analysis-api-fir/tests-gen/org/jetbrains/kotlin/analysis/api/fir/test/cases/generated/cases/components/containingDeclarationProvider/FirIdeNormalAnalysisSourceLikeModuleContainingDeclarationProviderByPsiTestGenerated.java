@@ -68,6 +68,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleContainingDeclarationProviderBy
   }
 
   @Test
+  @TestMetadata("companionBlocks.kt")
+  public void testCompanionBlocks() {
+    run("companionBlocks.kt");
+  }
+
+  @Test
   @TestMetadata("danglingAnnotationOnMemberAnonymousFunction.kt")
   public void testDanglingAnnotationOnMemberAnonymousFunction() {
     run("danglingAnnotationOnMemberAnonymousFunction.kt");
@@ -158,6 +164,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleContainingDeclarationProviderBy
   }
 
   @Test
+  @TestMetadata("functionTypeParameters.kt")
+  public void testFunctionTypeParameters() {
+    run("functionTypeParameters.kt");
+  }
+
+  @Test
   @TestMetadata("functions.kt")
   public void testFunctions() {
     run("functions.kt");
@@ -173,6 +185,12 @@ public class FirIdeNormalAnalysisSourceLikeModuleContainingDeclarationProviderBy
   @TestMetadata("scriptWithResultProperty.kts")
   public void testScriptWithResultProperty() {
     run("scriptWithResultProperty.kts");
+  }
+
+  @Test
+  @TestMetadata("setterParameter.kt")
+  public void testSetterParameter() {
+    run("setterParameter.kt");
   }
 
   @Test

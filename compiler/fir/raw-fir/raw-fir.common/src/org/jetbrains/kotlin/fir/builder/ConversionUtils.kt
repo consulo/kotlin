@@ -6,7 +6,9 @@
 package org.jetbrains.kotlin.fir.builder
 
 import com.intellij.psi.tree.IElementType
-import org.jetbrains.kotlin.*
+import org.jetbrains.kotlin.KtFakeSourceElementKind
+import org.jetbrains.kotlin.KtRealSourceElementKind
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.contracts.description.LogicOperationKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -17,7 +19,7 @@ import org.jetbrains.kotlin.fir.contracts.FirLegacyRawContractDescription
 import org.jetbrains.kotlin.fir.contracts.builder.buildLegacyRawContractDescription
 import org.jetbrains.kotlin.fir.declarations.*
 import org.jetbrains.kotlin.fir.declarations.builder.*
-import org.jetbrains.kotlin.fir.declarations.impl.FirDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.declarations.impl.FirCallableDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.impl.FirDefaultPropertyAccessor
 import org.jetbrains.kotlin.fir.diagnostics.ConeDiagnostic
 import org.jetbrains.kotlin.fir.diagnostics.DiagnosticKind
@@ -30,8 +32,11 @@ import org.jetbrains.kotlin.fir.references.builder.buildDelegateFieldReference
 import org.jetbrains.kotlin.fir.references.builder.buildImplicitThisReference
 import org.jetbrains.kotlin.fir.references.builder.buildResolvedNamedReference
 import org.jetbrains.kotlin.fir.references.builder.buildSimpleNamedReference
+import org.jetbrains.kotlin.fir.symbols.id.FirSymbolId
+import org.jetbrains.kotlin.fir.symbols.id.symbolIdFactory
 import org.jetbrains.kotlin.fir.symbols.impl.*
 import org.jetbrains.kotlin.fir.types.*
+import org.jetbrains.kotlin.fir.types.builder.buildErrorTypeRefCopy
 import org.jetbrains.kotlin.fir.types.builder.buildResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.builder.buildTypeProjectionWithVariance
 import org.jetbrains.kotlin.fir.types.impl.FirImplicitTypeRefImplWithoutSource
@@ -325,7 +330,14 @@ fun <T> FirPropertyBuilder.generateAccessorsByDelegate(
     bindFunction: (target: FirFunctionTarget, function: FirFunction) -> Unit = FirFunctionTarget::bind,
 ) {
     if (delegateBuilder == null) return
-    val delegateFieldSymbol = FirDelegateFieldSymbol(symbol).also {
+
+    val symbolIdFactory = moduleData.session.symbolIdFactory
+
+    // Similar to the getter and setter, we base the delegate field's source on the declaration source itself.
+    val delegateFieldSource = explicitDeclarationSource
+        .fakeElement(KtFakeSourceElementKind.DelegatedPropertyAccessor.DelegatedPropertyDelegateField)
+
+    val delegateFieldSymbol = FirDelegateFieldSymbol(symbolIdFactory.sourceBased(delegateFieldSource), symbol).also {
         this.delegateFieldSymbol = it
     }
 
@@ -457,11 +469,11 @@ fun <T> FirPropertyBuilder.generateAccessorsByDelegate(
             origin = FirDeclarationOrigin.Source
             returnTypeRef = FirImplicitTypeRefImplWithoutSource
             isGetter = true
-            status = FirDeclarationStatusImpl(getterStatus?.visibility ?: Visibilities.Unknown, Modality.FINAL).apply {
+            status = FirCallableDeclarationStatusImpl(getterStatus?.visibility ?: Visibilities.Unknown, Modality.FINAL).apply {
                 isInline = getterStatus?.isInline ?: isInline
                 isStatic = getterStatus?.isStatic == true
             }
-            symbol = FirPropertyAccessorSymbol()
+            symbol = FirPropertyAccessorSymbol(symbolIdFactory.sourceBased(getterElement))
             body = lazyBodyForGeneratedAccessors ?: FirSingleExpressionBlock(
                 buildReturnExpression {
                     result = buildFunctionCall {
@@ -508,11 +520,11 @@ fun <T> FirPropertyBuilder.generateAccessorsByDelegate(
             origin = FirDeclarationOrigin.Source
             returnTypeRef = moduleData.session.builtinTypes.unitType
             isGetter = false
-            status = FirDeclarationStatusImpl(setterStatus?.visibility ?: Visibilities.Unknown, Modality.FINAL).apply {
+            status = FirCallableDeclarationStatusImpl(setterStatus?.visibility ?: Visibilities.Unknown, Modality.FINAL).apply {
                 isInline = setterStatus?.isInline ?: isInline
                 isStatic = setterStatus?.isStatic == true
             }
-            symbol = FirPropertyAccessorSymbol()
+            symbol = FirPropertyAccessorSymbol(symbolIdFactory.sourceBased(setterElement))
 
             val parameterSource =
                 setterElement.fakeElement(KtFakeSourceElementKind.DelegatedPropertyAccessor.Setter.ValueParameter)
@@ -524,7 +536,7 @@ fun <T> FirPropertyBuilder.generateAccessorsByDelegate(
                 origin = FirDeclarationOrigin.Source
                 returnTypeRef = FirImplicitTypeRefImplWithoutSource
                 name = SpecialNames.IMPLICIT_SET_PARAMETER
-                symbol = FirValueParameterSymbol()
+                symbol = FirValueParameterSymbol(symbolIdFactory.sourceBased(parameterSource))
                 isCrossinline = false
                 isNoinline = false
                 isVararg = false
@@ -665,13 +677,18 @@ fun List<FirAnnotationCall>.filterUseSiteTarget(target: AnnotationUseSiteTarget)
     }
 
 fun createReceiverParameter(
+    symbol: FirReceiverParameterSymbol,
     typeRefCalculator: () -> FirTypeRef,
     context: Context<*>,
     moduleData: FirModuleData,
     containingCallableSymbol: FirCallableSymbol<*>,
 ): FirReceiverParameter = buildReceiverParameter {
-    symbol = FirReceiverParameterSymbol()
+    // We cannot create the symbol from the source of the calculated `FirTypeRef`, because the symbol is needed as a container symbol for
+    // the type ref calculation. Hence, the caller has to pass in the symbol.
+    this.symbol = symbol
     context.withContainerSymbol(symbol) {
+        // `typeRefCalculator` is nested in `withContainerSymbol` on purpose to provide the correct container symbol context during type ref
+        // calculation.
         val typeRef = typeRefCalculator()
         source = typeRef.source?.fakeElement(KtFakeSourceElementKind.ReceiverFromType)
 
@@ -692,13 +709,16 @@ fun createReceiverParameter(
 fun KtSourceElement.asReceiverParameter(
     moduleData: FirModuleData,
     containingCallableSymbol: FirCallableSymbol<*>,
-): FirReceiverParameter = buildReceiverParameter {
-    source = this@asReceiverParameter.fakeElement(KtFakeSourceElementKind.ReceiverFromType)
-    typeRef = FirImplicitTypeRefImplWithoutSource
-    symbol = FirReceiverParameterSymbol()
-    this.moduleData = moduleData
-    origin = FirDeclarationOrigin.Source
-    this.containingDeclarationSymbol = containingCallableSymbol
+): FirReceiverParameter {
+    val fakeElement = this@asReceiverParameter.fakeElement(KtFakeSourceElementKind.ReceiverFromType)
+    return buildReceiverParameter {
+        source = fakeElement
+        typeRef = FirImplicitTypeRefImplWithoutSource
+        symbol = FirReceiverParameterSymbol(moduleData.session.symbolIdFactory.sourceBased(fakeElement))
+        this.moduleData = moduleData
+        origin = FirDeclarationOrigin.Source
+        this.containingDeclarationSymbol = containingCallableSymbol
+    }
 }
 
 fun <T> FirCallableDeclaration.initContainingClassAttr(context: Context<T>) {
@@ -756,12 +776,23 @@ fun AnnotationUseSiteTarget?.appliesToPrimaryConstructorParameter(): Boolean = t
         this == AnnotationUseSiteTarget.FILE ||
         this == AnnotationUseSiteTarget.ALL
 
+/**
+ * Builds the `Array` type of a vararg parameter whose element type is already an error type.
+ * The array type is treated as resolved, so the type resolution doesn't visit [this] type on its own:
+ * it reaches its annotations through the array type, like the one built from a resolved element type,
+ * and its partially resolved type through the `ArrayTypeFromVarargParameter` source kind.
+ */
 fun FirErrorTypeRef.wrapIntoArray(): FirResolvedTypeRef {
     val typeRef = this
     return buildResolvedTypeRef {
         source = typeRef.source
         coneType = StandardClassIds.Array.constructClassLikeType(arrayOf(ConeKotlinTypeProjectionOut(typeRef.coneType)))
-        delegatedTypeRef = typeRef.copyWithNewSourceKind(KtFakeSourceElementKind.ArrayTypeFromVarargParameter)
+        annotations += typeRef.annotations
+        // Not `copyWithNewSourceKind`: it would give the partially resolved type the source of the whole type,
+        // and the diagnostics of the partially resolved type would be lost
+        delegatedTypeRef = buildErrorTypeRefCopy(typeRef) {
+            source = typeRef.source?.fakeElement(KtFakeSourceElementKind.ArrayTypeFromVarargParameter)
+        }
     }
 }
 

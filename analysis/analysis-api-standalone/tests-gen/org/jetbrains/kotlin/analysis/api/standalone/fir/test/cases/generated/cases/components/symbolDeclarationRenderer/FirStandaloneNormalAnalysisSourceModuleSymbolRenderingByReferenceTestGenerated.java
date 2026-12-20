@@ -51,6 +51,38 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolRenderingByReferenceTe
   }
 
   @Nested
+  @TestMetadata("analysis/analysis-api/testData/components/renderer/symbolByReference/companionBlocks")
+  @TestDataPath("$PROJECT_ROOT")
+  public class CompanionBlocks {
+    private void run(String fileName) {
+      runTest("analysis/analysis-api/testData/components/renderer/symbolByReference/companionBlocks/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInCompanionBlocks() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/analysis-api/testData/components/renderer/symbolByReference/companionBlocks"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("javaStaticMembers.kt")
+    public void testJavaStaticMembers() {
+      run("javaStaticMembers.kt");
+    }
+
+    @Test
+    @TestMetadata("libraryClass.kt")
+    public void testLibraryClass() {
+      run("libraryClass.kt");
+    }
+
+    @Test
+    @TestMetadata("libraryEnum.kt")
+    public void testLibraryEnum() {
+      run("libraryEnum.kt");
+    }
+  }
+
+  @Nested
   @TestMetadata("analysis/analysis-api/testData/components/renderer/symbolByReference/javaTypeEnhancement")
   @TestDataPath("$PROJECT_ROOT")
   public class JavaTypeEnhancement {
@@ -117,6 +149,70 @@ public class FirStandaloneNormalAnalysisSourceModuleSymbolRenderingByReferenceTe
     @TestMetadata("javaMethodWithTypeParametersBound.kt")
     public void testJavaMethodWithTypeParametersBound() {
       run("javaMethodWithTypeParametersBound.kt");
+    }
+  }
+
+  @Nested
+  @TestMetadata("analysis/analysis-api/testData/components/renderer/symbolByReference/modality")
+  @TestDataPath("$PROJECT_ROOT")
+  public class Modality {
+    private void run(String fileName) {
+      runTest("analysis/analysis-api/testData/components/renderer/symbolByReference/modality/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInModality() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/analysis-api/testData/components/renderer/symbolByReference/modality"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("libraryFinalOverride.kt")
+    public void testLibraryFinalOverride() {
+      run("libraryFinalOverride.kt");
+    }
+
+    @Test
+    @TestMetadata("librarySealedInterface.kt")
+    public void testLibrarySealedInterface() {
+      run("librarySealedInterface.kt");
+    }
+  }
+
+  @Nested
+  @TestMetadata("analysis/analysis-api/testData/components/renderer/symbolByReference/supertypes")
+  @TestDataPath("$PROJECT_ROOT")
+  public class Supertypes {
+    private void run(String fileName) {
+      runTest("analysis/analysis-api/testData/components/renderer/symbolByReference/supertypes/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInSupertypes() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/analysis-api/testData/components/renderer/symbolByReference/supertypes"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("javaClass.kt")
+    public void testJavaClass() {
+      run("javaClass.kt");
+    }
+
+    @Test
+    @TestMetadata("libraryClassWithPrimaryConstructor.kt")
+    public void testLibraryClassWithPrimaryConstructor() {
+      run("libraryClassWithPrimaryConstructor.kt");
+    }
+
+    @Test
+    @TestMetadata("libraryClassWithSecondaryConstructors.kt")
+    public void testLibraryClassWithSecondaryConstructors() {
+      run("libraryClassWithSecondaryConstructors.kt");
+    }
+
+    @Test
+    @TestMetadata("libraryObject.kt")
+    public void testLibraryObject() {
+      run("libraryObject.kt");
     }
   }
 }

@@ -95,7 +95,7 @@ public inline fun CharSequence.first(predicate: (Char) -> Boolean): Char {
  * Returns the first non-null value produced by [transform] function being applied to characters of this char sequence in iteration order,
  * or throws [NoSuchElementException] if no non-null value was produced.
  * 
- * @sample samples.collections.Collections.Transformations.firstNotNullOf
+ * @sample samples.text.Strings.firstNotNullOf
  */
 @SinceKotlin("1.5")
 @kotlin.internal.InlineOnly
@@ -107,7 +107,7 @@ public inline fun <R : Any> CharSequence.firstNotNullOf(transform: (Char) -> R?)
  * Returns the first non-null value produced by [transform] function being applied to characters of this char sequence in iteration order,
  * or `null` if no non-null value was produced.
  * 
- * @sample samples.collections.Collections.Transformations.firstNotNullOf
+ * @sample samples.text.Strings.firstNotNullOf
  */
 @SinceKotlin("1.5")
 @kotlin.internal.InlineOnly
@@ -139,7 +139,7 @@ public inline fun CharSequence.firstOrNull(predicate: (Char) -> Boolean): Char? 
 /**
  * Returns a character at the given [index] or the result of calling the [defaultValue] function if the [index] is out of bounds of this char sequence.
  * 
- * @sample samples.collections.Collections.Elements.getOrElse
+ * @sample samples.text.Strings.getOrElse
  */
 @kotlin.internal.InlineOnly
 public inline fun CharSequence.getOrElse(index: Int, defaultValue: (Int) -> Char): Char {
@@ -152,7 +152,7 @@ public inline fun CharSequence.getOrElse(index: Int, defaultValue: (Int) -> Char
 /**
  * Returns a character at the given [index] or `null` if the [index] is out of bounds of this char sequence.
  * 
- * @sample samples.collections.Collections.Elements.getOrNull
+ * @sample samples.text.Strings.getOrNull
  */
 public fun CharSequence.getOrNull(index: Int): Char? {
     return if (index in indices) get(index) else null
@@ -860,7 +860,7 @@ public fun CharSequence.toSet(): Set<Char> {
 /**
  * Returns a single list of all elements yielded from results of [transform] function being invoked on each character of original char sequence.
  * 
- * @sample samples.collections.Collections.Transformations.flatMap
+ * @sample samples.text.Strings.flatMap
  */
 public inline fun <R> CharSequence.flatMap(transform: (Char) -> Iterable<R>): List<R> {
     return flatMapTo(ArrayList<R>(), transform)
@@ -902,6 +902,8 @@ public inline fun <R, C : MutableCollection<in R>> CharSequence.flatMapIndexedTo
 
 /**
  * Appends all elements yielded from results of [transform] function being invoked on each character of original char sequence, to the given [destination].
+ * 
+ * @sample samples.text.Strings.flatMapTo
  */
 @IgnorableReturnValue
 public inline fun <R, C : MutableCollection<in R>> CharSequence.flatMapTo(destination: C, transform: (Char) -> Iterable<R>): C {
@@ -918,7 +920,7 @@ public inline fun <R, C : MutableCollection<in R>> CharSequence.flatMapTo(destin
  * 
  * The returned map preserves the entry iteration order of the keys produced from the original char sequence.
  * 
- * @sample samples.collections.Collections.Transformations.groupBy
+ * @sample samples.text.Strings.groupBy
  */
 public inline fun <K> CharSequence.groupBy(keySelector: (Char) -> K): Map<K, List<Char>> {
     return groupByTo(LinkedHashMap<K, MutableList<Char>>(), keySelector)
@@ -931,7 +933,7 @@ public inline fun <K> CharSequence.groupBy(keySelector: (Char) -> K): Map<K, Lis
  * 
  * The returned map preserves the entry iteration order of the keys produced from the original char sequence.
  * 
- * @sample samples.collections.Collections.Transformations.groupByKeysAndValues
+ * @sample samples.text.Strings.groupByKeysAndValues
  */
 public inline fun <K, V> CharSequence.groupBy(keySelector: (Char) -> K, valueTransform: (Char) -> V): Map<K, List<V>> {
     return groupByTo(LinkedHashMap<K, MutableList<V>>(), keySelector, valueTransform)
@@ -943,7 +945,7 @@ public inline fun <K, V> CharSequence.groupBy(keySelector: (Char) -> K, valueTra
  * 
  * @return The [destination] map.
  * 
- * @sample samples.collections.Collections.Transformations.groupBy
+ * @sample samples.text.Strings.groupByTo
  */
 @IgnorableReturnValue
 public inline fun <K, M : MutableMap<in K, MutableList<Char>>> CharSequence.groupByTo(destination: M, keySelector: (Char) -> K): M {
@@ -962,7 +964,7 @@ public inline fun <K, M : MutableMap<in K, MutableList<Char>>> CharSequence.grou
  * 
  * @return The [destination] map.
  * 
- * @sample samples.collections.Collections.Transformations.groupByKeysAndValues
+ * @sample samples.text.Strings.groupByToWithValueTransform
  */
 @IgnorableReturnValue
 public inline fun <K, V, M : MutableMap<in K, MutableList<V>>> CharSequence.groupByTo(destination: M, keySelector: (Char) -> K, valueTransform: (Char) -> V): M {
@@ -2325,9 +2327,9 @@ public fun CharSequence.chunked(size: Int): List<String> {
 
 /**
  * Splits this char sequence into several char sequences each not exceeding the given [size]
- * and applies the given [transform] function to an each.
+ * and applies the given [transform] function to each.
  * 
- * @return list of results of the [transform] applied to an each char sequence.
+ * @return list of results of the [transform] applied to each char sequence.
  * 
  * Note that the char sequence passed to the [transform] function is ephemeral and is valid only inside that function.
  * You should not store it or allow it to escape in some way, unless you made a snapshot of it.
@@ -2358,9 +2360,9 @@ public fun CharSequence.chunkedSequence(size: Int): Sequence<String> {
 
 /**
  * Splits this char sequence into several char sequences each not exceeding the given [size]
- * and applies the given [transform] function to an each.
+ * and applies the given [transform] function to each.
  * 
- * @return sequence of results of the [transform] applied to an each char sequence.
+ * @return sequence of results of the [transform] applied to each char sequence.
  * 
  * Note that the char sequence passed to the [transform] function is ephemeral and is valid only inside that function.
  * You should not store it or allow it to escape in some way, unless you made a snapshot of it.
@@ -2424,7 +2426,7 @@ public inline fun String.partition(predicate: (Char) -> Boolean): Pair<String, S
  * 
  * Both [size] and [step] must be positive and can be greater than the number of elements in this char sequence.
  * @param size the number of elements to take in each window
- * @param step the number of elements to move the window forward by on an each step, by default 1
+ * @param step the number of elements to move the window forward by on each step, by default 1
  * @param partialWindows controls whether or not to keep partial windows in the end if any,
  * by default `false` which means partial windows won't be preserved
  * 
@@ -2437,7 +2439,7 @@ public fun CharSequence.windowed(size: Int, step: Int = 1, partialWindows: Boole
 
 /**
  * Returns a list of results of applying the given [transform] function to
- * an each char sequence representing a view over the window of the given [size]
+ * each char sequence representing a view over the window of the given [size]
  * sliding along this char sequence with the given [step].
  * 
  * Note that the char sequence passed to the [transform] function is ephemeral and is valid only inside that function.
@@ -2446,7 +2448,7 @@ public fun CharSequence.windowed(size: Int, step: Int = 1, partialWindows: Boole
  * 
  * Both [size] and [step] must be positive and can be greater than the number of elements in this char sequence.
  * @param size the number of elements to take in each window
- * @param step the number of elements to move the window forward by on an each step, by default 1
+ * @param step the number of elements to move the window forward by on each step, by default 1
  * @param partialWindows controls whether or not to keep partial windows in the end if any,
  * by default `false` which means partial windows won't be preserved
  * 
@@ -2477,7 +2479,7 @@ public fun <R> CharSequence.windowed(size: Int, step: Int = 1, partialWindows: B
  * 
  * Both [size] and [step] must be positive and can be greater than the number of elements in this char sequence.
  * @param size the number of elements to take in each window
- * @param step the number of elements to move the window forward by on an each step, by default 1
+ * @param step the number of elements to move the window forward by on each step, by default 1
  * @param partialWindows controls whether or not to keep partial windows in the end if any,
  * by default `false` which means partial windows won't be preserved
  * 
@@ -2490,7 +2492,7 @@ public fun CharSequence.windowedSequence(size: Int, step: Int = 1, partialWindow
 
 /**
  * Returns a sequence of results of applying the given [transform] function to
- * an each char sequence representing a view over the window of the given [size]
+ * each char sequence representing a view over the window of the given [size]
  * sliding along this char sequence with the given [step].
  * 
  * Note that the char sequence passed to the [transform] function is ephemeral and is valid only inside that function.
@@ -2499,7 +2501,7 @@ public fun CharSequence.windowedSequence(size: Int, step: Int = 1, partialWindow
  * 
  * Both [size] and [step] must be positive and can be greater than the number of elements in this char sequence.
  * @param size the number of elements to take in each window
- * @param step the number of elements to move the window forward by on an each step, by default 1
+ * @param step the number of elements to move the window forward by on each step, by default 1
  * @param partialWindows controls whether or not to keep partial windows in the end if any,
  * by default `false` which means partial windows won't be preserved
  * 
@@ -2556,7 +2558,7 @@ public fun CharSequence.zipWithNext(): List<Pair<Char, Char>> {
 
 /**
  * Returns a list containing the results of applying the given [transform] function
- * to an each pair of two adjacent characters in this char sequence.
+ * to each pair of two adjacent characters in this char sequence.
  * 
  * The returned list is empty if this char sequence contains less than two characters.
  * 

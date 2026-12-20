@@ -689,6 +689,18 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
   }
 
   @Test
+  @TestMetadata("propertyInMemberDelegateAnnotatedArgumentMultiplatform.kt")
+  public void testPropertyInMemberDelegateAnnotatedArgumentMultiplatform() {
+    run("propertyInMemberDelegateAnnotatedArgumentMultiplatform.kt");
+  }
+
+  @Test
+  @TestMetadata("propertyInMemberDelegateBinaryArgumentMultiplatform.kt")
+  public void testPropertyInMemberDelegateBinaryArgumentMultiplatform() {
+    run("propertyInMemberDelegateBinaryArgumentMultiplatform.kt");
+  }
+
+  @Test
   @TestMetadata("propertyWithGetter.kt")
   public void testPropertyWithGetter() {
     run("propertyWithGetter.kt");
@@ -776,6 +788,18 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
   @TestMetadata("superQualifierTypeArgsInDelegatedConstructorLocalClass.kt")
   public void testSuperQualifierTypeArgsInDelegatedConstructorLocalClass() {
     run("superQualifierTypeArgsInDelegatedConstructorLocalClass.kt");
+  }
+
+  @Test
+  @TestMetadata("superTypeAnnotationArgumentWithTypeRef.kt")
+  public void testSuperTypeAnnotationArgumentWithTypeRef() {
+    run("superTypeAnnotationArgumentWithTypeRef.kt");
+  }
+
+  @Test
+  @TestMetadata("superTypeErrorAnnotationArgumentWithTypeRef.kt")
+  public void testSuperTypeErrorAnnotationArgumentWithTypeRef() {
+    run("superTypeErrorAnnotationArgumentWithTypeRef.kt");
   }
 
   @Test
@@ -957,6 +981,44 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("variable_param_property.kt")
     public void testVariable_param_property() {
       run("variable_param_property.kt");
+    }
+  }
+
+  @Nested
+  @TestMetadata("analysis/low-level-api-fir/testData/lazyResolve/boundsWithCallableMembers")
+  @TestDataPath("$PROJECT_ROOT")
+  public class BoundsWithCallableMembers {
+    private void run(String fileName) {
+      runTest("analysis/low-level-api-fir/testData/lazyResolve/boundsWithCallableMembers/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInBoundsWithCallableMembers() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/low-level-api-fir/testData/lazyResolve/boundsWithCallableMembers"), Pattern.compile("^(.+)\\.(kt)$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("classBound.kt")
+    public void testClassBound() {
+      run("classBound.kt");
+    }
+
+    @Test
+    @TestMetadata("nullableUnionBound.kt")
+    public void testNullableUnionBound() {
+      run("nullableUnionBound.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionBound.kt")
+    public void testTypeAliasToUnionBound() {
+      run("typeAliasToUnionBound.kt");
+    }
+
+    @Test
+    @TestMetadata("unionBound.kt")
+    public void testUnionBound() {
+      run("unionBound.kt");
     }
   }
 
@@ -1163,6 +1225,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("emptyInterfaceWithSuper.kt")
     public void testEmptyInterfaceWithSuper() {
       run("emptyInterfaceWithSuper.kt");
+    }
+
+    @Test
+    @TestMetadata("errorClass.kt")
+    public void testErrorClass() {
+      run("errorClass.kt");
     }
 
     @Test
@@ -1651,6 +1719,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("staticFunction.kt")
     public void testStaticFunction() {
       run("staticFunction.kt");
+    }
+
+    @Test
+    @TestMetadata("staticFunctionWithContract.kt")
+    public void testStaticFunctionWithContract() {
+      run("staticFunctionWithContract.kt");
     }
 
     @Test
@@ -2329,6 +2403,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("typeArgumentInAnnotation.kt")
     public void testTypeArgumentInAnnotation() {
       run("typeArgumentInAnnotation.kt");
+    }
+
+    @Test
+    @TestMetadata("unionTypes.kt")
+    public void testUnionTypes() {
+      run("unionTypes.kt");
     }
 
     @Test
@@ -3052,6 +3132,72 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     }
 
     @Test
+    @TestMetadata("typeAliasFromDependencyWithShadowingInterfaceLoop.kt")
+    public void testTypeAliasFromDependencyWithShadowingInterfaceLoop() {
+      run("typeAliasFromDependencyWithShadowingInterfaceLoop.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionAnnotatedForwardReference.kt")
+    public void testTypeAliasToUnionAnnotatedForwardReference() {
+      run("typeAliasToUnionAnnotatedForwardReference.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionAnnotationArgumentWithTypeRef.kt")
+    public void testTypeAliasToUnionAnnotationArgumentWithTypeRef() {
+      run("typeAliasToUnionAnnotationArgumentWithTypeRef.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionErrorAnnotationArgumentWithTypeRef.kt")
+    public void testTypeAliasToUnionErrorAnnotationArgumentWithTypeRef() {
+      run("typeAliasToUnionErrorAnnotationArgumentWithTypeRef.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionForwardReference.kt")
+    public void testTypeAliasToUnionForwardReference() {
+      run("typeAliasToUnionForwardReference.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionForwardReferenceNonError.kt")
+    public void testTypeAliasToUnionForwardReferenceNonError() {
+      run("typeAliasToUnionForwardReferenceNonError.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionFromDependencyWithShadowedErrorClass.kt")
+    public void testTypeAliasToUnionFromDependencyWithShadowedErrorClass() {
+      run("typeAliasToUnionFromDependencyWithShadowedErrorClass.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionFromDependencyWithShadowingLoop.kt")
+    public void testTypeAliasToUnionFromDependencyWithShadowingLoop() {
+      run("typeAliasToUnionFromDependencyWithShadowingLoop.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionInTypeArgument.kt")
+    public void testTypeAliasToUnionInTypeArgument() {
+      run("typeAliasToUnionInTypeArgument.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionUsageForwardReference.kt")
+    public void testTypeAliasToUnionUsageForwardReference() {
+      run("typeAliasToUnionUsageForwardReference.kt");
+    }
+
+    @Test
+    @TestMetadata("typeAliasToUnionUsageForwardReferenceMultiFile.kt")
+    public void testTypeAliasToUnionUsageForwardReferenceMultiFile() {
+      run("typeAliasToUnionUsageForwardReferenceMultiFile.kt");
+    }
+
+    @Test
     @TestMetadata("typeAliasWithAnnotationOnType.kt")
     public void testTypeAliasWithAnnotationOnType() {
       run("typeAliasWithAnnotationOnType.kt");
@@ -3111,6 +3257,12 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("emptyInterfaceWithSuper.kt")
     public void testEmptyInterfaceWithSuper() {
       run("emptyInterfaceWithSuper.kt");
+    }
+
+    @Test
+    @TestMetadata("errorClassWithSuper.kt")
+    public void testErrorClassWithSuper() {
+      run("errorClassWithSuper.kt");
     }
 
     @Test
@@ -3239,6 +3391,36 @@ public class FirOutOfContentRootLazyDeclarationResolveTestGenerated extends Abst
     @TestMetadata("invokeGeneratedCompanionObject.kt")
     public void testInvokeGeneratedCompanionObject() {
       run("invokeGeneratedCompanionObject.kt");
+    }
+
+    @Test
+    @TestMetadata("needsCompanionObjectExplicit.kt")
+    public void testNeedsCompanionObjectExplicit() {
+      run("needsCompanionObjectExplicit.kt");
+    }
+
+    @Test
+    @TestMetadata("needsCompanionObjectExplicitNested.kt")
+    public void testNeedsCompanionObjectExplicitNested() {
+      run("needsCompanionObjectExplicitNested.kt");
+    }
+
+    @Test
+    @TestMetadata("needsCompanionObjectImplicit.kt")
+    public void testNeedsCompanionObjectImplicit() {
+      run("needsCompanionObjectImplicit.kt");
+    }
+
+    @Test
+    @TestMetadata("needsCompanionObjectImplicitDuplicatedOwner.kt")
+    public void testNeedsCompanionObjectImplicitDuplicatedOwner() {
+      run("needsCompanionObjectImplicitDuplicatedOwner.kt");
+    }
+
+    @Test
+    @TestMetadata("needsCompanionObjectImplicitNested.kt")
+    public void testNeedsCompanionObjectImplicitNested() {
+      run("needsCompanionObjectImplicitNested.kt");
     }
 
     @Test

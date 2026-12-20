@@ -84,7 +84,7 @@ class FirScriptDefinitionProviderService(
                     sourceCode,
                     hostConfiguration,
                     // the script's own session cannot be used: the script file would be recorded in it twice
-                    getAnnotationSession = { _, _ -> createScriptAnnotationResolutionSession(session, hostConfiguration) },
+                    getAnnotationSession = { script, _ -> createScriptAnnotationResolutionSession(session, hostConfiguration, script) },
                     // the service is used by the Analysis API as well, where the invalid annotations should not fail the refinement
                     failOnInvalidAnnotations = false,
                 ).also { refined ->

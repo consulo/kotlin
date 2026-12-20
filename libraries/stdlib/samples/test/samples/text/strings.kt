@@ -101,6 +101,51 @@ class Strings {
     }
 
     @Sample
+    fun groupBy() {
+        val text = "a1B2c3"
+        val byCategory = text.groupBy { if (it.isDigit()) "digits" else "letters" }
+
+        assertPrints(byCategory, "{letters=[a, B, c], digits=[1, 2, 3]}")
+    }
+
+    @Sample
+    fun groupByTo() {
+        val text = "a1B2c3"
+        val destination = mutableMapOf("letters" to mutableListOf('x'))
+        val result = text.groupByTo(destination) { if (it.isDigit()) "digits" else "letters" }
+
+        // Characters are appended to existing groups, and new groups are added as needed.
+        assertPrints(destination, "{letters=[x, a, B, c], digits=[1, 2, 3]}")
+        assertSame(destination, result)
+    }
+
+    @Sample
+    fun groupByKeysAndValues() {
+        val text = "a1B2c3"
+        val uppercaseByCategory = text.groupBy(
+            keySelector = { if (it.isDigit()) "digits" else "letters" },
+            valueTransform = { it.uppercase() }
+        )
+
+        assertPrints(uppercaseByCategory, "{letters=[A, B, C], digits=[1, 2, 3]}")
+    }
+
+    @Sample
+    fun groupByToWithValueTransform() {
+        val text = "a1B2c3"
+        val destination = mutableMapOf("letters" to mutableListOf("X"))
+        val result = text.groupByTo(
+            destination,
+            keySelector = { if (it.isDigit()) "digits" else "letters" },
+            valueTransform = { it.uppercase() }
+        )
+
+        // The destination contains the transformed strings rather than the original characters.
+        assertPrints(destination, "{letters=[X, A, B, C], digits=[1, 2, 3]}")
+        assertSame(destination, result)
+    }
+
+    @Sample
     fun elementAt() {
         val string = "kotlin"
         assertPrints(string.elementAt(0), "k")
@@ -495,6 +540,25 @@ class Strings {
     fun map() {
         val string = "kotlin"
         assertPrints(string.map { it.uppercaseChar() }, "[K, O, T, L, I, N]")
+    }
+
+    @Sample
+    fun flatMap() {
+        val text = "ab"
+
+        val fragments = text.flatMap { char -> listOf("$char", "$char$char") }
+
+        assertPrints(fragments, "[a, aa, b, bb]")
+    }
+
+    @Sample
+    fun flatMapTo() {
+        val text = "ab"
+        val destination = mutableListOf<String>()
+
+        text.flatMapTo(destination) { char -> listOf("$char", "$char$char") }
+
+        assertPrints(destination, "[a, aa, b, bb]")
     }
 
     @Sample
@@ -1191,6 +1255,43 @@ class Strings {
 
         val emptyString = "";
         assertPrints(emptyString.indexOfLast { it == 'z' }, "-1")
+    }
+
+    @Sample
+    fun getOrElse() {
+        val string = "abc"
+        assertPrints(string.getOrElse(0) { '?' }, "a")
+        assertPrints(string.getOrElse(2) { '?' }, "c")
+        assertPrints(string.getOrElse(3) { '?' }, "?")
+        assertPrints(string.getOrElse(-1) { '?' }, "?")
+
+        // the default value is invoked with the out-of-bounds index
+        assertPrints(string.getOrElse(5) { index -> 'a' + index }, "f")
+    }
+
+    @Sample
+    fun getOrNull() {
+        val string = "abc"
+        assertPrints(string.getOrNull(0), "a")
+        assertPrints(string.getOrNull(2), "c")
+        assertPrints(string.getOrNull(3), "null")
+
+        val emptyString = ""
+        assertPrints(emptyString.getOrNull(0), "null")
+    }
+
+    @Sample
+    fun firstNotNullOf() {
+        val string = "ab7c42"
+
+        // the first digit in the string, as an Int
+        assertPrints(string.firstNotNullOf { it.digitToIntOrNull() }, "7")
+        assertPrints(string.firstNotNullOfOrNull { it.digitToIntOrNull() }, "7")
+
+        assertFailsWith<NoSuchElementException> {
+            val noDigit: Int = "abc".firstNotNullOf { it.digitToIntOrNull() }
+        }
+        assertPrints("abc".firstNotNullOfOrNull { it.digitToIntOrNull() }, "null")
     }
 
 }

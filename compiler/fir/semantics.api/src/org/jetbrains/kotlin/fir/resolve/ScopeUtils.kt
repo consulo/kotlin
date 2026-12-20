@@ -103,8 +103,6 @@ private fun ConeKotlinType.scope(
             useSiteSession,
             scopeSession,
             requiredMembersPhase,
-            memberOwnerLookupTag = lookupTag,
-            memberOwnerClass = null
         )
     }
     is ConeTypeParameterType -> {
@@ -149,7 +147,17 @@ private fun ConeKotlinType.scope(
                 ?: listOf(StandardTypes.Any)
         useSiteSession.typeContext.intersectTypes(supertypes).scope(useSiteSession, scopeSession, requiredMembersPhase)
     }
-    is ConeUnionType -> primaryType.scope(useSiteSession, scopeSession, requiredMembersPhase)
+    is ConeUnionType -> {
+        val nonErrorComponent = nonErrorComponent(useSiteSession)
+        if (nonErrorComponent.lowerBoundIfFlexible().isNothing) {
+            // The scope of `Nothing | X` and `Nothing! | X` is the scope of `X`.
+            errorComponents(useSiteSession).singleOrNull()?.let {
+                return it.scope(useSiteSession, scopeSession, requiredMembersPhase)
+            }
+        }
+        // In all other cases, it's the scope of the non-error component (possibly `Nothing`).
+        nonErrorComponent.scope(useSiteSession, scopeSession, requiredMembersPhase)
+    }
     else -> null
 }
 
@@ -157,10 +165,10 @@ private fun ConeClassLikeType.classScope(
     useSiteSession: FirSession,
     scopeSession: ScopeSession,
     requiredMembersPhase: FirResolvePhase?,
-    memberOwnerLookupTag: ConeClassLikeLookupTag,
-    memberOwnerClass: FirClassSymbol<*>?,
 ): FirTypeScope? {
     val fullyExpandedType = fullyExpandedType(useSiteSession)
+    // A type alias may expand to a union type
+    if (fullyExpandedType !is ConeClassLikeType) return fullyExpandedType.scope(useSiteSession, scopeSession, requiredMembersPhase)
     val fir = fullyExpandedType.lookupTag.toClassSymbol(useSiteSession)?.fir ?: return null
     val substitutor = when {
         attributes.contains(CompilerConeAttributes.RawType) -> ConeRawScopeSubstitutor(useSiteSession)
@@ -170,7 +178,14 @@ private fun ConeClassLikeType.classScope(
         )
     }
 
-    return fir.scopeForClass(substitutor, useSiteSession, scopeSession, memberOwnerClass, memberOwnerLookupTag, requiredMembersPhase)
+    return fir.scopeForClass(
+        substitutor,
+        useSiteSession,
+        scopeSession,
+        memberOwnerClass = null,
+        memberOwnerLookupTag = lookupTag,
+        requiredMembersPhase,
+    )
 }
 
 fun FirClassLikeSymbol<*>.defaultType(): ConeClassLikeType = fir.defaultType()

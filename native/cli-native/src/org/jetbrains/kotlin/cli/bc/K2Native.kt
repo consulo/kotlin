@@ -12,7 +12,6 @@ import org.jetbrains.kotlin.CoreEnvironmentDeprecation
 import org.jetbrains.kotlin.analyzer.CompilationErrorException
 import org.jetbrains.kotlin.backend.common.linkage.partial.partialLinkageConfig
 import org.jetbrains.kotlin.backend.common.linkage.partial.setupPartialLinkageConfig
-import org.jetbrains.kotlin.backend.konan.CompilationSpawner
 import org.jetbrains.kotlin.backend.konan.KonanCompilationException
 import org.jetbrains.kotlin.backend.konan.KonanDriver
 import org.jetbrains.kotlin.backend.konan.parseBinaryOptions
@@ -29,8 +28,8 @@ import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.cli.common.messages.MessageCollectorUtil
 import org.jetbrains.kotlin.cli.common.messages.MessageRenderer
 import org.jetbrains.kotlin.cli.create
-import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
+import org.jetbrains.kotlin.cli.jvm.compiler.toVfsBasedProjectEnvironment
 import org.jetbrains.kotlin.cli.jvm.plugins.PluginCliParser
 import org.jetbrains.kotlin.cli.jvm.plugins.PluginsLoader
 import org.jetbrains.kotlin.cli.pipeline.CheckCompilationErrors.CheckDiagnosticCollector
@@ -114,7 +113,7 @@ class K2Native : CLICompiler<K2NativeCompilerArguments>() {
         try {
             withRootDisposable { rootDisposable ->
                 setupCommonArguments(configuration, arguments)
-                configuration.setupFromArguments(arguments, rootDisposable)
+                configuration.setupFromArguments(arguments, services, rootDisposable)
                 if (CheckDiagnosticCollector.checkHasErrorsAndReportToMessageCollector(configuration)) {
                     return ExitCode.COMPILATION_ERROR
                 }
@@ -216,10 +215,10 @@ class K2Native : CLICompiler<K2NativeCompilerArguments>() {
                 }
                 adjustConfigurationForSecondStage(configuration, intermediateKlib)
                 val environmentForSecondStage = prepareEnvironment(arguments, configuration, rootDisposable)
-                runKonanDriver(configuration, environmentForSecondStage, rootDisposable)
+                runKonanDriver(configuration, environmentForSecondStage, services, rootDisposable)
             } else {
                 if (arguments.isNativeSecondStage()) {
-                    runKonanDriver(configuration, environment, rootDisposable)
+                    runKonanDriver(configuration, environment, services, rootDisposable)
                 } else {
                     doExecutePhasedKlibCompilation(
                         arguments,
@@ -261,10 +260,7 @@ class K2Native : CLICompiler<K2NativeCompilerArguments>() {
         rootDisposable: Disposable,
     ): KotlinCoreEnvironment {
         @OptIn(CoreEnvironmentDeprecation::class)
-        val environment = KotlinCoreEnvironment.createForProduction(
-            rootDisposable,
-            configuration, EnvironmentConfigFiles.NATIVE_CONFIG_FILES
-        )
+        val environment = KotlinCoreEnvironment.create(rootDisposable, configuration)
 
         configuration.phaseConfig = createPhaseConfig(arguments)
 
@@ -277,11 +273,12 @@ class K2Native : CLICompiler<K2NativeCompilerArguments>() {
     private fun runKonanDriver(
         configuration: CompilerConfiguration,
         environment: KotlinCoreEnvironment,
+        services: Services,
         rootDisposable: Disposable,
     ) {
         val perfManager = configuration.perfManager
 
-        val konanDriver = KonanDriver(environment.project, environment, configuration, perfManager) { arguments, setupConfiguration ->
+        val konanDriver = KonanDriver(environment.toVfsBasedProjectEnvironment(), configuration, perfManager) { arguments, setupConfiguration ->
             val spawnedArguments = K2NativeCompilerArguments()
             parseCommandLineArguments(arguments, spawnedArguments)
             val spawnedConfiguration = CompilerConfiguration.create()
@@ -291,7 +288,7 @@ class K2Native : CLICompiler<K2NativeCompilerArguments>() {
             spawnedConfiguration.messageCollector = configuration.messageCollector
             spawnedConfiguration.perfManager = spawnedPerfManager
             spawnedConfiguration.setupCommonArguments(spawnedArguments, this@K2Native::createMetadataVersion)
-            spawnedConfiguration.setupFromArguments(spawnedArguments, rootDisposable)
+            spawnedConfiguration.setupFromArguments(spawnedArguments, services, rootDisposable)
             spawnedConfiguration.setupPartialLinkageConfig(configuration.partialLinkageConfig)
             configuration.get(CommonConfigurationKeys.USE_FIR)?.let {
                 spawnedConfiguration.put(CommonConfigurationKeys.USE_FIR, it)
@@ -320,7 +317,7 @@ class K2Native : CLICompiler<K2NativeCompilerArguments>() {
             spawnedConfiguration.setupConfiguration()
 
             try {
-                runKonanDriver(spawnedConfiguration, spawnedEnvironment, rootDisposable)
+                runKonanDriver(spawnedConfiguration, spawnedEnvironment, services, rootDisposable)
             } finally {
                 // The spawned compilation has its own diagnostics collector, which nothing else reports.
                 // Do it here, otherwise the diagnostics of e.g. the partial linkage engine would be lost (KT-78253).

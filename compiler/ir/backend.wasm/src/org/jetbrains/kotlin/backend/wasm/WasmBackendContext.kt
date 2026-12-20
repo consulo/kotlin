@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.backend.common.lower.InnerClassesSupport
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.JsModuleAndQualifierReference
 import org.jetbrains.kotlin.backend.wasm.utils.WasmInlineClassesUtils
 import org.jetbrains.kotlin.cli.common.diagnosticsCollector
+import org.jetbrains.kotlin.cli.parseTreeKind
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.config.phaseConfig
@@ -28,7 +29,7 @@ import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFileSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
-import org.jetbrains.kotlin.ir.symbols.impl.DescriptorlessExternalPackageFragmentSymbol
+import org.jetbrains.kotlin.ir.symbols.impl.IrExternalPackageFragmentSymbolImpl
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContext
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
 import org.jetbrains.kotlin.ir.util.SymbolTable
@@ -36,6 +37,7 @@ import org.jetbrains.kotlin.js.config.propertyLazyInitialization
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.platform.wasm.WasmTarget
 import org.jetbrains.kotlin.wasm.config.WasmConfigurationKeys
+import org.jetbrains.kotlin.wasm.config.wasmEnableTailCalls
 import org.jetbrains.kotlin.wasm.config.wasmTarget
 import org.jetbrains.kotlin.wasm.config.wasmUseStackSwitchingProposal
 
@@ -47,6 +49,9 @@ class WasmBackendContext(
 ) : JsCommonBackendContext {
     val phaseConfig = configuration.phaseConfig ?: PhaseConfig()
     val isDebugFriendlyCompilation = configuration.getBoolean(WasmConfigurationKeys.WASM_FORCE_DEBUG_FRIENDLY_COMPILATION)
+
+    // Tail calls drop the caller's frame, which breaks stepping and stack traces in debug-friendly (development) builds.
+    val emitTailCalls = configuration.wasmEnableTailCalls && !isDebugFriendlyCompilation
 
     override val typeSystem: IrTypeSystemContext = IrTypeSystemContextImpl(irBuiltIns)
     override var inVerbosePhase: Boolean = false
@@ -61,7 +66,7 @@ class WasmBackendContext(
     fun getExcludedPackageFragmentOrCreate(fqName: FqName, module: IrModuleFragment): IrPackageFragment =
         excludedDeclarations.getOrPut(fqName) {
             IrExternalPackageFragmentImpl(
-                DescriptorlessExternalPackageFragmentSymbol(),
+                IrExternalPackageFragmentSymbolImpl(),
                 fqName,
                 module,
             )
@@ -128,6 +133,7 @@ class WasmBackendContext(
     override val diagnosticReporter = KtDiagnosticReporterWithImplicitIrBasedContext(
         configuration.diagnosticsCollector,
         configuration.languageVersionSettings,
+        configuration.parseTreeKind,
     )
 
     override val partialLinkageSupport = createPartialLinkageSupportForLowerings(diagnosticReporter)
@@ -138,7 +144,7 @@ class WasmBackendContext(
 
     override val bodilessBuiltInsPackageFragment: IrPackageFragment by lazy {
         IrExternalPackageFragmentImpl(
-            DescriptorlessExternalPackageFragmentSymbol(),
+            IrExternalPackageFragmentSymbolImpl(),
             FqName("kotlin"),
             module = irBuiltIns.moduleFragment,
         )

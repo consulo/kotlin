@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.ir.SourceRangeInfo
 import org.jetbrains.kotlin.ir.declarations.*
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.impl.IrFileSymbolImpl
 import org.jetbrains.kotlin.ir.types.IrType
@@ -25,7 +26,6 @@ import org.jetbrains.kotlin.library.components.inlinableFunctionsIr
 import org.jetbrains.kotlin.library.metadata.KlibContainerSourceComponentsProvider
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.protobuf.ExtensionRegistryLite
-import org.jetbrains.kotlin.utils.addToStdlib.runIf
 import org.jetbrains.kotlin.utils.addToStdlib.shouldNotBeCalled
 import org.jetbrains.kotlin.backend.common.serialization.proto.IrFile as ProtoFile
 
@@ -88,6 +88,7 @@ class NonLinkingIrInlineFunctionDeserializer(
                     irInterner = irInterner,
                     irFactory = irBuiltIns.irFactory,
                     anyNType = irBuiltIns.anyNType,
+                    anyClass = irBuiltIns.anyClass,
                     unitType = irBuiltIns.unitType,
                     nothingType = irBuiltIns.nothingType,
                     symbolResolver = symbolResolver,
@@ -112,6 +113,7 @@ class NonLinkingIrInlineFunctionDeserializer(
         irFactory: IrFactory,
         anyNType: IrType,
         unitType: IrType,
+        anyClass: IrClassSymbol,
         nothingType: IrType,
         symbolResolver: ((IdSignature, BinarySymbolData.SymbolKind) -> IrSymbol?)? = null,
     ) {
@@ -133,6 +135,7 @@ class NonLinkingIrInlineFunctionDeserializer(
                     irFactory = irFactory,
                     anyNType = anyNType,
                     unitType = unitType,
+                    anyClass = anyClass,
                     nothingType = nothingType,
                     symbolResolver = symbolResolver,
                 )
@@ -141,7 +144,7 @@ class NonLinkingIrInlineFunctionDeserializer(
             for ((index, deserializer = value) in fileDeserializers.withIndex()) {
                 val fileStream = inlinableFunctionsIr.irFile(index).codedInputStream
                 val fileProto = ProtoFile.parseFrom(fileStream, ExtensionRegistryLite.getEmptyRegistry())
-                for (idSigIndex in fileProto.declarationIdList) {
+                for (idSigIndex in fileProto.getSignatureIdsOfTopLevelDeclarations()) {
                     val idSig = deserializer.symbolDeserializer.deserializeIdSignature(idSigIndex)
                     put(idSig, DeserializationInfo(idSigIndex, deserializer))
                 }
@@ -183,6 +186,7 @@ class NonLinkingIrInlineFunctionDeserializer(
         irFactory: IrFactory,
         anyNType: IrType,
         unitType: IrType,
+        anyClass: IrClassSymbol,
         nothingType: IrType,
         symbolResolver: ((IdSignature, BinarySymbolData.SymbolKind) -> IrSymbol?)?,
     ) {
@@ -206,7 +210,6 @@ class NonLinkingIrInlineFunctionDeserializer(
             detachedSymbolTable,
             fileReader,
             dummyFileSymbol,
-            enqueueLocalTopLevelDeclaration = {},
             irInterner,
             deserializePublicSymbolWithOwnerInUnknownFile = { signature, symbolKind ->
                 symbolResolver?.invoke(signature, symbolKind)
@@ -222,6 +225,7 @@ class NonLinkingIrInlineFunctionDeserializer(
         private val declarationDeserializer = IrDeclarationDeserializer(
             unitType = unitType,
             nothingType = nothingType,
+            anyClass = anyClass,
             symbolTable = detachedSymbolTable,
             irFactory = irFactory,
             libraryFile = fileReader,
@@ -248,7 +252,7 @@ class NonLinkingIrInlineFunctionDeserializer(
             val fileEntry = fileEntryDeserializer.fileEntry(fileReader, functionProto.irFunction.preparedInlineFunctionFileEntryId)
 
             val file = IrFileImpl(
-                symbol = IrFileSymbolImpl(with(originalFunctionPackage.symbol) { runIf(hasDescriptor) { descriptor } }),
+                symbol = IrFileSymbolImpl(),
                 packageFqName = originalFunctionPackage.packageFqName,
                 fileEntry = fileEntry,
                 module = originalFunctionModule

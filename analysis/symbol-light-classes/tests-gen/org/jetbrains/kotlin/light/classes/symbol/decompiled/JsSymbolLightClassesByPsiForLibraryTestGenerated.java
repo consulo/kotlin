@@ -71,6 +71,24 @@ public class JsSymbolLightClassesByPsiForLibraryTestGenerated extends AbstractJs
   }
 
   @Test
+  @TestMetadata("anyBounds.kt")
+  public void testAnyBounds() {
+    run("anyBounds.kt");
+  }
+
+  @Test
+  @TestMetadata("anyBoundsAmbiguousOverloads.kt")
+  public void testAnyBoundsAmbiguousOverloads() {
+    run("anyBoundsAmbiguousOverloads.kt");
+  }
+
+  @Test
+  @TestMetadata("anyBoundsWithJvmName.kt")
+  public void testAnyBoundsWithJvmName() {
+    run("anyBoundsWithJvmName.kt");
+  }
+
+  @Test
   @TestMetadata("atomicArrays.kt")
   public void testAtomicArrays() {
     run("atomicArrays.kt");
@@ -158,6 +176,12 @@ public class JsSymbolLightClassesByPsiForLibraryTestGenerated extends AbstractJs
   @TestMetadata("delegatingToInterfaces.kt")
   public void testDelegatingToInterfaces() {
     run("delegatingToInterfaces.kt");
+  }
+
+  @Test
+  @TestMetadata("deprecatedHiddenConstructorWithDefaultValues.kt")
+  public void testDeprecatedHiddenConstructorWithDefaultValues() {
+    run("deprecatedHiddenConstructorWithDefaultValues.kt");
   }
 
   @Test
@@ -284,6 +308,12 @@ public class JsSymbolLightClassesByPsiForLibraryTestGenerated extends AbstractJs
   @TestMetadata("interfaceWithOnlyPrivateImplementationsWithSettingDisable.kt")
   public void testInterfaceWithOnlyPrivateImplementationsWithSettingDisable() {
     run("interfaceWithOnlyPrivateImplementationsWithSettingDisable.kt");
+  }
+
+  @Test
+  @TestMetadata("javaLangDeprecated.kt")
+  public void testJavaLangDeprecated() {
+    run("javaLangDeprecated.kt");
   }
 
   @Test
@@ -440,6 +470,12 @@ public class JsSymbolLightClassesByPsiForLibraryTestGenerated extends AbstractJs
   @TestMetadata("simpleFunctions.kt")
   public void testSimpleFunctions() {
     run("simpleFunctions.kt");
+  }
+
+  @Test
+  @TestMetadata("sinceKotlinDeprecation.kt")
+  public void testSinceKotlinDeprecation() {
+    run("sinceKotlinDeprecation.kt");
   }
 
   @Test
@@ -2645,6 +2681,38 @@ public class JsSymbolLightClassesByPsiForLibraryTestGenerated extends AbstractJs
   }
 
   @Nested
+  @TestMetadata("analysis/symbol-light-classes/testData/lightClassByPsi/richErrors")
+  @TestDataPath("$PROJECT_ROOT")
+  public class RichErrors {
+    private void run(String fileName) {
+      runTest("analysis/symbol-light-classes/testData/lightClassByPsi/richErrors/" + fileName);
+    }
+
+    @Test
+    public void testAllFilesPresentInRichErrors() {
+      KtTestUtil.assertAllTestsPresentByMetadataWithExcluded(this.getClass(), new File("analysis/symbol-light-classes/testData/lightClassByPsi/richErrors"), Pattern.compile("^([^.]+)\\.kt$"), null, true);
+    }
+
+    @Test
+    @TestMetadata("unionTypes.kt")
+    public void testUnionTypes() {
+      run("unionTypes.kt");
+    }
+
+    @Test
+    @TestMetadata("unionTypesAmbiguousOverloads.kt")
+    public void testUnionTypesAmbiguousOverloads() {
+      run("unionTypesAmbiguousOverloads.kt");
+    }
+
+    @Test
+    @TestMetadata("unionTypesMultipleBounds.kt")
+    public void testUnionTypesMultipleBounds() {
+      run("unionTypesMultipleBounds.kt");
+    }
+  }
+
+  @Nested
   @TestMetadata("analysis/symbol-light-classes/testData/lightClassByPsi/scripts")
   @TestDataPath("$PROJECT_ROOT")
   public class Scripts {
@@ -2687,6 +2755,12 @@ public class JsSymbolLightClassesByPsiForLibraryTestGenerated extends AbstractJs
     @TestMetadata("nonAscending.kt")
     public void testNonAscending() {
       run("nonAscending.kt");
+    }
+
+    @Test
+    @TestMetadata("valueClassConstructor.kt")
+    public void testValueClassConstructor() {
+      run("valueClassConstructor.kt");
     }
 
     @Test

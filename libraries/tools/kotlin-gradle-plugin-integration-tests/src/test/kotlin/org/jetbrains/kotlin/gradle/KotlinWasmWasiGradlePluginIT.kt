@@ -14,8 +14,8 @@ import org.jetbrains.kotlin.gradle.plugin.PropertiesProvider
 import org.jetbrains.kotlin.gradle.targets.wasm.wasiadapter.toolchain.WasiAdapterToolchainMode
 import org.jetbrains.kotlin.gradle.targets.wasm.component.WasmComponentizeTask
 import org.jetbrains.kotlin.gradle.testbase.*
-import org.jetbrains.kotlin.gradle.uklibs.*
 import org.jetbrains.kotlin.test.TestMetadata
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -25,11 +25,16 @@ import java.nio.file.Path
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.appendText
 import kotlin.io.path.createDirectories
+import kotlin.io.path.deleteRecursively
 import kotlin.io.path.writeText
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.jetbrains.kotlin.gradle.targets.wasm.wasmtime.WasmtimePlugin.Companion.WASMTIME_VERSION
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInGradle
+import org.jetbrains.kotlin.testFederation.MustRunOnChangesInWasm
 
+@MustRunOnChangesInWasm
 @WasmWasiGradlePluginTests
 class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
     override val defaultBuildOptions: BuildOptions
@@ -69,6 +74,23 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
     }
 
     @TestMetadata("wasm-wasmtime-test")
+    @DisplayName("Componentize and test tasks are skipped when there are no test sources")
+    @GradleTest
+    fun componentizeSkippedWithoutSources(gradleVersion: GradleVersion) {
+        project("wasm-wasmtime-test", gradleVersion) {
+            projectPath.resolve("src/wasmWasiTest").deleteRecursively()
+
+            build(":wasmWasiTest") {
+                assertTasksNoSource(
+                    ":compileTestDevelopmentExecutableKotlinWasmWasi",
+                    ":compileTestDevelopmentExecutableKotlinWasmWasiComponentize",
+                )
+                assertTasksSkipped(":wasmWasiWasmtimeTest")
+            }
+        }
+    }
+
+    @TestMetadata("wasm-wasmtime-test")
     @DisplayName("Check wasi target with wasi adapter in preinstalled mode")
     @GradleTest
     fun wasiAdapterPreInstalledMode(gradleVersion: GradleVersion, @TempDir tempDir: Path) {
@@ -85,7 +107,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
                 """.trimMargin()
             )
 
-            build(":compileProductionExecutableKotlinWasmWasiComponentize") {
+            build("assemble") {
                 assertTasksExecuted(":compileProductionExecutableKotlinWasmWasiComponentize")
                 assertOutputDoesNotContain("Downloading WASI preview1 adapter")
                 val componentFile =
@@ -135,7 +157,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
                 }
             }
 
-            build(":compileProductionExecutableKotlinWasmWasiComponentize") {
+            build("assemble") {
                 assertTasksExecuted(":compileProductionExecutableKotlinWasmWasiComponentize")
                 val downloadUrl = fakeRepoDir.toURI().toString().trimEnd('/') + "/v${WASMTIME_VERSION}/wasi_snapshot_preview1.reactor.wasm"
                 assertOutputContains("Downloading WASI preview1 adapter REACTOR for Wasmtime ${WASMTIME_VERSION} from $downloadUrl")
@@ -182,7 +204,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
                 }
             }
 
-            build(":compileProductionExecutableKotlinWasmWasiComponentize") {
+            build("assemble") {
                 assertTasksExecuted(":compileProductionExecutableKotlinWasmWasiComponentize")
                 val downloadUrl = fakeRepoDir.toURI().toString().trimEnd('/') + "/v${WASMTIME_VERSION}/wasi_snapshot_preview1.command.wasm"
                 assertOutputContains("Downloading WASI preview1 adapter COMMAND for Wasmtime ${WASMTIME_VERSION} from $downloadUrl")
@@ -218,12 +240,17 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
         build(":wasmWasiTest") {
             assertTasksExecuted(":kotlinWasm${engineSetup}Setup")
             assertTasksExecuted(":compileKotlinWasmWasi")
+            assertTasksExecuted(":compileTestDevelopmentExecutableKotlinWasmWasiComponentize")
             assertTasksExecuted(":wasmWasi${engine}Test")
         }
 
         build(":wasmWasiTest") {
             assertTasksUpToDate(":kotlinWasm${engineSetup}Setup")
-            assertTasksUpToDate(":compileKotlinWasmWasi", ":wasmWasi${engine}Test")
+            assertTasksUpToDate(
+                ":compileKotlinWasmWasi",
+                ":compileTestDevelopmentExecutableKotlinWasmWasiComponentize",
+                ":wasmWasi${engine}Test",
+            )
         }
 
         projectPath.resolve("src/wasmWasiTest/kotlin/Test.kt").modify {
@@ -761,6 +788,28 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
                         """.trimIndent()
                         )
                     }
+
+                    @OptIn(ExperimentalWasmDsl::class)
+                    sourceSets.wasmWasiTest.get().apply {
+                        dependencies {
+                            implementation(kotlin("test"))
+                        }
+
+                        compileSource(
+                            """
+                            package my.pack.name
+
+                            import com.example.wasmlib.isClockMonotonic
+                            import kotlin.test.Test
+                            import kotlin.test.assertTrue
+
+                            class ClockTest {
+                                @Test
+                                fun clockIsMonotonic() = assertTrue(isClockMonotonic())
+                            }
+                        """.trimIndent()
+                        )
+                    }
                 }
             }
 
@@ -787,6 +836,17 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
                     component = projectPath.resolve(componentFile)
                 )
             }
+
+            build(":wasmWasiWasmtimeTest") {
+                assertTasksExecuted(
+                    ":compileTestDevelopmentExecutableKotlinWasmWasiComponentize",
+                    ":wasmWasiWasmtimeTest",
+                )
+            }
+            assertEquals(
+                listOf("my.pack.name.ClockTest#clockIsMonotonic"),
+                readTestCases(":wasmWasiWasmtimeTest").map { it.id },
+            )
         }
     }
 
@@ -862,6 +922,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
     @TestMetadata("new-mpp-wasm-wasi-test")
     @DisplayName("Check wasi target run")
     @GradleTest
+    @MustRunOnChangesInGradle
     fun wasiRun(gradleVersion: GradleVersion) {
         project("new-mpp-wasm-wasi-test", gradleVersion) {
             build(":wasmWasiNodeDevelopmentRun") {
@@ -870,6 +931,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
         }
     }
 
+    // TODO KT-90605 Remove wasm output size asserts from KotlinWasmGradlePluginIT
     @TestMetadata("new-mpp-wasm-wasi-test")
     @DisplayName("Check wasi target with binaryen")
     @GradleTest
@@ -882,6 +944,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
             build("assemble") {
                 assertTasksExecuted(":compileProductionExecutableKotlinWasmWasi")
                 assertTasksExecuted(":compileProductionExecutableKotlinWasmWasiOptimize")
+                assertTasksExecuted(":compileProductionExecutableKotlinWasmWasiComponentize")
 
                 val original =
                     projectPath.resolve("build/compileSync/wasmWasi/main/productionExecutable/kotlin/new-mpp-wasm-wasi-test.wasm")
@@ -894,6 +957,7 @@ class KotlinWasmWasiGradlePluginIT : KGPBaseTest() {
         }
     }
 
+    @Disabled("KT-92043: For now, the KGP library use-case test is disabled while we're redesigning how the exact componentized output for a library should look like, then we'll reenable a test for this based on that new behavior")
     @TestMetadata("wasm-wasi-library")
     @DisplayName("Wasi library")
     @GradleTest

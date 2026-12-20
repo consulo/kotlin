@@ -127,8 +127,8 @@ class FirElementSerializer private constructor(
         onUnsupportedDeclaration: (FirDeclaration) -> Unit,
     ) {
         if (declaration is FirMemberDeclaration) {
-            if (!declaration.isNotExpectOrShouldBeSerialized(actualizedExpectDeclarations)) return
-            if (!declaration.isNotPrivateOrShouldBeSerialized(produceHeaderKlib)) return
+            if (declaration.isExpectAndShouldNotBeSerialized(actualizedExpectDeclarations)) return
+            if (declaration.isPrivateAndShouldNotBeSerialized(produceHeaderKlib)) return
             when (declaration) {
                 is FirProperty -> propertyProto(declaration)?.let { this.addProperty(it) }
                 is FirNamedFunction -> functionProto(declaration)?.let { this.addFunction(it) }
@@ -207,7 +207,7 @@ class FirElementSerializer private constructor(
          */
         if (regularClass != null && regularClass.classKind != ClassKind.ENUM_ENTRY) {
             for (constructor in regularClass.constructors()) {
-                if (!constructor.isNotPrivateOrShouldBeSerialized(produceHeaderKlib)) continue
+                if (constructor.isPrivateAndShouldNotBeSerialized(produceHeaderKlib)) continue
                 builder.addConstructor(constructorProto(constructor))
             }
 
@@ -233,7 +233,7 @@ class FirElementSerializer private constructor(
 
         for (declaration in callableMembers) {
             if (declaration.isGeneratedStaticEnumMember(klass)) continue // ??? Miss values() & valueOf()
-            if (!declaration.isNotPrivateOrShouldBeSerialized(produceHeaderKlib)) continue
+            if (declaration.isPrivateAndShouldNotBeSerialized(produceHeaderKlib)) continue
             // We have such declarations when compiling stdlib, but we don't need them as serialized bultins metadata
             if (declaration.origin is FirDeclarationOrigin.Enhancement
                 || declaration.origin == FirDeclarationOrigin.Synthetic.FakeHiddenInPreparationForNewJdk) {
@@ -288,17 +288,6 @@ class FirElementSerializer private constructor(
                 }
             }
             is FullValueClassRepresentation, null -> {}
-        }
-
-        if (klass is FirRegularClass) {
-            for (contextParameter in klass.contextParameters) {
-                val typeRef = contextParameter.returnTypeRef
-                if (useTypeTable()) {
-                    builder.addContextReceiverTypeId(typeId(typeRef))
-                } else {
-                    builder.addContextReceiverType(typeProto(contextParameter.returnTypeRef))
-                }
-            }
         }
 
         if (versionRequirementTable == null) error("Version requirements must be serialized for classes: ${klass.render()}")
@@ -518,6 +507,7 @@ class FirElementSerializer private constructor(
                     propertyTypeRef = returnTypeRef,
                     visibility = visibility,
                     propertySymbol = symbol,
+                    symbol = FirPropertyAccessorSymbol(),
                     modality = modality,
                 )
             } else null
@@ -545,6 +535,7 @@ class FirElementSerializer private constructor(
                     propertyTypeRef = returnTypeRef,
                     visibility = visibility,
                     propertySymbol = symbol,
+                    propertyAccessorSymbol = FirPropertyAccessorSymbol(),
                     modality = modality,
                 )
             } else null
@@ -1006,7 +997,8 @@ class FirElementSerializer private constructor(
         // So, the abbreviated type may have been set already by an inner call.
         // Note that in case of an `expect typealias`, the second expansion will
         // erase `AbbreviatedTypeAttribute` of `type`.
-        if (abbreviation != mainType && !mainTypeProto.hasAbbreviatedType() && !abbreviation.containsCapturedTypes) {
+        // In case of a union type, we do have a separate attribute, so we proceed.
+        if (abbreviation != mainType && (mainType is ConeUnionType || !mainTypeProto.hasAbbreviatedType()) && !abbreviation.containsCapturedTypes) {
             val abbreviationProto = typeOrTypealiasProto(
                 abbreviation, toSuper, correspondingTypeRef, isDefinitelyNotNullType,
                 abbreviationOnly = false,
@@ -1014,9 +1006,17 @@ class FirElementSerializer private constructor(
             )
 
             if (useTypeTable()) {
-                mainTypeProto.abbreviatedTypeId = typeTable[abbreviationProto]
+                if (type is ConeUnionType) {
+                    mainTypeProto.unionAbbreviatedTypeId = typeTable[abbreviationProto]
+                } else {
+                    mainTypeProto.abbreviatedTypeId = typeTable[abbreviationProto]
+                }
             } else {
-                mainTypeProto.setAbbreviatedType(abbreviationProto)
+                if (type is ConeUnionType) {
+                    mainTypeProto.setUnionAbbreviatedType(abbreviationProto)
+                } else {
+                    mainTypeProto.setAbbreviatedType(abbreviationProto)
+                }
             }
         }
 
@@ -1101,9 +1101,16 @@ class FirElementSerializer private constructor(
                 return typeProto(approximatedType)
             }
             is ConeUnionType -> {
-                return typeProto(type.primaryType).apply {
+                // Union types share the same slot as the first component.
+                // Rich errors are serialized in the respective repeated field.
+                // Both, union types and their first component type can be annotated and can have abbreviations.
+                // The first component uses abbreviated_type/abbreviated_type_id and annotation while
+                // the union type uses union_abbreviated_type/union_abbreviated_type_id and union_type_annotation.
+                // Example: @A {X =} (@B {Y =} String) | E1 is serialized with
+                // union_type_annotation=A, union_abbreviated_type=X, annotation=B, abbreviated_type=Y
+                return typeProto(type.components.first()).apply {
                     val useTypeTable = useTypeTable()
-                    type.richErrorTypes.forEach {
+                    type.components.drop(1).forEach {
                         val richErrorProto = typeProto(it)
                         if (useTypeTable) {
                             addRichErrorId(typeTable[richErrorProto])
@@ -1142,7 +1149,7 @@ class FirElementSerializer private constructor(
         // - `ConeAttributes.WithExtensionFunctionType` in ConeAttributes.kt and
         // - `ConeAttributes.custom` in CustomAnnotationTypeAttribute.kt
         // To put custom attrs before builtin ones, as K1 does, the following partial sorting is used.
-        val sortedAttributes = attributes.sortedBy { it !is CustomAnnotationTypeAttribute }
+        val sortedAttributes = attributes.sortedWith(typeAttributeSerializationComparator)
         for (attribute in sortedAttributes) {
             when {
                 attribute is CustomAnnotationTypeAttribute -> typeAnnotations.addAll(attribute.annotations.nonSourceAnnotations(session))
@@ -1559,3 +1566,6 @@ class FirElementSerializer private constructor(
 
 internal fun scriptClassId(script: FirScript): ClassId =
     ClassId(script.symbol.fqName.parentOrNull() ?: FqName.ROOT, ScriptNames.getScriptTargetClassName(script.name))
+
+private val typeAttributeSerializationComparator: Comparator<ConeAttribute<*>> =
+    compareBy<ConeAttribute<*>> { it !is CustomAnnotationTypeAttribute }.thenBy { it.key.qualifiedName }
