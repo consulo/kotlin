@@ -33,6 +33,11 @@ public final class IconManager {
         return getIcon(expUIPath != null ? expUIPath : path, classLoader);
     }
 
+    /** As {@link #loadRasterizedIcon(String, String, ClassLoader, int, int)}, with the new UI icon's own cache key and flags. */
+    public Image loadRasterizedIcon(String path, String expUIPath, ClassLoader classLoader, int cacheKey, int flags, int expUICacheKey, int expUIFlags) {
+        return getIcon(expUIPath != null ? expUIPath : path, classLoader);
+    }
+
     public Image getIcon(String path, ClassLoader classLoader) {
         String resource = path.startsWith("/") ? path.substring(1) : path;
         URL url = classLoader.getResource(resource);

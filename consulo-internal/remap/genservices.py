@@ -15,6 +15,7 @@ DESCRIPTORS = [
     'analysis/low-level-api-fir/resources/META-INF/analysis-api/low-level-api-fir.xml',
     'analysis/analysis-api-fir/resources/META-INF/analysis-api/analysis-api-fir.xml',
     'analysis/symbol-light-classes/resources/META-INF/analysis-api/symbol-light-classes.xml',
+    'compiler/psi/psi-impl/resources/META-INF/analysis-api/analysis-api-syntax-implementation.xml',
 ]
 SKIP = {
     # analysis statistics are always off in Consulo
@@ -39,7 +40,7 @@ PLATFORM_APIS = [
     f'{P}.declarations.KotlinDirectInheritorsProvider',
     f'{P}.packages.KotlinPackageProviderFactory',
     f'{P}.packages.KotlinPackageProviderMerger',
-    f'{P}.packages.KotlinPackagePartProviderFactory',
+    f'{P}.packages.KotlinModuleMappingFileProvider',
     f'{P}.modification.KotlinModificationTrackerFactory',
     f'{P}.lifetime.KotlinLifetimeTokenFactory',
     f'{P}.java.KotlinJavaModuleAnnotationsProvider',

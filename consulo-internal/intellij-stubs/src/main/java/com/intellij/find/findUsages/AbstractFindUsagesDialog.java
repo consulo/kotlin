@@ -12,6 +12,7 @@ public abstract class AbstractFindUsagesDialog {
     protected void addUsagesOptions(javax.swing.JPanel optionsPanel) { }
     protected void update() { }
     protected void setOKActionEnabled(boolean enabled) { }
+    protected boolean isOKActionEnabled() { return true; }
     protected boolean shouldDoOkAction() { return true; }
     protected void doOKAction() { }
     public javax.swing.JComponent getPreferredFocusedControl() { return null; }

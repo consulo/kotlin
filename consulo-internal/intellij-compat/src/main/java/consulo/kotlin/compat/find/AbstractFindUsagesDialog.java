@@ -38,7 +38,14 @@ public abstract class AbstractFindUsagesDialog {
     protected void update() {
     }
 
+    private boolean myOKActionEnabled = true;
+
     protected void setOKActionEnabled(boolean enabled) {
+        myOKActionEnabled = enabled;
+    }
+
+    protected boolean isOKActionEnabled() {
+        return myOKActionEnabled;
     }
 
     protected boolean shouldDoOkAction() {

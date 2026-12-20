@@ -7,6 +7,8 @@ import consulo.localize.LocalizeValue;
  * Copied unchanged by the remapper (verbatim), so this getText() keeps its name.
  */
 public abstract class SuppressIntentionAction extends consulo.language.editor.intention.SuppressIntentionAction implements IntentionAction {
+    public static final SuppressIntentionAction[] EMPTY_ARRAY = new SuppressIntentionAction[0];
+
     @Override
     public LocalizeValue getText() {
         return LocalizeValue.of(getIntentionText());

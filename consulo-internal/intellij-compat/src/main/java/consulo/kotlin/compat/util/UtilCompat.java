@@ -173,4 +173,28 @@ public final class UtilCompat {
     public static boolean isIncompleteModel(Object element) {
         return false;
     }
+
+    /** IntelliJ {@code ReflectionUtil.setField}: sets the field of that name and type declared in the class or a superclass. */
+    public static boolean setField(Class<?> objectClass, Object object, Class<?> fieldType, String fieldName, Object value) {
+        for (Class<?> c = objectClass; c != null; c = c.getSuperclass()) {
+            for (java.lang.reflect.Field field : c.getDeclaredFields()) {
+                if (field.getName().equals(fieldName) && (fieldType == null || fieldType.isAssignableFrom(field.getType()))) {
+                    try {
+                        field.setAccessible(true);
+                        field.set(object, value);
+                        return true;
+                    }
+                    catch (ReflectiveOperationException | RuntimeException e) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** IntelliJ {@code CollectionFactory.createFilePathSet}: a set of paths compared as the file system does. */
+    public static java.util.Set<String> createFilePathSet() {
+        return consulo.util.collection.Sets.newHashSet(consulo.util.io.FileUtil.PATH_HASHING_STRATEGY);
+    }
 }

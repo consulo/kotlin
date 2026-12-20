@@ -480,9 +480,9 @@
         <rule from="com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent" to="consulo.virtualFileSystem.event.VFileMoveEvent"/>
         <rule from="com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent" to="consulo.virtualFileSystem.event.VFilePropertyChangeEvent"/>
 
-        <!-- Processor + CommonProcessors moved to consulo.application.util.function -->
+        <!-- IntelliJ lambdas that Consulo dropped for java.util.function: consulo.kotlin.compat.function -->
         <rule from="com.intellij.util.Processor" to="consulo.kotlin.compat.function.Processor"/>
-        <rule from="com.intellij.util.CommonProcessors" to="consulo.application.util.function.CommonProcessors"/>
+        <rule from="com.intellij.util.CommonProcessors" to="consulo.kotlin.compat.function.CommonProcessors"/>
 
         <!-- PsiModificationTracker is at top-level consulo.language.psi (not .util).
              Listener is flattened to a separate top-level interface in Consulo. -->
@@ -856,6 +856,12 @@
         <rule from="com.intellij.ui.layout.ComponentPredicate" to="consulo.kotlin.compat.ext.dsl.ComponentPredicate"/>
         <rule from="com.intellij.ui.layout.ComponentPredicateKt" to="consulo.kotlin.compat.ext.dsl.ComponentPredicateKt"/>
         <!-- upstream merge 2026-12 -->
+        <rule from="com.intellij.util.PathUtil" to="consulo.util.io.PathUtil"/>
+        <rule from="com.intellij.psi.search.TodoPattern" to="consulo.language.psi.search.TodoPattern"/>
+        <rule from="com.intellij.icons.AllIcons$Modifiers" to="consulo.application.AllIcons$Modifiers"/>
+        <rule from="com.intellij.psi.search.BoundedSearchScope" to="consulo.kotlin.compat.psi.BoundedSearchScope"/>
+        <rule from="com.intellij.usageView.UsageViewContentManager" to="consulo.usage.UsageViewContentManager"/>
+        <rule from="com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReference" to="consulo.language.psi.path.FileReference"/>
         <rule from="com.intellij.openapi.util.UnfairTextRange" to="consulo.document.util.UnfairTextRange"/>
         <rule from="com.intellij.openapi.vfs.CharsetToolkit" to="consulo.util.io.CharsetToolkit"/>
         <!-- inspections and quick fixes; IntelliJ's ModCommand as Consulo quick fixes (consulo.kotlin.compat.modcommand) -->
@@ -1135,6 +1141,11 @@
                 target="consulo.kotlin.compat.find.FindCompat"/>
         <method owner="consulo.find.FindManager" name="getFindUsagesManager" desc="()Lconsulo/find/FindManager;" anyOwner="true"
                 target="consulo.kotlin.compat.find.FindCompat"/>
+        <method owner="consulo.usage.UsageViewContentManager" name="getInstance" desc="(Lconsulo/project/Project;)Lconsulo/usage/UsageViewContentManager;"
+                target="consulo.kotlin.compat.find.FindCompat" targetName="getUsageViewContentManager"/>
+        <method owner="consulo.usage.UsageViewContentManager" name="notifyByBalloon"
+                desc="(Lconsulo/project/ui/notification/NotificationType;Ljava/lang/String;Lconsulo/ui/image/Image;Ljavax/swing/event/HyperlinkListener;)V"
+                anyOwner="true" target="consulo.kotlin.compat.find.FindCompat"/>
         <method owner="consulo.project.ui.wm.ToolWindowManager" name="notifyByBalloon"
                 desc="(Ljava/lang/String;Lconsulo/project/ui/notification/NotificationType;Ljava/lang/String;Lconsulo/ui/image/Image;Ljavax/swing/event/HyperlinkListener;)V"
                 anyOwner="true" target="consulo.kotlin.compat.find.FindCompat"/>
@@ -1370,6 +1381,19 @@
                target="consulo.kotlin.compat.extensions.ExtensionsCompat" targetName="overridingMethodsSearchEp"/>
         <field owner="com.intellij.java.indexing.search.searches.DirectClassInheritorsSearch" name="EP_NAME" desc="Lconsulo/kotlin/compat/extensions/ExtensionPointName;"
                target="consulo.kotlin.compat.extensions.ExtensionsCompat" targetName="directClassInheritorsSearchEp"/>
+        <method owner="consulo.application.PathManager" name="getResourceRoot" desc="(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/String;"
+                target="consulo.util.io.ClassPathUtil"/>
+        <method owner="consulo.util.collection.CollectionFactory" name="createFilePathSet" desc="()Ljava/util/Set;"
+                target="consulo.kotlin.compat.util.UtilCompat"/>
+        <field owner="consulo.application.AllIcons$Actions" name="RealIntentionBulb" desc="Lconsulo/ui/image/Image;"
+               target="consulo.kotlin.compat.ui.AllIconsCompat" targetName="actionsRealIntentionBulb"/>
+        <method owner="consulo.util.lang.reflect.ReflectionUtil" name="setField" desc="(Ljava/lang/Class;Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Object;)Z"
+                target="consulo.kotlin.compat.util.UtilCompat"/>
+        <!-- Consulo's ignoreDumbMode takes a ThrowableSupplier; IntelliJ's ThrowableComputable is the compat subtype -->
+        <retype owner="consulo.language.psi.stub.DumbModeAccessType" name="ignoreDumbMode" desc="(Lconsulo/kotlin/compat/function/ThrowableComputable;)Ljava/lang/Object;"
+                newDesc="(Lconsulo/util/lang/function/ThrowableSupplier;)Ljava/lang/Object;"/>
+        <field owner="consulo.application.AllIcons$Modifiers" name="Braces" desc="Lconsulo/ui/image/Image;"
+               target="consulo.kotlin.compat.ui.AllIconsCompat" targetName="modifiersBraces"/>
         <field owner="consulo.language.editor.highlight.ReadWriteAccessDetector" name="EP_NAME" desc="Lconsulo/kotlin/compat/extensions/ExtensionPointName;"
                target="consulo.kotlin.compat.extensions.ExtensionsCompat" targetName="readWriteAccessDetectorEp"/>
         <method owner="consulo.kotlin.compat.completion.LookupElementDecorator" name="withInsertHandler"
@@ -1469,11 +1493,6 @@
                 <enum name="value" type="consulo.annotation.component.ComponentScope" value="APPLICATION"/>
             </addAnnotation>
         </class>
-        <class name="org.jetbrains.kotlin.psi.impl.KotlinElementFactory">
-            <addAnnotation type="consulo.annotation.component.ServiceAPI">
-                <enum name="value" type="consulo.annotation.component.ComponentScope" value="APPLICATION"/>
-            </addAnnotation>
-        </class>
         <class name="org.jetbrains.kotlin.resolve.jvm.KotlinJavaPsiFacade">
             <addAnnotation type="consulo.annotation.component.ServiceAPI">
                 <enum name="value" type="consulo.annotation.component.ComponentScope" value="PROJECT"/>
@@ -1559,9 +1578,19 @@
                 <enum name="value" type="consulo.annotation.component.ComponentScope" value="APPLICATION"/>
             </addAnnotation>
         </class>
+        <class name="org.jetbrains.kotlin.analysis.api.internals.KaInternalsObsoleteRendererImplementationProvider">
+            <addAnnotation type="consulo.annotation.component.ServiceAPI">
+                <enum name="value" type="consulo.annotation.component.ComponentScope" value="APPLICATION"/>
+            </addAnnotation>
+        </class>
         <class name="org.jetbrains.kotlin.asJava.KotlinAsJavaSupport">
             <addAnnotation type="consulo.annotation.component.ServiceAPI">
                 <enum name="value" type="consulo.annotation.component.ComponentScope" value="PROJECT"/>
+            </addAnnotation>
+        </class>
+        <class name="org.jetbrains.kotlin.psi.impl.KotlinElementFactory">
+            <addAnnotation type="consulo.annotation.component.ServiceAPI">
+                <enum name="value" type="consulo.annotation.component.ComponentScope" value="APPLICATION"/>
             </addAnnotation>
         </class>
         <class name="org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinLifetimeTokenFactory">
@@ -1619,7 +1648,7 @@
                 <enum name="value" type="consulo.annotation.component.ComponentScope" value="PROJECT"/>
             </addAnnotation>
         </class>
-        <class name="org.jetbrains.kotlin.analysis.api.platform.packages.KotlinPackagePartProviderFactory">
+        <class name="org.jetbrains.kotlin.analysis.api.platform.packages.KotlinModuleMappingFileProvider">
             <addAnnotation type="consulo.annotation.component.ServiceAPI">
                 <enum name="value" type="consulo.annotation.component.ComponentScope" value="PROJECT"/>
             </addAnnotation>
@@ -1872,7 +1901,6 @@
             <binding impl="org.jetbrains.kotlin.analysis.low.level.api.fir.file.structure.LLFirDeclarationModificationService" api="org.jetbrains.kotlin.analysis.low.level.api.fir.file.structure.LLFirDeclarationModificationService" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.low.level.api.fir.file.structure.LLFirInBlockModificationTracker" api="org.jetbrains.kotlin.analysis.low.level.api.fir.file.structure.LLFirInBlockModificationTracker" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.low.level.api.fir.lazy.resolve.LLFirResolutionActivityTracker" api="org.jetbrains.kotlin.analysis.api.platform.resolution.KaResolutionActivityTracker" scope="APPLICATION" type="service"/>
-            <binding impl="org.jetbrains.kotlin.psi.impl.KotlinElementFactoryImpl" api="org.jetbrains.kotlin.psi.impl.KotlinElementFactory" scope="APPLICATION" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.api.fir.java.KaFirKotlinJavaPsiFacade" api="org.jetbrains.kotlin.resolve.jvm.KotlinJavaPsiFacade" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.api.fir.java.KaFirJavaModuleResolver" api="org.jetbrains.kotlin.resolve.jvm.modules.JavaModuleResolver" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.api.fir.java.source.JavaElementSourceWithSmartPointerFactory" api="org.jetbrains.kotlin.load.java.structure.impl.source.JavaElementSourceFactory" scope="PROJECT" type="service"/>
@@ -1890,7 +1918,9 @@
             <binding impl="org.jetbrains.kotlin.analysis.api.fir.imports.KaFirDefaultImportsProvider" api="org.jetbrains.kotlin.analysis.api.imports.KaDefaultImportsProvider" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.api.fir.utils.KaFirStopWorldCacheCleaner" api="org.jetbrains.kotlin.analysis.api.fir.utils.KaFirCacheCleaner" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.api.fir.rendering.KaInternalsRendererProviderImpl" api="org.jetbrains.kotlin.analysis.api.internals.KaInternalsRendererProvider" scope="APPLICATION" type="service"/>
+            <binding impl="org.jetbrains.kotlin.analysis.api.fir.renderer.KaInternalsObsoleteRendererImplementationProviderImpl" api="org.jetbrains.kotlin.analysis.api.internals.KaInternalsObsoleteRendererImplementationProvider" scope="APPLICATION" type="service"/>
             <binding impl="org.jetbrains.kotlin.light.classes.symbol.SymbolKotlinAsJavaSupport" api="org.jetbrains.kotlin.asJava.KotlinAsJavaSupport" scope="PROJECT" type="service"/>
+            <binding impl="org.jetbrains.kotlin.psi.impl.KotlinElementFactoryImpl" api="org.jetbrains.kotlin.psi.impl.KotlinElementFactory" scope="APPLICATION" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinReadActionConfinementLifetimeTokenFactory" api="org.jetbrains.kotlin.analysis.api.platform.lifetime.KotlinLifetimeTokenFactory" scope="PROJECT" type="service"/>
             <binding impl="org.jetbrains.kotlin.analysis.decompiler.stub.file.ClsKotlinBinaryClassCache" api="org.jetbrains.kotlin.analysis.decompiler.stub.file.ClsKotlinBinaryClassCache" scope="APPLICATION" type="service"/>
             <binding impl="org.jetbrains.kotlin.psi.stubs.KotlinStubRegistryExtension" api="consulo.kotlin.compat.psi.stub.StubRegistryExtension" scope="APPLICATION"/>

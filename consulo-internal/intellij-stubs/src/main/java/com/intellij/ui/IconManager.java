@@ -3,6 +3,7 @@ package com.intellij.ui;
 // consulo.kotlin.compat.ui.IconManager
 @SuppressWarnings("all")
 public final class IconManager {
+    public javax.swing.Icon loadRasterizedIcon(String path, String expUIPath, ClassLoader classLoader, int cacheKey, int flags, int expUICacheKey, int expUIFlags) { return null; }
     private IconManager() {}
     public static IconManager getInstance() { return null; }
     public javax.swing.Icon getPlatformIcon(PlatformIcons icon) { return null; }

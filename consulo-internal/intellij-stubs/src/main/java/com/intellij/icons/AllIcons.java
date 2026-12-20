@@ -525,4 +525,8 @@ public class AllIcons {
         public static final javax.swing.Icon PreserveCaseSelected = null;
         public Actions() { }
     }
+    // consulo.kotlin.compat.ui.AllIconsCompat (remap.xml field redirect)
+    public static class Modifiers {
+        public static final javax.swing.Icon Braces = null;
+    }
 }
