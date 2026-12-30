@@ -989,12 +989,6 @@
         <rule from="com.intellij.formatting.Wrap" to="consulo.language.codeStyle.Wrap"/>
         <rule from="com.intellij.formatting.WrapType" to="consulo.language.codeStyle.WrapType"/>
         <rule from="com.intellij.psi.codeStyle.CodeStyleSettingsCustomizableOptions" to="consulo.kotlin.compat.codeStyle.CodeStyleSettingsCustomizableOptions"/>
-        <rule from="com.intellij.application.options.CodeStyleAbstractConfigurable" to="consulo.kotlin.compat.codeStyle.CodeStyleAbstractConfigurable"/>
-        <rule from="com.intellij.application.options.CodeStyleAbstractPanel" to="consulo.language.codeStyle.ui.setting.CodeStyleAbstractPanel"/>
-        <rule from="com.intellij.application.options.codeStyle.OptionTreeWithPreviewPanel" to="consulo.language.codeStyle.ui.setting.OptionTreeWithPreviewPanel"/>
-        <rule from="com.intellij.application.options.IndentOptionsEditor" to="consulo.language.codeStyle.setting.IndentOptionsEditor"/>
-        <rule from="com.intellij.application.options.SmartIndentOptionsEditor" to="consulo.language.codeStyle.ui.setting.SmartIndentOptionsEditor"/>
-        <rule from="com.intellij.application.options.TabbedLanguageCodeStylePanel" to="consulo.language.codeStyle.ui.setting.TabbedLanguageCodeStylePanel"/>
         <rule from="com.intellij.formatting.alignment.AlignmentStrategy" to="consulo.language.codeStyle.AlignmentStrategy"/>
         <rule from="com.intellij.formatting.DependantSpacingImpl" to="consulo.language.codeStyle.internal.DependantSpacingImpl"/>
         <rule from="com.intellij.ide.todo.TodoConfiguration" to="consulo.language.editor.todo.TodoConfiguration"/>
@@ -1043,9 +1037,7 @@
              Consulo's LocalizeValue: the string methods get other names, and the plugin's remap.xml bridges them -->
         <!-- a private isStatic() would hide consulo-java's PsiMember.isStatic() default from Java callers -->
         <rule owner="org.jetbrains.kotlin.light.classes.symbol.methods.SymbolLightAccessorMethod" name="isStatic" desc="()Z" newName="isStaticProperty"/>
-        <rule owner="consulo.language.codeStyle.setting.LanguageCodeStyleSettingsProvider" name="createConfigurable" newName="createSettingsPage"/>
         <rule owner="consulo.language.codeStyle.setting.LanguageCodeStyleSettingsProvider" name="getConfigurableDisplayName" desc="()Ljava/lang/String;" newName="getConfigurableDisplayNameText"/>
-        <rule owner="consulo.language.codeStyle.ui.setting.CodeStyleAbstractPanel" name="getTabTitle" desc="()Ljava/lang/String;" newName="getTabTitleText"/>
         <!-- IntelliJ's Consumer is java.util.function.Consumer -->
         <rule owner="java.util.function.Consumer" name="consume" newName="accept"/>
         <rule owner="consulo.kotlin.compat.psi.ElementDescriptionProvider" name="getElementDescription" desc="(Lconsulo/language/psi/PsiElement;Lconsulo/language/psi/ElementDescriptionLocation;)Ljava/lang/String;" newName="getElementDescriptionText"/>
