@@ -114,7 +114,8 @@
         <rule from="com.intellij.openapi.util.Segment" to="consulo.document.util.Segment"/>
         <rule from="com.intellij.openapi.util.SimpleModificationTracker" to="consulo.component.util.SimpleModificationTracker"/>
         <rule from="com.intellij.openapi.util.ThreeState" to="consulo.util.lang.ThreeState"/>
-        <rule from="com.intellij.openapi.util.ThrowableRunnable" to="consulo.util.lang.function.ThrowableRunnable"/>
+        <rule from="com.intellij.openapi.util.ThrowableRunnable" to="consulo.kotlin.compat.function.ThrowableRunnable"/>
+        <rule from="com.intellij.openapi.util.text.function.ThrowableSupplier" to="consulo.kotlin.compat.function.ThrowableSupplier"/>
         <rule from="com.intellij.openapi.vfs.VirtualFileListener" to="consulo.virtualFileSystem.event.VirtualFileListener"/>
         <rule from="com.intellij.pom.java.codeInsight.TypeNullability" to="com.intellij.java.language.codeInsight.TypeNullability"/>
         <rule from="com.intellij.psi.ImplicitVariable" to="com.intellij.java.language.psi.ImplicitVariable"/>
@@ -1381,9 +1382,16 @@
                target="consulo.kotlin.compat.ui.AllIconsCompat" targetName="actionsRealIntentionBulb"/>
         <method owner="consulo.util.lang.reflect.ReflectionUtil" name="setField" desc="(Ljava/lang/Class;Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Object;)Z"
                 target="consulo.kotlin.compat.util.UtilCompat"/>
-        <!-- Consulo's ignoreDumbMode takes a ThrowableSupplier; IntelliJ's ThrowableComputable is the compat subtype -->
+        <!-- Consulo's ignoreDumbMode takes a ThrowingSupplier; IntelliJ's ThrowableComputable is the compat subtype -->
         <retype owner="consulo.language.psi.stub.DumbModeAccessType" name="ignoreDumbMode" desc="(Lconsulo/kotlin/compat/function/ThrowableComputable;)Ljava/lang/Object;"
-                newDesc="(Lconsulo/util/lang/function/ThrowableSupplier;)Ljava/lang/Object;"/>
+                newDesc="(Lconsulo/util/lang/function/ThrowingSupplier;)Ljava/lang/Object;"/>
+        <!-- the same for the other methods which take one -->
+        <retype owner="consulo.application.progress.ProgressManager" name="runProcessWithProgressSynchronously"
+                desc="(Lconsulo/kotlin/compat/function/ThrowableSupplier;Ljava/lang/String;ZLconsulo/component/ComponentManager;)Ljava/lang/Object;"
+                newDesc="(Lconsulo/util/lang/function/ThrowingSupplier;Ljava/lang/String;ZLconsulo/component/ComponentManager;)Ljava/lang/Object;"/>
+        <retype owner="consulo.language.impl.DebugUtil" name="performPsiModification"
+                desc="(Ljava/lang/String;Lconsulo/kotlin/compat/function/ThrowableRunnable;)V"
+                newDesc="(Ljava/lang/String;Lconsulo/util/lang/function/ThrowingRunnable;)V"/>
         <field owner="consulo.application.AllIcons$Modifiers" name="Braces" desc="Lconsulo/ui/image/Image;"
                target="consulo.kotlin.compat.ui.AllIconsCompat" targetName="modifiersBraces"/>
         <field owner="consulo.language.editor.highlight.ReadWriteAccessDetector" name="EP_NAME" desc="Lconsulo/kotlin/compat/extensions/ExtensionPointName;"

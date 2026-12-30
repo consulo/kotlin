@@ -1,8 +1,8 @@
 package consulo.kotlin.compat.psi;
 
 import consulo.kotlin.compat.function.ThrowableComputable;
+import consulo.kotlin.compat.function.ThrowableRunnable;
 import consulo.language.psi.PsiFile;
-import consulo.util.lang.function.ThrowableRunnable;
 import consulo.virtualFileSystem.VirtualFile;
 
 import java.util.function.Supplier;
@@ -24,7 +24,7 @@ public final class AstLoadingFilter {
     }
 
     public static <E extends Throwable> void forceAllowTreeLoading(PsiFile file, ThrowableRunnable<E> runnable) throws E {
-        runnable.run();
+        runnable.runWithException();
     }
 
     public static <T, E extends Throwable> T disallowTreeLoading(ThrowableComputable<T, E> computable) throws E {

@@ -1,12 +1,17 @@
 package consulo.kotlin.compat.function;
 
-/** IntelliJ's {@code ThrowableComputable} (Consulo dropped its own for ThrowableSupplier, which this one is). */
+/** IntelliJ's {@code ThrowableComputable} (Consulo dropped its own for ThrowingSupplier, which this one is). */
 @FunctionalInterface
-public interface ThrowableComputable<T, E extends Throwable> extends consulo.util.lang.function.ThrowableSupplier<T, E> {
+public interface ThrowableComputable<T, E extends Throwable> extends ThrowableSupplier<T, E> {
     T compute() throws E;
 
     @Override
-    default T get() throws E {
+    default T get() {
+        return get(RuntimeException::new);
+    }
+
+    @Override
+    default T getWithException() throws E {
         return compute();
     }
 }

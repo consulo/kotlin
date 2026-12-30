@@ -97,7 +97,7 @@ public final class UtilCompat {
     /** IntelliJ {@code ActionUtil.underModalProgress}: computes under a modal progress. */
     public static <T> T underModalProgress(Project project, String progressTitle, Computable<T> computable) {
         return ProgressManager.getInstance().runProcessWithProgressSynchronously(
-            (consulo.util.lang.function.ThrowableSupplier<T, RuntimeException>) computable::compute, LocalizeValue.of(progressTitle), true, project);
+            (consulo.util.lang.function.ThrowingSupplier<T, RuntimeException>) computable::compute, LocalizeValue.of(progressTitle), true, project);
     }
 
     /** IntelliJ {@code ProgressIndicator.getText()}: a string; Consulo's is a LocalizeValue. */
